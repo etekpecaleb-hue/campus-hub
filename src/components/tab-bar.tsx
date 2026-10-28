@@ -12,37 +12,30 @@ import { useUnreadChats } from '@/store/chats';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const ICONS: Record<string, [IconName, IconName]> = {
-  index: ['home', 'home-outline'],
-  feed: ['flame', 'flame-outline'],
-  market: ['storefront', 'storefront-outline'],
-  hub: ['planet', 'planet-outline'],
-  chats: ['chatbubbles', 'chatbubbles-outline'],
-  me: ['person-circle', 'person-circle-outline'],
+type PillTabBarProps = BottomTabBarProps & {
+  icons: Record<string, [IconName, IconName]>;
+  badges?: Record<string, number>;
+  hidden?: Set<string>;
 };
 
-/** Reached from the feed and the desktop sidebar instead of the phone tab bar. */
-const HIDDEN = new Set(['hub']);
-
-
-export function HubTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+/** Floating pill tab bar for phones; the active tab grows into a gradient pill with its label. */
+export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, badges = {}, hidden }: PillTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
-  const unreadChats = useUnreadChats();
 
-  // The desktop website navigates with the sidebar instead.
+  // The desktop website navigates with a sidebar instead.
   if (isDesktop) return null;
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 14) }]}>
       <View style={[styles.bar, { backgroundColor: t.surface, borderColor: t.border, shadowColor: t.shadow }]}>
         {state.routes.map((route, index) => {
-          if (HIDDEN.has(route.name)) return null;
+          if (hidden?.has(route.name)) return null;
           const focused = state.index === index;
           const label = descriptors[route.key].options.title ?? route.name;
-          const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline'];
-          const badge = route.name === 'chats' ? unreadChats : 0;
+          const [on, off] = icons[route.name] ?? ['ellipse', 'ellipse-outline'];
+          const badge = badges[route.name];
 
           const onPress = () => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -58,9 +51,7 @@ export function HubTabBar({ state, descriptors, emitter, navigateToTab }: Bottom
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
               style={styles.item}>
-              <Animated.View
-                layout={LinearTransition.springify().damping(18).stiffness(180)}
-                style={styles.pill}>
+              <Animated.View layout={LinearTransition.springify().damping(18).stiffness(180)} style={styles.pill}>
                 {focused && (
                   <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
                 )}
@@ -84,6 +75,22 @@ export function HubTabBar({ state, descriptors, emitter, navigateToTab }: Bottom
       </View>
     </View>
   );
+}
+
+const STUDENT_ICONS: Record<string, [IconName, IconName]> = {
+  index: ['home', 'home-outline'],
+  feed: ['flame', 'flame-outline'],
+  market: ['storefront', 'storefront-outline'],
+  chats: ['chatbubbles', 'chatbubbles-outline'],
+  me: ['person-circle', 'person-circle-outline'],
+};
+
+/** Reached from the feed and the desktop sidebar instead of the phone tab bar. */
+const STUDENT_HIDDEN = new Set(['hub']);
+
+export function HubTabBar(props: BottomTabBarProps) {
+  const unreadChats = useUnreadChats();
+  return <PillTabBar {...props} icons={STUDENT_ICONS} hidden={STUDENT_HIDDEN} badges={{ chats: unreadChats }} />;
 }
 
 const styles = StyleSheet.create({
@@ -111,6 +118,7 @@ const styles = StyleSheet.create({
     height: 48,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
+    overflow: 'hidden',
   },
   label: { fontFamily: fonts.bold, fontSize: 13 },
   badge: {

@@ -237,7 +237,7 @@ function SettingsSection() {
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="card-outline" label="Payment methods" detail="Cards, bank transfer, USSD" onPress={() => toast('Saved cards & bank accounts live here', '💳')} />
         <Divider style={{ marginLeft: 60 }} />
-        <MenuRow icon="briefcase-outline" label="Switch to vendor dashboard" detail="Sell on Campus Hub" onPress={() => toast('Vendor dashboard lands in build 2', '🏪')} />
+        <MenuRow icon="briefcase-outline" label="Switch to vendor dashboard" detail="Iya Basira’s Kitchen · prototype" onPress={() => router.push('/business')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="shield-outline" label="Safety & help" detail="Report, block, support" onPress={() => toast('Report, block & support centre', '🛟')} />
       </View>

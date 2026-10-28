@@ -1,0 +1,26 @@
+import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
+
+import { BUSINESS_NAV, BusinessShell, useNewOrderCount, useOrderFeed } from '@/components/business/shell';
+import { PillTabBar } from '@/components/tab-bar';
+import type { IconName } from '@/components/ui/icon';
+
+const ICONS = Object.fromEntries(BUSINESS_NAV.map((n) => [n.route, n.icon])) as Record<string, [IconName, IconName]>;
+
+function BusinessTabBar(props: BottomTabBarProps) {
+  const newOrders = useNewOrderCount();
+  return <PillTabBar {...props} icons={ICONS} badges={{ orders: newOrders }} />;
+}
+
+/** Campus Hub for Business — the vendor's own area, with its own navigation. */
+export default function BusinessLayout() {
+  useOrderFeed();
+  return (
+    <BusinessShell>
+      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BusinessTabBar {...props} />}>
+        {BUSINESS_NAV.map((n) => (
+          <Tabs.Screen key={n.route} name={n.route} options={{ title: n.label }} />
+        ))}
+      </Tabs>
+    </BusinessShell>
+  );
+}

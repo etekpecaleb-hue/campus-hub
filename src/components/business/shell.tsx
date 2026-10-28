@@ -1,0 +1,291 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, usePathname, type Href } from 'expo-router';
+import { useEffect, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Avatar } from '@/components/ui/avatar';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { Photo } from '@/components/ui/photo';
+import { PulseDot } from '@/components/ui/pulse-dot';
+import { Stripes } from '@/components/ui/stripes';
+import { Tap } from '@/components/ui/tap';
+import { toast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { useRail } from '@/components/web/side-rail';
+import { BUSINESS_VENDOR_ID, owner } from '@/data/business';
+import { vendorById } from '@/data/vendors';
+import { useLayout } from '@/hooks/use-layout';
+import { naira } from '@/lib/format';
+import { useBusiness } from '@/store/business';
+import { useOrders } from '@/store/orders';
+import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+export const BUSINESS_NAV: { label: string; href: Href; route: string; icon: [IconName, IconName] }[] = [
+  { label: 'Overview', href: '/business', route: 'index', icon: ['grid', 'grid-outline'] },
+  { label: 'Orders', href: '/business/orders', route: 'orders', icon: ['receipt', 'receipt-outline'] },
+  { label: 'Menu', href: '/business/menu', route: 'menu', icon: ['restaurant', 'restaurant-outline'] },
+  { label: 'Ads', href: '/business/ads', route: 'ads', icon: ['megaphone', 'megaphone-outline'] },
+  { label: 'Payouts', href: '/business/payouts', route: 'payouts', icon: ['wallet', 'wallet-outline'] },
+];
+
+const titleFor = (path: string) => BUSINESS_NAV.find((n) => (n.href === '/business' ? path === '/business' : path.startsWith(String(n.href))))?.label ?? 'Overview';
+
+/**
+ * Keeps the order queue alive: a new order lands every ~35s, and orders the
+ * student places in the student app show up here too.
+ */
+export function useOrderFeed() {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const order = useBusiness.getState().simulateOrder();
+      if (order) toast(`New order ${order.id} · ${naira(order.total)}`, '🔔');
+    }, 35_000);
+    const unsubscribe = useOrders.subscribe((state, prev) => {
+      for (const o of state.orders) {
+        if (o.vendorId !== BUSINESS_VENDOR_ID || prev.orders.some((p) => p.id === o.id)) continue;
+        useBusiness.getState().receive({
+          id: o.id,
+          code: o.code,
+          customer: { name: 'Tobi A.', hostel: 'Amina Hall · Block C' },
+          lines: o.lines.map((l) => ({ name: l.name, emoji: l.emoji, qty: l.qty, price: l.price })),
+          total: o.quote.subtotal,
+          fulfillment: o.fulfillment,
+          schedule: o.scheduleLabel === 'ASAP' ? undefined : `Pre-order · ${o.scheduleLabel}`,
+          placedAt: o.createdAt,
+          status: 'new',
+        });
+        toast(`New order ${o.id} from the student app`, '🔔');
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      unsubscribe();
+    };
+  }, []);
+}
+
+export function useNewOrderCount() {
+  return useBusiness((s) => s.orders.filter((o) => o.status === 'new').length);
+}
+
+export function BusinessShell({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  return (
+    <View style={[styles.fill, isDesktop && styles.row, { backgroundColor: t.background }]}>
+      {isDesktop && <BusinessSidebar />}
+      <View style={styles.fill}>
+        {isDesktop ? <BusinessTopBar /> : <MobileHeader />}
+        <View style={styles.fill}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+function StoreSwitch({ compact }: { compact?: boolean }) {
+  const t = useTheme();
+  const open = useBusiness((s) => s.storeOpen);
+  const toggle = useBusiness((s) => s.toggleOpen);
+  return (
+    <View style={[styles.storeSwitch, { backgroundColor: open ? t.successSoft : t.dangerSoft }]}>
+      {open ? <PulseDot color={t.success} size={8} /> : <View style={[styles.dot, { backgroundColor: t.danger }]} />}
+      {!compact && (
+        <Text variant="smallStrong" style={{ color: open ? t.success : t.danger }}>
+          {open ? 'Open for orders' : 'Closed'}
+        </Text>
+      )}
+      <Switch
+        value={open}
+        onValueChange={() => {
+          toggle();
+          toast(open ? 'Store closed — students can still pre-order' : 'Store open — orders are coming in', open ? '🌙' : '☀️');
+        }}
+        trackColor={{ true: t.success, false: t.danger }}
+        thumbColor="#fff"
+      />
+    </View>
+  );
+}
+
+function BusinessSidebar() {
+  const pathname = usePathname();
+  const { collapsed, toggle } = useRail('business-sidebar');
+  const newOrders = useNewOrderCount();
+  const vendor = vendorById(BUSINESS_VENDOR_ID)!;
+  const open = useBusiness((s) => s.storeOpen);
+  const expanded = !collapsed;
+  const width = useSharedValue(expanded ? 256 : 84);
+  useEffect(() => {
+    width.value = withTiming(expanded ? 256 : 84, { duration: 220 });
+  }, [expanded, width]);
+  const animated = useAnimatedStyle(() => ({ width: width.value }));
+
+  return (
+    <Animated.View style={[styles.sidebar, animated]}>
+      <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={[styles.glow, { backgroundColor: palette.ember, width: 260, height: 260, left: -120, bottom: -120, opacity: 0.3 }]} />
+      <Stripes color="rgba(255,255,255,0.03)" />
+      <ScrollView contentContainerStyle={[styles.sideScroll, !expanded && { alignItems: 'center' }]} showsVerticalScrollIndicator={false}>
+        <View style={[styles.brandRow, !expanded && { flexDirection: 'column', gap: 10 }]}>
+          <View style={styles.brand}>
+            <LinearGradient colors={brandGlow} style={styles.logo}>
+              <Icon name="storefront" size={20} tint="#fff" />
+            </LinearGradient>
+            {expanded && (
+              <View>
+                <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 20, color: '#fff' }}>campus hub</Text>
+                <View style={styles.bizPill}>
+                  <Text variant="caption" style={{ color: '#0D0C1D', fontSize: 9 }}>
+                    for Business
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
+          <Tap onPress={toggle} accessibilityLabel={expanded ? 'Collapse sidebar' : 'Expand sidebar'} style={styles.collapse}>
+            <Icon name={expanded ? 'chevron-back' : 'chevron-forward'} size={16} tint="rgba(255,255,255,0.8)" />
+          </Tap>
+        </View>
+
+        <View style={{ gap: 4, alignSelf: 'stretch' }}>
+          {BUSINESS_NAV.map((item) => {
+            const on = item.href === '/business' ? pathname === '/business' : pathname.startsWith(String(item.href));
+            const badge = item.route === 'orders' ? newOrders : 0;
+            return (
+              <Tap
+                key={item.label}
+                scaleTo={0.97}
+                onPress={() => router.navigate(item.href)}
+                accessibilityRole="link"
+                accessibilityLabel={item.label}
+                style={[styles.navItem, !expanded && styles.navRail]}>
+                {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />}
+                <Icon name={on ? item.icon[0] : item.icon[1]} size={21} tint={on ? '#fff' : 'rgba(255,255,255,0.65)'} />
+                {expanded && (
+                  <Text variant="bodyStrong" style={{ flex: 1, color: on ? '#fff' : 'rgba(255,255,255,0.85)' }}>
+                    {item.label}
+                  </Text>
+                )}
+                {!!badge && (
+                  <View style={[expanded ? styles.count : styles.railCount, { backgroundColor: palette.volt }]}>
+                    <Text variant="caption" style={{ color: '#0D0C1D', fontSize: 10, letterSpacing: 0 }}>
+                      {badge}
+                    </Text>
+                  </View>
+                )}
+              </Tap>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.sideFooter, !expanded && { alignItems: 'center' }]}>
+        <Tap scaleTo={0.98} onPress={() => router.push(`/vendor/${vendor.id}`)} style={[styles.storeCard, !expanded && { padding: 4 }]} accessibilityLabel="View your storefront">
+          <Photo id={vendor.cover} requestWidth={44} requestHeight={44} width={40} height={40} radius={12} fallbackEmoji={vendor.emoji} />
+          {expanded && (
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="smallStrong" numberOfLines={1} style={{ color: '#fff' }}>
+                {vendor.name}
+              </Text>
+              <Text variant="small" style={{ color: open ? '#32D583' : '#F97066', fontSize: 12 }}>
+                {open ? '● Open · view storefront' : '● Closed · view storefront'}
+              </Text>
+            </View>
+          )}
+        </Tap>
+        <Tap scaleTo={0.98} onPress={() => router.navigate('/')} style={styles.switchLink} accessibilityLabel="Switch to the student app">
+          <Icon name="swap-horizontal" size={16} tint="rgba(255,255,255,0.75)" />
+          {expanded && (
+            <Text variant="smallStrong" style={{ color: 'rgba(255,255,255,0.75)' }}>
+              Switch to student app
+            </Text>
+          )}
+        </Tap>
+      </View>
+    </Animated.View>
+  );
+}
+
+function BusinessTopBar() {
+  const t = useTheme();
+  const pathname = usePathname();
+  const busy = useBusiness((s) => s.busy);
+  const toggleBusy = useBusiness((s) => s.toggleBusy);
+  return (
+    <View style={[styles.topbar, { borderColor: t.border, backgroundColor: t.background }]}>
+      <View style={{ flex: 1 }}>
+        <Text variant="caption" color="textMuted">
+          Iya Basira’s Kitchen
+        </Text>
+        <Text variant="h2">{titleFor(pathname)}</Text>
+      </View>
+      <Tap
+        onPress={() => {
+          toggleBusy();
+          toast(busy ? 'Busy mode off — normal prep times' : 'Busy mode on — prep times +10 min, fewer new orders', '⏱️');
+        }}
+        style={[styles.pillBtn, { backgroundColor: busy ? t.warningSoft : t.surface, borderColor: t.border }]}>
+        <Icon name="timer-outline" size={17} color={busy ? 'warning' : 'text'} />
+        <Text variant="smallStrong" color={busy ? 'warning' : 'text'}>
+          {busy ? 'Busy mode on' : 'Busy mode'}
+        </Text>
+      </Tap>
+      <StoreSwitch />
+      <Tap onPress={() => toast('2 new reviews · 1 payout sent', '🔔')} style={[styles.iconBtn, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel="Notifications">
+        <Icon name="notifications-outline" size={19} />
+      </Tap>
+      <Avatar initials={owner.initials} size={40} gradient="ember" />
+    </View>
+  );
+}
+
+function MobileHeader() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  return (
+    <View style={[styles.mobileHead, { paddingTop: insets.top + 8, borderColor: t.border, backgroundColor: t.surface }]}>
+      <Tap onPress={() => router.navigate('/me')} accessibilityLabel="Switch to the student app" style={[styles.iconBtn, { backgroundColor: t.surfaceAlt, borderColor: 'transparent' }]}>
+        <Icon name="swap-horizontal" size={18} />
+      </Tap>
+      <View style={{ flex: 1 }}>
+        <Text variant="caption" color="primary">
+          Business
+        </Text>
+        <Text variant="h3" numberOfLines={1}>
+          {titleFor(pathname)}
+        </Text>
+      </View>
+      <StoreSwitch compact />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  row: { flexDirection: 'row' },
+  sidebar: { overflow: 'hidden' },
+  glow: { position: 'absolute', borderRadius: 999 },
+  sideScroll: { padding: 16, gap: 22 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  bizPill: { alignSelf: 'flex-start', backgroundColor: '#C8F542', borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 1, marginTop: 3 },
+  collapse: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 46, paddingHorizontal: 14, borderRadius: radius.lg },
+  navRail: { justifyContent: 'center', paddingHorizontal: 0, width: 52, alignSelf: 'center' },
+  count: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  railCount: { position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  sideFooter: { padding: 16, gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.1)' },
+  storeCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.06)' },
+  switchLink: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingVertical: 4 },
+  topbar: { height: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 28, borderBottomWidth: StyleSheet.hairlineWidth },
+  pillBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  storeSwitch: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 12, paddingRight: 6, borderRadius: radius.pill },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+});

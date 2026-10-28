@@ -65,11 +65,13 @@ const THEME_ICON: Record<ThemePref, IconName> = { system: 'contrast-outline', li
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTheme();
   const { isDesktop } = useLayout();
+  // The vendor area (/business) brings its own shell.
+  const studentShell = isDesktop && !usePathname().startsWith('/business');
   return (
-    <View style={[styles.fill, isDesktop && styles.row, { backgroundColor: t.background }]}>
-      {isDesktop && <Sidebar />}
+    <View style={[styles.fill, studentShell && styles.row, { backgroundColor: t.background }]}>
+      {studentShell && <Sidebar />}
       <View style={styles.fill}>
-        {isDesktop && <TopBar />}
+        {studentShell && <TopBar />}
         <View style={styles.fill}>{children}</View>
       </View>
     </View>

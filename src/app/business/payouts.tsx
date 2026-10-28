@@ -1,0 +1,156 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+
+import { BizPage, Panel } from '@/components/business/ui';
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Divider } from '@/components/ui/layout';
+import { Stripes } from '@/components/ui/stripes';
+import { toast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { Grid } from '@/components/web/grid';
+import { adResults, bank, COMMISSION_RATE, payouts, staff, weekSales } from '@/data/business';
+import { useLayout } from '@/hooks/use-layout';
+import { naira } from '@/lib/format';
+import { useBusiness } from '@/store/business';
+import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+export default function BusinessPayouts() {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  const orders = useBusiness((s) => s.orders);
+  const adPlan = useBusiness((s) => s.adPlan);
+
+  const completed = orders.filter((o) => o.status === 'completed').reduce((n, o) => n + o.total, 0);
+  const held = orders.filter((o) => o.status === 'preparing' || o.status === 'ready' || o.status === 'new').reduce((n, o) => n + o.total, 0);
+  const available = Math.round(completed * (1 - COMMISSION_RATE));
+
+  const gross = weekSales.reduce((n, d) => n + d.sales, 0);
+  const commission = Math.round(gross * COMMISSION_RATE);
+  const adFees = adPlan ? Math.round(adResults.spent / 4) : 0;
+  const net = gross - commission - adFees;
+
+  return (
+    <BizPage>
+      <Grid minItemWidth={300} maxColumns={3} gap={16}>
+        <Animated.View entering={FadeInDown.springify().damping(18)}>
+          <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balance}>
+            <View style={[styles.glow, { backgroundColor: palette.ember, width: 240, height: 240, right: -90, top: -110, opacity: 0.45 }]} />
+            <Stripes color="rgba(255,255,255,0.045)" />
+            <Badge label="Available today" tone="accent" icon="wallet" />
+            <Text style={{ fontFamily: fonts.display, fontSize: 38, lineHeight: 42, color: '#fff' }}>{naira(available)}</Text>
+            <Text variant="small" style={{ color: 'rgba(255,255,255,0.8)' }}>
+              Paid out tomorrow at 9:00 AM to {bank.name} {bank.account}.
+            </Text>
+            <Button title="Withdraw now" variant="accent" size="sm" icon="flash" onPress={() => toast('Instant withdrawal requested — usually lands in minutes', '⚡')} />
+          </LinearGradient>
+        </Animated.View>
+        <Panel title="Held until handover">
+          <Text style={{ fontFamily: fonts.display, fontSize: 30, color: t.text }}>{naira(Math.round(held * (1 - COMMISSION_RATE)))}</Text>
+          <Text variant="small" color="textMuted">
+            Money for orders in progress. It moves to “available” the moment you confirm the student’s pickup code — that protects both of you.
+          </Text>
+        </Panel>
+        <Panel title="Payout account">
+          <View style={styles.inline}>
+            <View style={[styles.bankIcon, { backgroundColor: t.primarySoft }]}>
+              <Icon name="business" size={20} color="primary" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">
+                {bank.name} {bank.account}
+              </Text>
+              <Text variant="small" color="textMuted">
+                {bank.holder}
+              </Text>
+            </View>
+          </View>
+          <Button title="Change account" size="sm" variant="secondary" onPress={() => toast('Changing payout accounts needs your PIN and a BVN check', '🔐')} />
+        </Panel>
+      </Grid>
+
+      <Grid minItemWidth={380} maxColumns={2} gap={16}>
+        <Panel title="This week, line by line" action={<Badge label="Transparent fees" tone="success" icon="eye" />}>
+          <Line label="Sales from students" value={naira(gross)} />
+          <Line label={`Campus Hub commission (${Math.round(COMMISSION_RATE * 100)}%)`} value={`− ${naira(commission)}`} muted />
+          <Line label={adPlan ? 'Boost ad plan (this week)' : 'Ad plan'} value={adPlan ? `− ${naira(adFees)}` : '₦0'} muted />
+          <Divider />
+          <View style={styles.between}>
+            <Text variant="h3">You receive</Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 26, color: t.text }}>{naira(net)}</Text>
+          </View>
+          <View style={[styles.bar, { backgroundColor: t.surfaceAlt }]}>
+            <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${(net / gross) * 100}%` }]} />
+          </View>
+          <Text variant="small" color="textMuted">
+            Students pay the service and delivery fees separately — they never come out of your sales.
+          </Text>
+        </Panel>
+
+        <Panel title="Payout history">
+          {payouts.map((p, i) => {
+            const fee = Math.round(p.gross * COMMISSION_RATE);
+            return (
+              <View key={p.id}>
+                {i > 0 && <Divider style={{ marginBottom: 10 }} />}
+                <View style={styles.inline}>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">{p.date}</Text>
+                    <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                      {p.orders} orders · {naira(fee)} commission{p.adFees ? ` · ${naira(p.adFees)} ads` : ''}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    <Text variant="price">{naira(p.gross - fee - p.adFees)}</Text>
+                    <Badge label={p.status} tone="success" icon="checkmark" />
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </Panel>
+      </Grid>
+
+      <Panel title="Your team" action={<Button title="Add staff" size="sm" variant="secondary" icon="person-add-outline" onPress={() => toast('Invite staff by phone number — they only see what their role allows', '👥')} />}>
+        <View style={[styles.inline, { flexWrap: 'wrap', gap: 16 }]}>
+          {staff.map((s) => (
+            <View key={s.name} style={[styles.inline, { minWidth: isDesktop ? 240 : '100%' }]}>
+              <Avatar initials={s.initials} size={40} gradient="flame" />
+              <View>
+                <Text variant="bodyStrong">{s.name}</Text>
+                <Text variant="small" color="textMuted">
+                  {s.role}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </Panel>
+    </BizPage>
+  );
+}
+
+function Line({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <View style={styles.between}>
+      <Text color={muted ? 'textMuted' : 'text'}>{label}</Text>
+      <Text variant="bodyStrong" color={muted ? 'textMuted' : 'text'}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  balance: { borderRadius: radius.xxl, padding: 22, gap: 12, overflow: 'hidden', minHeight: 220 },
+  glow: { position: 'absolute', borderRadius: 999 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  bankIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  bar: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 5 },
+});

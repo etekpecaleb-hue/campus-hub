@@ -1,0 +1,162 @@
+import { create } from 'zustand';
+
+import { BUSINESS_VENDOR_ID, customers, type AdPlanId } from '@/data/business';
+import { vendorById, type MenuItem } from '@/data/vendors';
+
+export type VendorOrderStatus = 'new' | 'preparing' | 'ready' | 'completed' | 'declined';
+
+export type VendorOrder = {
+  id: string;
+  code: string;
+  customer: { name: string; hostel: string };
+  lines: { name: string; emoji: string; qty: number; price: number }[];
+  total: number;
+  fulfillment: 'pickup' | 'delivery';
+  schedule?: string;
+  note?: string;
+  placedAt: number;
+  status: VendorOrderStatus;
+};
+
+const min = (m: number) => Date.now() - m * 60_000;
+const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
+
+const seed: VendorOrder[] = [
+  {
+    id: 'CH-4821',
+    code: '4829',
+    customer: { name: 'Ngozi E.', hostel: 'Kuti Hall' },
+    lines: [
+      { name: 'Jollof Rice & Chicken', emoji: '🍛', qty: 2, price: 2500 },
+      { name: 'Dodo (Fried Plantain)', emoji: '🍌', qty: 1, price: 500 },
+    ],
+    total: 5500,
+    fulfillment: 'delivery',
+    placedAt: min(1),
+    status: 'new',
+    note: 'Extra pepper please 🌶️',
+  },
+  {
+    id: 'CH-4818',
+    code: '1173',
+    customer: { name: 'Chidi O.', hostel: 'Faculty of Science' },
+    lines: [{ name: 'Ofada Rice & Ayamase', emoji: '🌶️', qty: 1, price: 2800 }],
+    total: 2800,
+    fulfillment: 'pickup',
+    schedule: 'Pre-order · 1:55 PM (after CSC 301)',
+    placedAt: min(4),
+    status: 'new',
+  },
+  {
+    id: 'CH-4812',
+    code: '6620',
+    customer: { name: 'Zainab B.', hostel: 'Bello Hall' },
+    lines: [
+      { name: 'Amala, Ewedu & Gbegiri', emoji: '🥣', qty: 1, price: 1800 },
+      { name: 'Zobo (50cl)', emoji: '🧃', qty: 2, price: 500 },
+    ],
+    total: 2800,
+    fulfillment: 'delivery',
+    placedAt: min(9),
+    status: 'preparing',
+  },
+  {
+    id: 'CH-4809',
+    code: '3054',
+    customer: { name: 'Seyi B.', hostel: 'Amina Hall · Block A' },
+    lines: [{ name: 'Fried Rice & Turkey', emoji: '🍗', qty: 1, price: 3200 }],
+    total: 3200,
+    fulfillment: 'pickup',
+    placedAt: min(14),
+    status: 'preparing',
+  },
+  {
+    id: 'CH-4803',
+    code: '9981',
+    customer: { name: 'Ada N.', hostel: 'Library' },
+    lines: [
+      { name: 'Pounded Yam & Egusi', emoji: '🍲', qty: 1, price: 2400 },
+      { name: 'Moi Moi', emoji: '🫔', qty: 1, price: 600 },
+    ],
+    total: 3000,
+    fulfillment: 'pickup',
+    placedAt: min(22),
+    status: 'ready',
+  },
+  ...['Tunde A.', 'Tobi A.', 'Ngozi E.', 'Chidi O.'].map((name, i) => ({
+    id: `CH-47${90 - i}`,
+    code: digits(4),
+    customer: { name, hostel: 'Amina Hall' },
+    lines: [{ name: 'Jollof Rice & Chicken', emoji: '🍛', qty: 1 + (i % 2), price: 2500 }],
+    total: 2500 * (1 + (i % 2)),
+    fulfillment: (i % 2 ? 'delivery' : 'pickup') as 'pickup' | 'delivery',
+    placedAt: min(60 + i * 45),
+    status: 'completed' as const,
+  })),
+];
+
+type BusinessState = {
+  orders: VendorOrder[];
+  storeOpen: boolean;
+  busy: boolean;
+  /** Item ids marked sold out today. */
+  soldOut: Record<string, boolean>;
+  prices: Record<string, number>;
+  extraItems: MenuItem[];
+  adPlan: AdPlanId | null;
+  boosts: { itemName: string; days: number }[];
+  setStatus: (id: string, status: VendorOrderStatus) => void;
+  toggleOpen: () => void;
+  toggleBusy: () => void;
+  toggleSoldOut: (itemId: string) => void;
+  setPrice: (itemId: string, price: number) => void;
+  addItem: (item: MenuItem) => void;
+  setAdPlan: (plan: AdPlanId | null) => void;
+  addBoost: (itemName: string, days: number) => void;
+  /** Simulates a student placing an order (prototype heartbeat). */
+  simulateOrder: () => VendorOrder | null;
+  /** Mirrors an order the student placed in the student app. */
+  receive: (order: VendorOrder) => void;
+};
+
+export const useBusiness = create<BusinessState>((set, get) => ({
+  orders: seed,
+  storeOpen: true,
+  busy: false,
+  soldOut: { 'ib-eba': true },
+  prices: {},
+  extraItems: [],
+  adPlan: 'boost',
+  boosts: [],
+  setStatus: (id, status) => set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) })),
+  toggleOpen: () => set((s) => ({ storeOpen: !s.storeOpen })),
+  toggleBusy: () => set((s) => ({ busy: !s.busy })),
+  toggleSoldOut: (itemId) => set((s) => ({ soldOut: { ...s.soldOut, [itemId]: !s.soldOut[itemId] } })),
+  setPrice: (itemId, price) => set((s) => ({ prices: { ...s.prices, [itemId]: price } })),
+  addItem: (item) => set((s) => ({ extraItems: [...s.extraItems, item] })),
+  setAdPlan: (adPlan) => set({ adPlan }),
+  addBoost: (itemName, days) => set((s) => ({ boosts: [...s.boosts, { itemName, days }] })),
+  simulateOrder: () => {
+    if (!get().storeOpen) return null;
+    const vendor = vendorById(BUSINESS_VENDOR_ID)!;
+    const soldOut = get().soldOut;
+    const items = vendor.menu.flatMap((sec) => sec.items).filter((i) => !i.soldOut && !soldOut[i.id]);
+    const pick = items[Math.floor(Math.random() * Math.min(items.length, 6))];
+    const extra = items.find((i) => i.price <= 600);
+    const lines = [{ name: pick.name, emoji: pick.emoji, qty: 1 + Math.floor(Math.random() * 2), price: get().prices[pick.id] ?? pick.price }];
+    if (extra && Math.random() > 0.5) lines.push({ name: extra.name, emoji: extra.emoji, qty: 1, price: extra.price });
+    const order: VendorOrder = {
+      id: `CH-${digits(4)}`,
+      code: digits(4),
+      customer: customers[Math.floor(Math.random() * customers.length)],
+      lines,
+      total: lines.reduce((n, l) => n + l.qty * l.price, 0),
+      fulfillment: Math.random() > 0.5 ? 'delivery' : 'pickup',
+      placedAt: Date.now(),
+      status: 'new',
+    };
+    set((s) => ({ orders: [order, ...s.orders] }));
+    return order;
+  },
+  receive: (order) => set((s) => (s.orders.some((o) => o.id === order.id) ? s : { orders: [order, ...s.orders] })),
+}));
