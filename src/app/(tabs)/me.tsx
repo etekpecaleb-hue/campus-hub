@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { PlanCard } from '@/components/plans/plan-card';
@@ -186,7 +186,12 @@ function SettingsSection() {
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="shield-outline" label="Safety & help" detail="Report, block, support" onPress={() => toast('Report, block & support centre', '🛟')} />
         <Divider style={{ marginLeft: 60 }} />
-        <MenuRow icon="log-out-outline" label="Sign out" detail="Prototype: replays sign-up & student verification" onPress={() => router.push('/onboarding')} />
+        <MenuRow
+          icon="log-out-outline"
+          label="Sign out"
+          detail="Prototype: back to the website (web) or sign-up (phones)"
+          onPress={() => router.push(Platform.OS === 'web' ? '/welcome' : '/onboarding')}
+        />
       </View>
     </View>
   );

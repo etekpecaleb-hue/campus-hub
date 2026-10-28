@@ -17,8 +17,8 @@ export const STATUS_COPY: Record<OrderStatus, { title: string; detail: string; i
   preparing: { title: 'Preparing your order', detail: 'Freshly made, just for you', icon: 'flame-outline' },
   ready: { title: 'Ready for pickup', detail: 'Show your pickup code at the counter', icon: 'bag-check-outline' },
   on_the_way: { title: 'Runner on the way', detail: 'Your Campus Runner is heading to you', icon: 'bicycle-outline' },
-  delivered: { title: 'Delivered', detail: 'Enjoy! Payment released to vendor', icon: 'home-outline' },
-  collected: { title: 'Collected', detail: 'Enjoy! Payment released to vendor', icon: 'happy-outline' },
+  delivered: { title: 'Delivered', detail: 'Enjoy! Your code just paid the vendor and your runner', icon: 'home-outline' },
+  collected: { title: 'Collected', detail: 'Enjoy! Your code just paid the vendor', icon: 'happy-outline' },
 };
 
 export type OrderLine = { itemId: string; name: string; emoji: string; price: number; qty: number };

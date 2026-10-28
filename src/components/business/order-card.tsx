@@ -11,6 +11,7 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { COMMISSION_RATE } from '@/data/business';
+import { rider } from '@/data/user';
 import { toTrusted } from '@/lib/clock';
 import { naira } from '@/lib/format';
 import { useBusiness, type VendorOrder } from '@/store/business';
@@ -146,6 +147,7 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
             onPress={() => onHandover(order)}
           />
         )}
+        {order.status === 'with_runner' && <Badge label="With runner · paid when the student confirms" tone="violet" icon="bicycle" />}
         {order.status === 'completed' && <Badge label="Paid · in your balance" tone="success" icon="checkmark-circle" />}
         {order.status === 'declined' && <Badge label="Declined · refunded" tone="danger" />}
       </View>
@@ -153,12 +155,17 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
   );
 }
 
-/** Confirm the student's (or runner's) 4-digit code — that is what releases the money. */
+/**
+ * Pickups: confirm the student's 4-digit code, which releases the money.
+ * Deliveries: just hand the sealed bag to the runner — the student's code at the door pays you both.
+ */
 export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose: () => void }) {
   const t = useTheme();
   const setStatus = useBusiness((s) => s.setStatus);
+  const handToRunner = useBusiness((s) => s.handToRunner);
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
+  const net = naira(order.total * (1 - COMMISSION_RATE));
 
   const confirm = () => {
     if (code !== order.code) {
@@ -166,17 +173,57 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
       return;
     }
     setStatus(order.id, 'completed');
-    toast(`${naira(order.total * (1 - COMMISSION_RATE))} released to your balance`, '💰');
+    toast(`${net} released to your balance`, '💰');
     onClose();
   };
+
+  if (order.fulfillment === 'delivery') {
+    return (
+      <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: t.overlay }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.sheet, { backgroundColor: t.surface }]}>
+          <Text variant="h2">Hand to runner</Text>
+          <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
+            <Avatar initials={rider.initials} size={44} gradient="coral" />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{rider.name}</Text>
+              <Text variant="small" color="textMuted">
+                {rider.detail} · ★ {rider.rating}
+              </Text>
+            </View>
+            <Badge label="Verified" tone="success" icon="shield-checkmark" />
+          </View>
+          <Text color="textMuted">
+            Seal the bag and give it to {rider.name.split(' ')[0]} — no code needed from you. When {order.customer.name.split(' ')[0]} gives the runner their code at the door,
+            you get {net} and the runner gets the delivery fee, at the same moment.
+          </Text>
+          <View style={styles.row}>
+            <Button title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} full />
+            <Button
+              title="Bag handed over"
+              variant="brand"
+              icon="bicycle"
+              style={{ flex: 1.4 }}
+              full
+              onPress={() => {
+                handToRunner(order.id, (o) => toast(`${o.customer.name.split(' ')[0]} confirmed delivery — ${net} released to your balance`, '💰'));
+                toast(`${order.id} is with ${rider.name.split(' ')[0]} — you’re paid when the student confirms`, '🛵');
+                onClose();
+              }}
+            />
+          </View>
+        </Animated.View>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.sheet, { backgroundColor: t.surface }]}>
-        <Text variant="h2">Confirm handover</Text>
+        <Text variant="h2">Confirm pickup</Text>
         <Text color="textMuted">
-          Ask {order.fulfillment === 'delivery' ? 'the Campus Runner' : order.customer.name} for the 4-digit code on their screen. Entering it releases {naira(order.total * (1 - COMMISSION_RATE))} to your balance.
+          Ask {order.customer.name} for the 4-digit code on their screen. Entering it releases {net} to your balance.
         </Text>
         <TextInput
           value={code}
@@ -215,6 +262,7 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, borderWidth: 1, padding: 14, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  runner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg },
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.md },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   overlay: { alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 50 },

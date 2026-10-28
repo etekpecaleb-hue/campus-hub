@@ -26,7 +26,7 @@ export default function BusinessPayouts() {
   const adPlan = useBusiness((s) => s.adPlan);
 
   const completed = orders.filter((o) => o.status === 'completed').reduce((n, o) => n + o.total, 0);
-  const held = orders.filter((o) => o.status === 'preparing' || o.status === 'ready' || o.status === 'new').reduce((n, o) => n + o.total, 0);
+  const held = orders.filter((o) => o.status === 'preparing' || o.status === 'ready' || o.status === 'with_runner' || o.status === 'new').reduce((n, o) => n + o.total, 0);
   const available = Math.round(completed * (1 - COMMISSION_RATE));
 
   const gross = weekSales.reduce((n, d) => n + d.sales, 0);

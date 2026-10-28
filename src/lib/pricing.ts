@@ -13,6 +13,18 @@ export function serviceFeeFor(subtotal: number) {
 export const PLUS_SERVICE_WAIVER_FROM = 3000;
 export const PLUS_DELIVERY_DISCOUNT = 100;
 
+/**
+ * Campus Runners are paid by Campus Hub, not by vendors: when the student gives the runner their
+ * code, the escrow releases the vendor's share and the runner's share of the delivery fee together.
+ * C3 keeps the rest of the fee for payment processing, insurance and support.
+ */
+export const RUNNER_SHARE = 0.85;
+/** Paid to the runner if the student can't be reached after a 10-minute wait at the drop spot. */
+export const RUNNER_NO_SHOW_FEE = 150;
+/** Average delivery fee across campus vendors today (₦300–₦500). */
+export const AVG_DELIVERY_FEE = 450;
+export const runnerPay = (deliveryFee: number) => Math.round(deliveryFee * RUNNER_SHARE);
+
 export type BuyerFee = { subtotal: number; fee: number; feeWaived: boolean; total: number };
 
 /** The buyer's service fee for anything paid through Campus Hub (tickets, student listings), with plan waivers. */

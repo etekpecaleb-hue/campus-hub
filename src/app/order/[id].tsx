@@ -144,7 +144,7 @@ export default function OrderScreen() {
               <Icon name="star" size={12} tint={t.warning} />
               <Text variant="smallStrong">{rider.rating}</Text>
               <Text variant="small" color="textMuted">
-                · {rider.trips} trips
+                · {rider.trips} trips · paid when you give your code
               </Text>
             </View>
           </View>
@@ -300,7 +300,9 @@ function CodeCard({ order }: { order: Order }) {
             Your {order.fulfillment === 'delivery' ? 'delivery' : 'pickup'} code
           </Text>
           <Text variant="small" style={{ color: t.onInverse, opacity: 0.75 }}>
-            Only share it when you have your order — that’s what releases payment to the vendor.
+            {order.fulfillment === 'delivery'
+              ? 'Give it to your runner only when the order is in your hands — it pays the vendor and the runner.'
+              : 'Show it at the counter when you collect — that’s what releases payment to the vendor.'}
           </Text>
         </View>
         <View style={styles.digits}>

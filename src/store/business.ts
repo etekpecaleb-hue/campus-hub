@@ -4,7 +4,12 @@ import { BUSINESS_VENDOR_ID, customers, type AdPlanId } from '@/data/business';
 import { vendorById, type MenuItem } from '@/data/vendors';
 import { DEFAULT_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/lib/hours';
 
-export type VendorOrderStatus = 'new' | 'preparing' | 'ready' | 'completed' | 'declined';
+/**
+ * Pickups: ready → completed when the vendor enters the student's code.
+ * Deliveries: ready → with_runner (sealed bag handed over, no code) → completed when the student
+ * gives the runner their code — that one confirmation pays the vendor and the runner together.
+ */
+export type VendorOrderStatus = 'new' | 'preparing' | 'ready' | 'with_runner' | 'completed' | 'declined';
 
 export type VendorOrder = {
   id: string;
@@ -112,6 +117,8 @@ type BusinessState = {
   /** Copy one day's hours onto other days. */
   copyDay: (from: DayKey, to: DayKey[]) => void;
   setStatus: (id: string, status: VendorOrderStatus) => void;
+  /** Delivery handed to the runner; in the prototype the student "confirms" a few seconds later. */
+  handToRunner: (id: string, onDelivered: (order: VendorOrder) => void) => void;
   toggleOpen: () => void;
   toggleBusy: () => void;
   toggleSoldOut: (itemId: string) => void;
@@ -143,6 +150,15 @@ export const useBusiness = create<BusinessState>((set, get) => ({
       return { hours: next };
     }),
   setStatus: (id, status) => set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) })),
+  handToRunner: (id, onDelivered) => {
+    get().setStatus(id, 'with_runner');
+    setTimeout(() => {
+      const order = get().orders.find((o) => o.id === id);
+      if (order?.status !== 'with_runner') return;
+      get().setStatus(id, 'completed');
+      onDelivered(order);
+    }, 8000);
+  },
   toggleOpen: () => set((s) => ({ storeOpen: !s.storeOpen })),
   toggleBusy: () => set((s) => ({ busy: !s.busy })),
   toggleSoldOut: (itemId) => set((s) => ({ soldOut: { ...s.soldOut, [itemId]: !s.soldOut[itemId] } })),

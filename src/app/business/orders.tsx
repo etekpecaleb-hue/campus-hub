@@ -19,7 +19,7 @@ type Column = { key: VendorOrderStatus; title: string; hint: string };
 const COLUMNS: Column[] = [
   { key: 'new', title: 'New', hint: 'Accept within 3 min' },
   { key: 'preparing', title: 'Preparing', hint: 'Mark ready when packed' },
-  { key: 'ready', title: 'Ready', hint: 'Confirm the pickup code' },
+  { key: 'ready', title: 'Ready', hint: 'Pickup: check the student’s code · Delivery: hand the bag to the runner' },
   { key: 'completed', title: 'Done today', hint: 'Paid into your balance' },
 ];
 
@@ -31,7 +31,8 @@ export default function BusinessOrders() {
   const [tab, setTab] = useState<VendorOrderStatus>('new');
   const [handover, setHandover] = useState<VendorOrder | null>(null);
 
-  const by = (status: VendorOrderStatus) => orders.filter((o) => o.status === status);
+  // Deliveries on their way stay in Ready (marked "with runner") until the student confirms.
+  const by = (status: VendorOrderStatus) => orders.filter((o) => o.status === status || (status === 'ready' && o.status === 'with_runner'));
   const doneTotal = by('completed').reduce((n, o) => n + o.total, 0);
 
   const addTestOrder = () => {

@@ -1,5 +1,5 @@
 import { FREE_DOWNLOADS_PER_MONTH } from '@/data/library';
-import { PLUS_DELIVERY_DISCOUNT, PLUS_SERVICE_WAIVER_FROM, serviceFeeFor } from '@/lib/pricing';
+import { AVG_DELIVERY_FEE, PLUS_DELIVERY_DISCOUNT, PLUS_SERVICE_WAIVER_FROM, serviceFeeFor } from '@/lib/pricing';
 import type { Plan } from '@/store/settings';
 
 export type Billing = 'monthly' | 'semester';
@@ -88,8 +88,6 @@ export const FAQ: { q: string; a: string }[] = [
   },
 ];
 
-/** Average delivery fee across campus vendors (₦300–₦500). */
-const AVG_DELIVERY = 450;
 const WEEKS_PER_MONTH = 4.3;
 
 export type MonthlyCost = { fees: number; subscription: number; total: number };
@@ -98,7 +96,7 @@ export type MonthlyCost = { fees: number; subscription: number; total: number };
 export function monthlyCost(plan: Plan, ordersPerWeek: number, deliveriesPerWeek: number, basket: number): MonthlyCost {
   const service = serviceFeeFor(basket);
   const serviceWaived = plan === 'max' || (plan === 'plus' && basket >= PLUS_SERVICE_WAIVER_FROM);
-  const delivery = plan === 'max' ? 0 : plan === 'plus' ? AVG_DELIVERY - PLUS_DELIVERY_DISCOUNT : AVG_DELIVERY;
+  const delivery = plan === 'max' ? 0 : plan === 'plus' ? AVG_DELIVERY_FEE - PLUS_DELIVERY_DISCOUNT : AVG_DELIVERY_FEE;
   const fees = Math.round((ordersPerWeek * (serviceWaived ? 0 : service) + deliveriesPerWeek * delivery) * WEEKS_PER_MONTH);
   const subscription = planInfo(plan).monthly;
   return { fees, subscription, total: fees + subscription };

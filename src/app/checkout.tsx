@@ -256,7 +256,15 @@ export default function CheckoutScreen() {
   );
 
   const escrow = (
-    <InfoRow icon="shield-checkmark" tone="success" text="Your money is held safely and only released to the vendor after you confirm with your code." />
+    <InfoRow
+      icon="shield-checkmark"
+      tone="success"
+      text={
+        fulfillment === 'delivery'
+          ? 'Your money is held safely. When the order is in your hands, your code pays the vendor and your runner together.'
+          : 'Your money is held safely and only released to the vendor when you show your code at pickup.'
+      }
+    />
   );
 
   const payButton = <Button title="Pay securely" trailing={naira(q.total)} icon="lock-closed" size="lg" full onPress={pay} />;
