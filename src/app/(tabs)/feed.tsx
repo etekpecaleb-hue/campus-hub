@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
@@ -17,6 +17,7 @@ import { Text } from '@/components/ui/text';
 import { posts } from '@/data/feed';
 import { SideRail } from '@/components/web/side-rail';
 import { useLayout } from '@/hooks/use-layout';
+import { useOnChange } from '@/hooks/use-on-change';
 import { useFeed } from '@/store/feed';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -34,12 +35,12 @@ export default function FeedScreen() {
   const mine = useFeed((s) => s.mine);
 
   // Hashtags and search results link here with ?tag=.
-  useEffect(() => {
-    if (params.tag) {
-      setTag(params.tag);
+  useOnChange(params.tag, (next) => {
+    if (next) {
+      setTag(next);
       setTab('foryou');
     }
-  }, [params.tag]);
+  });
   const addPost = useFeed((s) => s.addPost);
   const [story, setStory] = useState<number | null>(null);
   const closeStory = useCallback(() => setStory(null), []);

@@ -43,7 +43,7 @@ export function SideRail({ id, title, icon, width = 360, side = 'right', badge, 
   const { collapsed, toggle } = useRail(id);
   const w = useSharedValue(collapsed ? SLIM : width);
   useEffect(() => {
-    w.value = withTiming(collapsed ? SLIM : width, { duration: 220 });
+    w.set(withTiming(collapsed ? SLIM : width, { duration: 220 }));
   }, [collapsed, width, w]);
   const animated = useAnimatedStyle(() => ({ width: w.value }));
   const border = side === 'right' ? { borderLeftWidth: StyleSheet.hairlineWidth } : { borderRightWidth: StyleSheet.hairlineWidth };

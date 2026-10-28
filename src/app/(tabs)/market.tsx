@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
@@ -18,6 +18,7 @@ import { Page, PageHeader } from '@/components/web/page';
 import { LISTING_CATEGORIES, type ListingCategory } from '@/data/listings';
 import { categories, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useCartDetails } from '@/store/cart';
 import { useListings } from '@/store/listings';
@@ -46,12 +47,12 @@ function useMarket(extra?: (v: Vendor) => boolean) {
   const [query, setQuery] = useState(params.q ?? '');
   const statusOf = useOpenNow();
 
-  useEffect(() => {
-    if (params.category) setFilter(params.category);
-  }, [params.category]);
-  useEffect(() => {
-    if (params.q !== undefined) setQuery(params.q);
-  }, [params.q]);
+  useOnChange(params.category, (category) => {
+    if (category) setFilter(category);
+  });
+  useOnChange(params.q, (q) => {
+    if (q !== undefined) setQuery(q);
+  });
 
   const results = useMemo(() => {
     const inCategory = vendors.filter((v) => (filter === 'all' || v.category === filter) && (!extra || extra(v)));
@@ -97,9 +98,9 @@ export default function MarketScreen() {
   const [tab, setTabState] = useState<MarketTab>(params.tab === 'students' ? 'students' : 'vendors');
 
   // Links like /market?tab=students (from Sell, listings and search) open the right tab.
-  useEffect(() => {
-    if (params.tab) setTabState(params.tab === 'students' ? 'students' : 'vendors');
-  }, [params.tab]);
+  useOnChange(params.tab, (next) => {
+    if (next) setTabState(next === 'students' ? 'students' : 'vendors');
+  });
 
   const setTab = (next: MarketTab) => {
     setTabState(next);

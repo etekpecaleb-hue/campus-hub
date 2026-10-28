@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 export function PulseDot({ color, size = 10 }: { color: string; size?: number }) {
   const pulse = useSharedValue(0);
   useEffect(() => {
-    pulse.value = withRepeat(withTiming(1, { duration: 1400 }), -1, false);
+    pulse.set(withRepeat(withTiming(1, { duration: 1400 }), -1, false));
   }, [pulse]);
   const ring = useAnimatedStyle(() => ({
     opacity: 1 - pulse.value,

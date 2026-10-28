@@ -42,11 +42,11 @@ export function Tap({
     <AnimatedPressable
       {...rest}
       onPressIn={(e) => {
-        scale.value = withSpring(scaleTo, SPRING);
+        scale.set(withSpring(scaleTo, SPRING));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        scale.value = withSpring(1, SPRING);
+        scale.set(withSpring(1, SPRING));
         onPressOut?.(e);
       }}
       onPress={(e) => {
@@ -54,11 +54,11 @@ export function Tap({
         onPress?.(e);
       }}
       onHoverIn={(e) => {
-        if (hoverLift) lift.value = withSpring(1, SPRING);
+        if (hoverLift) lift.set(withSpring(1, SPRING));
         onHoverIn?.(e);
       }}
       onHoverOut={(e) => {
-        if (hoverLift) lift.value = withSpring(0, SPRING);
+        if (hoverLift) lift.set(withSpring(0, SPRING));
         onHoverOut?.(e);
       }}
       style={[isWeb && onPress && !rest.disabled ? { cursor: 'pointer' } : null, style, animated]}>

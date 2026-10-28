@@ -24,7 +24,6 @@ import { useTheme } from '@/theme/use-theme';
 const EMOJIS = ['🍛', '🍗', '🥘', '🍲', '🌶️', '🍌', '🧃', '🥤'];
 
 export default function BusinessMenu() {
-  const t = useTheme();
   const { isDesktop } = useLayout();
   const vendor = vendorById(BUSINESS_VENDOR_ID)!;
   const soldOut = useBusiness((s) => s.soldOut);

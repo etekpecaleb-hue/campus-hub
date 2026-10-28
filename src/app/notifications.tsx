@@ -20,7 +20,7 @@ import { useNow } from '@/hooks/use-now';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { timeAgo } from '@/lib/format';
 import { useNotifications, useUnreadNotifications, type Notif, type NotifKind, type NotifPrefs } from '@/store/notifications';
-import { radius, type ThemeColor } from '@/theme/tokens';
+import type { ThemeColor } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 type Filter = NotifKind | 'all';

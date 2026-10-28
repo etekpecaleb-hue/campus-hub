@@ -15,6 +15,7 @@ import { Text } from '@/components/ui/text';
 import { PAGE_MAX_WIDTH } from '@/components/web/page';
 import { trending } from '@/data/feed';
 import { useLayout } from '@/hooks/use-layout';
+import { useOnChange } from '@/hooks/use-on-change';
 import { compact } from '@/lib/format';
 import { searchAll, SEARCH_KINDS, TRY_SEARCHING, type SearchHit, type SearchKind } from '@/lib/search';
 import { useChats } from '@/store/chats';
@@ -40,9 +41,9 @@ export default function SearchScreen() {
   const input = useRef<TextInputInstance>(null);
 
   // Arriving from the top bar with ?q= replaces whatever was typed before.
-  useEffect(() => {
-    if (params.q !== undefined) setQuery(params.q);
-  }, [params.q]);
+  useOnChange(params.q, (q) => {
+    if (q !== undefined) setQuery(q);
+  });
   useEffect(() => {
     const id = setTimeout(() => input.current?.focus(), 300);
     return () => clearTimeout(id);

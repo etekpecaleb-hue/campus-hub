@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { CodeInput } from '@/components/onboarding/code-input';
@@ -35,12 +35,18 @@ export default function VerifyStep() {
     return () => clearTimeout(id);
   }, [left]);
 
-  useEffect(() => {
-    if (code.length < 6) return;
+  // The check starts as soon as the sixth digit lands (typed, pasted or autofilled).
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const enter = (value: string) => {
+    setWrong(false);
+    setCode(value);
+    if (value.length < 6) return;
     setChecking(true);
-    const id = setTimeout(() => {
+    timer.current = setTimeout(() => {
       setChecking(false);
-      if (code === WRONG_CODE) {
+      if (value === WRONG_CODE) {
         // Clear the boxes so they can retype straight away; the red state stays until they do.
         setWrong(true);
         setCode('');
@@ -53,8 +59,7 @@ export default function VerifyStep() {
         router.push('/onboarding/school');
       }
     }, 900);
-    return () => clearTimeout(id);
-  }, [code, signIn, firstName]);
+  };
 
   const resend = (how: string) => {
     setLeft(RESEND_AFTER);
@@ -83,10 +88,7 @@ export default function VerifyStep() {
         value={code}
         disabled={checking}
         error={wrong}
-        onChange={(v) => {
-          setWrong(false);
-          setCode(v);
-        }}
+        onChange={enter}
       />
 
       <View style={styles.status}>
@@ -120,7 +122,7 @@ export default function VerifyStep() {
         )}
       </View>
 
-      <Tap onPress={() => setCode(DEMO_CODE)} disabled={checking} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
+      <Tap onPress={() => enter(DEMO_CODE)} disabled={checking} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
         <Text variant="small" color="primary" style={{ flex: 1 }}>
           Prototype: no real SMS is sent. Any 6 digits work — tap to fill {DEMO_CODE}.
         </Text>

@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ChatInfo } from '@/components/chat/chat-info';
@@ -17,6 +17,7 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { RailToggle, SideRail } from '@/components/web/side-rail';
 import { useLayout } from '@/hooks/use-layout';
+import { useOnChange } from '@/hooks/use-on-change';
 import { useChats, useUnreadChats } from '@/store/chats';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -37,22 +38,23 @@ export default function ChatsScreen() {
   const openDm = useChats((s) => s.openDm);
   const unread = useUnreadChats();
 
-  useEffect(() => {
+  // Deep links (?c=, ?community=, ?tab=) re-select when they change.
+  useOnChange(`${params.c ?? ''}|${params.info ?? ''}`, () => {
     if (params.c) {
       setSection('chats');
       setSelected({ type: 'chat', id: params.c });
       setInfoOpen(params.info === '1');
     }
-  }, [params.c, params.info]);
-  useEffect(() => {
-    if (params.community) {
+  });
+  useOnChange(params.community, (community) => {
+    if (community) {
       setSection('communities');
-      setSelected({ type: 'community', id: params.community });
+      setSelected({ type: 'community', id: community });
     }
-  }, [params.community]);
-  useEffect(() => {
-    if (params.tab) setSection(params.tab);
-  }, [params.tab]);
+  });
+  useOnChange(params.tab, (tab) => {
+    if (tab) setSection(tab);
+  });
 
   const openChat = (id: string) => {
     if (isDesktop) {

@@ -260,7 +260,6 @@ function Comparison() {
 }
 
 function Faq() {
-  const t = useTheme();
   const [open, setOpen] = useState<number | undefined>(0);
   return (
     <Card padded={false}>

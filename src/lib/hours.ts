@@ -1,3 +1,5 @@
+import { zonedDate } from '@/lib/clock';
+
 /**
  * Weekly opening hours. Times are minutes after midnight.
  * A closing time at or before the opening time means the vendor closes after midnight (overnight).
@@ -18,7 +20,6 @@ export const WEEK: { key: DayKey; short: string; long: string }[] = [
 export type DayHours = { open: boolean; from: number; to: number; allDay?: boolean };
 export type WeeklyHours = Record<DayKey, DayHours>;
 
-import { zonedDate } from '@/lib/clock';
 
 /** JS Date#getDay() order. */
 const JS_DAY: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];

@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, {
   Extrapolation,
   FadeInDown,
@@ -38,7 +38,7 @@ import { useOpenNow } from '@/hooks/use-live-vendor';
 import type { OpenStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
 import { useCart, useCartDetails } from '@/store/cart';
-import { fonts, gradients, radius } from '@/theme/tokens';
+import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const HERO = 270;
@@ -75,7 +75,7 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
 
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
-      y.value = e.contentOffset.y;
+      y.set(e.contentOffset.y);
     },
   });
 
@@ -92,7 +92,6 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
     opacity: interpolate(y.value, [HERO - 140, HERO - 80], [0, 1], Extrapolation.CLAMP),
   }));
 
-  const g = gradients[vendor.gradient];
   const showCartBar = cart.vendor?.id === vendor.id && cart.count > 0;
 
   return (
@@ -232,7 +231,6 @@ function VendorDesktop({ vendor, preorder, status }: { vendor: Vendor; preorder?
   const scrollRef = useRef<ScrollViewInstance>(null);
   const menuTop = useRef(0);
   const sectionTops = useRef<Record<string, number>>({});
-  const g = gradients[vendor.gradient];
   const category = categories.find((c) => c.id === vendor.category);
   const qtyOf = (itemId: string) => (cart.vendor?.id === vendor.id ? (cart.items.find((l) => l.id === itemId)?.qty ?? 0) : 0);
   const jumpTo = (title: string) =>

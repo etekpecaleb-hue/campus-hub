@@ -22,7 +22,6 @@ import { useUpcomingEvents, type TimedEvent } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
 import { useEvents } from '@/store/events';
 import { fonts, radius } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
 
 export default function EventsScreen() {
   const { isDesktop } = useLayout();

@@ -104,7 +104,7 @@ function Sidebar() {
   // Slide between the full sidebar and the icon rail instead of snapping.
   const width = useSharedValue(expanded ? EXPANDED_W : RAIL_W);
   useEffect(() => {
-    width.value = withTiming(expanded ? EXPANDED_W : RAIL_W, { duration: 220 });
+    width.set(withTiming(expanded ? EXPANDED_W : RAIL_W, { duration: 220 }));
   }, [expanded, width]);
   const animatedWidth = useAnimatedStyle(() => ({ width: width.value }));
 

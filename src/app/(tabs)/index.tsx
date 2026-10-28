@@ -331,7 +331,7 @@ function DesktopSection({ title, action, onAction }: { title: string; action?: s
 function SmartPreorderCard({ tall }: { tall?: boolean }) {
   const bob = useSharedValue(0);
   useEffect(() => {
-    bob.value = withRepeat(withSequence(withTiming(-8, { duration: 1500 }), withTiming(0, { duration: 1500 })), -1);
+    bob.set(withRepeat(withSequence(withTiming(-8, { duration: 1500 }), withTiming(0, { duration: 1500 })), -1));
   }, [bob]);
   const floating = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }, { rotate: `${bob.value * -0.6}deg` }] }));
   const dish = tall ? 136 : 96;

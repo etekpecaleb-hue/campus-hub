@@ -43,6 +43,8 @@ export default function SellScreen() {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
   const add = useListings((s) => s.add);
+  // The preview card shows "just now"; captured once so rendering stays pure.
+  const [openedAt] = useState(Date.now);
   const addPost = useFeed((s) => s.addPost);
 
   const [picked, setPicked] = useState<string[]>([]);
@@ -70,7 +72,7 @@ export default function SellScreen() {
     ...CATEGORY_ART[category],
     description,
     meetup,
-    postedAt: Date.now(),
+    postedAt: openedAt,
     views: 0,
     saves: 0,
   };

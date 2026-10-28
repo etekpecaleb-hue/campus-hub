@@ -62,7 +62,7 @@ function Caret() {
   const t = useTheme();
   const opacity = useSharedValue(1);
   useEffect(() => {
-    opacity.value = withRepeat(withTiming(0, { duration: 520 }), -1, true);
+    opacity.set(withRepeat(withTiming(0, { duration: 520 }), -1, true));
   }, [opacity]);
   const blink = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return <Animated.View style={[styles.caret, { backgroundColor: t.primary }, blink]} />;

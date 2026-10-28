@@ -32,10 +32,8 @@ export default function Welcome() {
   const t = useTheme();
   const { isDesktop } = useLayout();
   const scroll = useRef<ScrollViewInstance>(null);
+  // Section offsets, recorded from layout events and only read when a nav link is pressed.
   const anchors = useRef<Partial<Record<Anchor, number>>>({});
-  const mark = (a: Anchor) => (e: { nativeEvent: { layout: { y: number } } }) => {
-    anchors.current[a] = e.nativeEvent.layout.y;
-  };
   const go = (a: Anchor) => scroll.current?.scrollTo({ y: Math.max(0, (anchors.current[a] ?? 0) - 72), animated: true });
 
   return (
@@ -43,16 +41,16 @@ export default function Welcome() {
       <Nav onJump={go} />
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 0 }}>
         <Hero />
-        <View onLayout={mark('students')}>
+        <View onLayout={(e) => (anchors.current.students = e.nativeEvent.layout.y)}>
           <Doors />
         </View>
-        <View onLayout={mark('money')}>
+        <View onLayout={(e) => (anchors.current.money = e.nativeEvent.layout.y)}>
           <MoneyFlow />
         </View>
-        <View onLayout={mark('runners')}>
+        <View onLayout={(e) => (anchors.current.runners = e.nativeEvent.layout.y)}>
           <Runners />
         </View>
-        <View onLayout={mark('vendors')}>
+        <View onLayout={(e) => (anchors.current.vendors = e.nativeEvent.layout.y)}>
           <Vendors />
         </View>
         <Networks />

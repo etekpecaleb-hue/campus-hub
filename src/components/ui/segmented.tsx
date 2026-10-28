@@ -27,7 +27,7 @@ export function Segmented<K extends string>({ options, value, onChange }: Props<
   const x = useSharedValue(0);
 
   useEffect(() => {
-    x.value = withSpring(index * segment, { damping: 18, stiffness: 220 });
+    x.set(withSpring(index * segment, { damping: 18, stiffness: 220 }));
   }, [index, segment, x]);
 
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

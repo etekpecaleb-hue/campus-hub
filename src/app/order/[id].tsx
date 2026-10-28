@@ -56,7 +56,7 @@ export default function OrderScreen() {
       return () => clearTimeout(timer);
     }
     if (status === 'on_the_way') {
-      progress.value = withTiming(1, { duration: RIDE_MS, easing: Easing.inOut(Easing.quad) });
+      progress.set(withTiming(1, { duration: RIDE_MS, easing: Easing.inOut(Easing.quad) }));
       const timer = setTimeout(() => advance(orderId), RIDE_MS + 300);
       return () => clearTimeout(timer);
     }
@@ -79,7 +79,7 @@ export default function OrderScreen() {
   const done = order.status === 'delivered' || order.status === 'collected';
 
   const skip = () => {
-    if (order.status === 'on_the_way') progress.value = 1;
+    if (order.status === 'on_the_way') progress.set(1);
     advance(order.id);
   };
 

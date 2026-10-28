@@ -295,7 +295,7 @@ function PollBar({ pct, highlight }: { pct: number; highlight: boolean }) {
   const t = useTheme();
   const w = useSharedValue(0);
   useEffect(() => {
-    w.value = withTiming(pct, { duration: 700 });
+    w.set(withTiming(pct, { duration: 700 }));
   }, [pct, w]);
   const style = useAnimatedStyle(() => ({ width: `${w.value}%` }));
   return (

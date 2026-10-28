@@ -60,8 +60,8 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
   const cardH = Math.min(height, cardW * (16 / 9));
 
   useEffect(() => {
-    progress.value = 0;
-    progress.value = withTiming(1, { duration: STORY_MS, easing: Easing.linear });
+    progress.set(0);
+    progress.set(withTiming(1, { duration: STORY_MS, easing: Easing.linear }));
     const timer = setTimeout(() => (index < stories.length - 1 ? onIndex(index + 1) : onClose()), STORY_MS);
     return () => clearTimeout(timer);
   }, [index, onIndex, onClose, progress]);

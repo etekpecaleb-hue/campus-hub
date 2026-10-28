@@ -128,7 +128,7 @@ function BusinessSidebar() {
   const expanded = !collapsed;
   const width = useSharedValue(expanded ? 256 : 84);
   useEffect(() => {
-    width.value = withTiming(expanded ? 256 : 84, { duration: 220 });
+    width.set(withTiming(expanded ? 256 : 84, { duration: 220 }));
   }, [expanded, width]);
   const animated = useAnimatedStyle(() => ({ width: width.value }));
 

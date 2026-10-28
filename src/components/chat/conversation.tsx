@@ -422,8 +422,8 @@ function VoiceNote({ mine, duration }: { mine: boolean; duration: string }) {
         scaleTo={0.85}
         onPress={() => {
           setPlaying(true);
-          p.value = 0;
-          p.value = withTiming(1, { duration: 3000 });
+          p.set(0);
+          p.set(withTiming(1, { duration: 3000 }));
           setTimeout(() => setPlaying(false), 3000);
         }}
         style={[styles.play, { backgroundColor: mine ? 'rgba(255,255,255,0.22)' : t.primarySoft }]}
@@ -510,7 +510,7 @@ function Dot({ delay }: { delay: number }) {
   const o = useSharedValue(0.3);
   useEffect(() => {
     const timer = setTimeout(() => {
-      o.value = withRepeat(withSequence(withTiming(1, { duration: 380 }), withTiming(0.3, { duration: 380 })), -1);
+      o.set(withRepeat(withSequence(withTiming(1, { duration: 380 }), withTiming(0.3, { duration: 380 })), -1));
     }, delay);
     return () => clearTimeout(timer);
   }, [delay, o]);
