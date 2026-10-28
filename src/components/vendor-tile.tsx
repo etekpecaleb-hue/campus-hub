@@ -9,12 +9,14 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { VendorMeta } from '@/components/vendor-card';
 import type { Vendor } from '@/data/vendors';
+import { useLiveVendor } from '@/hooks/use-live-vendor';
 import { gradients, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 /** Large vendor card for desktop grids: artwork header, then details. */
 export function VendorTile({ vendor, sponsored, matches }: { vendor: Vendor; sponsored?: boolean; matches?: string[] }) {
   const t = useTheme();
+  const { status } = useLiveVendor(vendor);
   const g = gradients[vendor.gradient];
   return (
     <Tap
@@ -24,12 +26,13 @@ export function VendorTile({ vendor, sponsored, matches }: { vendor: Vendor; spo
       accessibilityRole="link"
       accessibilityLabel={vendor.name}
       style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, shadowColor: t.shadow }]}>
-      <View style={[styles.art, !vendor.isOpen && { opacity: 0.6 }]}>
+      <View style={[styles.art, !status.open && { opacity: 0.6 }]}>
         <Photo id={vendor.cover} requestWidth={320} requestHeight={160} style={StyleSheet.absoluteFill} fallbackEmoji={vendor.emoji} fallbackGradient={vendor.gradient} />
         <LinearGradient colors={['transparent', 'rgba(13,12,29,0.45)']} style={StyleSheet.absoluteFill} />
         <View style={styles.badges}>
           {sponsored && <Badge label="Sponsored" tone="inverse" icon="megaphone-outline" />}
-          {!vendor.isOpen && <Badge label={`Opens ${vendor.opensAt}`} tone="warning" icon="time-outline" />}
+          {!status.open && <Badge label={status.text} tone="warning" icon="time-outline" />}
+          {status.closingSoon && <Badge label={status.text} tone="warning" icon="time-outline" />}
         </View>
       </View>
       <View style={[styles.logo, { borderColor: t.surface }]}>

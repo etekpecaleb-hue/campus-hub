@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { BUSINESS_VENDOR_ID, customers, type AdPlanId } from '@/data/business';
 import { vendorById, type MenuItem } from '@/data/vendors';
+import { DEFAULT_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/lib/hours';
 
 export type VendorOrderStatus = 'new' | 'preparing' | 'ready' | 'completed' | 'declined';
 
@@ -105,6 +106,11 @@ type BusinessState = {
   extraItems: MenuItem[];
   adPlan: AdPlanId | null;
   boosts: { itemName: string; days: number }[];
+  /** Weekly opening hours shown to students. */
+  hours: WeeklyHours;
+  setDay: (day: DayKey, patch: Partial<DayHours>) => void;
+  /** Copy one day's hours onto other days. */
+  copyDay: (from: DayKey, to: DayKey[]) => void;
   setStatus: (id: string, status: VendorOrderStatus) => void;
   toggleOpen: () => void;
   toggleBusy: () => void;
@@ -128,6 +134,14 @@ export const useBusiness = create<BusinessState>((set, get) => ({
   extraItems: [],
   adPlan: 'boost',
   boosts: [],
+  hours: DEFAULT_HOURS[BUSINESS_VENDOR_ID],
+  setDay: (day, patch) => set((s) => ({ hours: { ...s.hours, [day]: { ...s.hours[day], ...patch } } })),
+  copyDay: (from, to) =>
+    set((s) => {
+      const next = { ...s.hours };
+      for (const d of to) next[d] = { ...s.hours[from] };
+      return { hours: next };
+    }),
   setStatus: (id, status) => set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) })),
   toggleOpen: () => set((s) => ({ storeOpen: !s.storeOpen })),
   toggleBusy: () => set((s) => ({ busy: !s.busy })),

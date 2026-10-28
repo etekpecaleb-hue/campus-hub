@@ -14,6 +14,7 @@ import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
 import { categories, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useCartDetails } from '@/store/cart';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -38,6 +39,7 @@ function useMarket(extra?: (v: Vendor) => boolean) {
   const params = useLocalSearchParams<{ category?: CategoryId; q?: string }>();
   const [filter, setFilter] = useState<Filter>(params.category ?? 'all');
   const [query, setQuery] = useState(params.q ?? '');
+  const statusOf = useOpenNow();
 
   useEffect(() => {
     if (params.category) setFilter(params.category);
@@ -50,15 +52,15 @@ function useMarket(extra?: (v: Vendor) => boolean) {
     const inCategory = vendors.filter((v) => (filter === 'all' || v.category === filter) && (!extra || extra(v)));
     const found = search(inCategory, query);
     // Ad rule: at most one sponsored slot, pinned to the top; closed vendors sink to the bottom.
-    const sponsored = found.find((r) => r.vendor.sponsored && r.vendor.isOpen);
-    const rest = found.filter((r) => r !== sponsored).sort((a, b) => Number(b.vendor.isOpen) - Number(a.vendor.isOpen));
+    const sponsored = found.find((r) => r.vendor.sponsored && statusOf(r.vendor).open);
+    const rest = found.filter((r) => r !== sponsored).sort((a, b) => Number(statusOf(b.vendor).open) - Number(statusOf(a.vendor).open));
     return { sponsored, rest, total: found.length };
-  }, [filter, query, extra]);
+  }, [filter, query, extra, statusOf]);
 
-  return { filter, setFilter, query, setQuery, results };
+  const openCount = vendors.filter((v) => statusOf(v).open).length;
+  return { filter, setFilter, query, setQuery, results, openCount };
 }
 
-const openCount = vendors.filter((v) => v.isOpen).length;
 
 export default function MarketScreen() {
   const { isDesktop } = useLayout();
@@ -68,7 +70,7 @@ export default function MarketScreen() {
 function MarketMobile() {
   const t = useTheme();
   const { bottomSpace } = useLayout();
-  const { filter, setFilter, query, setQuery, results } = useMarket();
+  const { filter, setFilter, query, setQuery, results, openCount } = useMarket();
   const cart = useCartDetails();
   const empty = results.total === 0;
 
@@ -129,11 +131,12 @@ function MarketMobile() {
 function MarketDesktop() {
   const [openNow, setOpenNow] = useState(false);
   const [mode, setMode] = useState<Fulfillment | 'any'>('any');
+  const statusOf = useOpenNow();
   const extra = useMemo(
-    () => (v: Vendor) => (!openNow || v.isOpen) && (mode === 'any' || v.fulfillment.includes(mode)),
-    [openNow, mode],
+    () => (v: Vendor) => (!openNow || statusOf(v).open) && (mode === 'any' || v.fulfillment.includes(mode)),
+    [openNow, mode, statusOf],
   );
-  const { filter, setFilter, query, setQuery, results } = useMarket(extra);
+  const { filter, setFilter, query, setQuery, results, openCount } = useMarket(extra);
 
   return (
     <Page>

@@ -20,6 +20,7 @@ import { dropSpots } from '@/data/campus';
 import { me } from '@/data/user';
 import { prepLabel, type Fulfillment } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
 import { quote } from '@/lib/pricing';
 import { useCart, useCartDetails } from '@/store/cart';
@@ -47,11 +48,13 @@ export default function CheckoutScreen() {
   const clear = useCart((s) => s.clear);
   const place = useOrders((s) => s.place);
   const plan = useSettings((s) => s.plan);
+  const statusOf = useOpenNow();
+  const live = vendor ? statusOf(vendor) : undefined;
 
   const smartSlot = `After ${me.nextClass.code} · ${me.nextClass.readyAt}`;
   const [fulfillment, setFulfillment] = useState<Fulfillment>(vendor?.fulfillment.includes('delivery') ? 'delivery' : 'pickup');
   const [dropSpot, setDropSpot] = useState(me.defaultDropSpot);
-  const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : vendor && !vendor.isOpen ? `When they open · ${vendor.opensAt}` : 'ASAP');
+  const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : live && !live.open ? `When they open · ${live.opensAt}` : 'ASAP');
   const [payment, setPayment] = useState<PaymentMethod>('card');
   const [note, setNote] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
@@ -80,7 +83,7 @@ export default function CheckoutScreen() {
   const q = quote(vendor, subtotal, fulfillment, plan);
   const plusQuote = quote(vendor, subtotal, fulfillment, 'plus');
   const plusSaving = q.total - plusQuote.total;
-  const slots = vendor.isOpen ? ['ASAP', smartSlot, '2:30 PM', '4:00 PM'] : [`When they open · ${vendor.opensAt}`, '6:00 PM', '7:30 PM'];
+  const slots = live?.open ? ['ASAP', smartSlot, '2:30 PM', '4:00 PM'] : [`When they open · ${live?.opensAt}`, smartSlot, '6:00 PM'];
 
   const pay = () => {
     setStage('processing');

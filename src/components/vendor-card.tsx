@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { prepLabel, type Vendor } from '@/data/vendors';
+import { useLiveVendor } from '@/hooks/use-live-vendor';
 import { compact, naira } from '@/lib/format';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -35,6 +36,7 @@ export function VendorMeta({ vendor, light }: { vendor: Vendor; light?: boolean 
 /** Row-style vendor card used in lists. */
 export function VendorCard({ vendor, sponsored, matches }: { vendor: Vendor; sponsored?: boolean; matches?: string[] }) {
   const t = useTheme();
+  const { status } = useLiveVendor(vendor);
   return (
     <Tap
       scaleTo={0.98}
@@ -43,7 +45,7 @@ export function VendorCard({ vendor, sponsored, matches }: { vendor: Vendor; spo
       accessibilityLabel={vendor.name}
       style={[
         styles.card,
-        { backgroundColor: t.surface, borderColor: t.border, opacity: vendor.isOpen ? 1 : 0.72 },
+        { backgroundColor: t.surface, borderColor: t.border, opacity: status.open ? 1 : 0.72 },
       ]}>
       <Photo id={vendor.cover} requestWidth={80} requestHeight={80} width={76} height={76} radius={18} fallbackEmoji={vendor.emoji} fallbackGradient={vendor.gradient} />
       <View style={{ flex: 1, gap: 4 }}>
@@ -57,10 +59,11 @@ export function VendorCard({ vendor, sponsored, matches }: { vendor: Vendor; spo
           {vendor.tagline}
         </Text>
         <VendorMeta vendor={vendor} />
-        {(sponsored || !vendor.isOpen || !!matches?.length) && (
+        {(sponsored || !status.open || status.closingSoon || !!matches?.length) && (
           <View style={styles.badges}>
             {sponsored && <Badge label="Sponsored" tone="neutral" icon="megaphone-outline" />}
-            {!vendor.isOpen && <Badge label={`Opens ${vendor.opensAt} · Pre-order`} tone="warning" icon="time-outline" />}
+            {!status.open && <Badge label={`${status.text} · Pre-order`} tone="warning" icon="time-outline" />}
+            {status.closingSoon && <Badge label={status.text} tone="warning" icon="time-outline" />}
             {!!matches?.length && (
               <Text variant="small" color="primary" numberOfLines={1}>
                 Has: {matches.join(', ')}

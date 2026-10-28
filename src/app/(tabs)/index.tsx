@@ -39,6 +39,7 @@ import { mySpaces, upcomingEvents } from '@/data/social';
 import { me } from '@/data/user';
 import { categories, vendors, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { useOpenNow } from '@/hooks/use-live-vendor';
 import { compact, greeting, naira } from '@/lib/format';
 import { useCart } from '@/store/cart';
 import { isActive, useActiveOrder, useOrders } from '@/store/orders';
@@ -69,7 +70,11 @@ function HomeMobile() {
   const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
   const { bottomSpace } = useLayout();
   const hostel = placeById(me.hostelPlaceId);
-  const popular = vendors.filter((v) => v.isOpen && !v.sponsored).slice(0, 4);
+  const statusOf = useOpenNow();
+  const popular = vendors
+    .filter((v) => !v.sponsored)
+    .sort((a, b) => Number(statusOf(b).open) - Number(statusOf(a).open))
+    .slice(0, 4);
   const deals = vendors.filter((v) => v.promo);
 
   return (
@@ -195,7 +200,11 @@ function HomeDesktop() {
   const active = useActiveOrder();
   const plan = useSettings((s) => s.plan);
   const hostel = placeById(me.hostelPlaceId);
-  const popular = vendors.filter((v) => v.isOpen && !v.sponsored).slice(0, 8);
+  const statusOf = useOpenNow();
+  const popular = vendors
+    .filter((v) => !v.sponsored)
+    .sort((a, b) => Number(statusOf(b).open) - Number(statusOf(a).open))
+    .slice(0, 8);
   const deals = vendors.filter((v) => v.promo);
   const now = new Date();
 

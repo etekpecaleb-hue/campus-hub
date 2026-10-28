@@ -32,7 +32,10 @@ import { Grid } from '@/components/web/grid';
 import { SideRail } from '@/components/web/side-rail';
 import { me } from '@/data/user';
 import { categories, vendorById, type MenuItem, type Vendor } from '@/data/vendors';
+import { HoursList } from '@/components/hours-list';
 import { useLayout } from '@/hooks/use-layout';
+import { useOpenNow } from '@/hooks/use-live-vendor';
+import type { OpenStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
 import { useCart, useCartDetails } from '@/store/cart';
 import { fonts, gradients, radius } from '@/theme/tokens';
@@ -42,20 +45,28 @@ const HERO = 270;
 
 export default function VendorScreen() {
   const { id, preorder } = useLocalSearchParams<{ id: string; preorder?: string }>();
-  const vendor = vendorById(id);
+  const found = vendorById(id);
   const { isDesktop } = useLayout();
+  const statusOf = useOpenNow();
 
-  if (!vendor) {
+  if (!found) {
     return (
       <Screen style={{ alignItems: 'center', justifyContent: 'center' }}>
         <Text variant="h3">Vendor not found</Text>
       </Screen>
     );
   }
-  return isDesktop ? <VendorDesktop vendor={vendor} preorder={preorder} /> : <VendorMobile vendor={vendor} preorder={preorder} />;
+  // Open/closed comes from the vendor's real weekly hours (and their pause switch).
+  const status = statusOf(found);
+  const vendor = { ...found, isOpen: status.open, opensAt: status.opensAt };
+  return isDesktop ? (
+    <VendorDesktop vendor={vendor} preorder={preorder} status={status} />
+  ) : (
+    <VendorMobile vendor={vendor} preorder={preorder} status={status} />
+  );
 }
 
-function VendorMobile({ vendor, preorder }: { vendor: Vendor; preorder?: string }) {
+function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?: string; status: OpenStatus }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const y = useSharedValue(0);
@@ -114,8 +125,8 @@ function VendorMobile({ vendor, preorder }: { vendor: Vendor; preorder?: string 
             <Badge label={vendor.location} tone="neutral" icon="location-outline" />
             {vendor.fulfillment.includes('pickup') && <Badge label="Pickup" tone="success" icon="walk-outline" />}
             {vendor.fulfillment.includes('delivery') && <Badge label="Delivery" tone="violet" icon="bicycle-outline" />}
-            {!vendor.isOpen && <Badge label={`Opens ${vendor.opensAt}`} tone="warning" icon="time-outline" />}
           </View>
+          <HoursList vendorId={vendor.id} status={status} />
           {vendor.promo && (
             <View style={[styles.promo, { backgroundColor: t.primarySoft }]}>
               <Icon name="pricetag" size={15} color="primary" />
@@ -137,7 +148,7 @@ function VendorMobile({ vendor, preorder }: { vendor: Vendor; preorder?: string 
                 </>
               ) : (
                 <>
-                  Closed now — <Text variant="smallStrong">pre-order</Text> and it’ll be ready when they open at {vendor.opensAt}.
+                  {status.text} — <Text variant="smallStrong">pre-order now</Text> and it’ll be ready when they open.
                 </>
               )}
             </Text>
@@ -213,7 +224,7 @@ function VendorMobile({ vendor, preorder }: { vendor: Vendor; preorder?: string 
 
 const PAGE_PAD_TOP = 24;
 
-function VendorDesktop({ vendor, preorder }: { vendor: Vendor; preorder?: string }) {
+function VendorDesktop({ vendor, preorder, status }: { vendor: Vendor; preorder?: string; status: OpenStatus }) {
   const t = useTheme();
   const cart = useCartDetails();
   const [liked, setLiked] = useState(false);
@@ -269,7 +280,7 @@ function VendorDesktop({ vendor, preorder }: { vendor: Vendor; preorder?: string
                 <Badge label={vendor.location} tone="inverse" icon="location-outline" />
                 {vendor.fulfillment.includes('pickup') && <Badge label="Pickup" tone="inverse" icon="walk-outline" />}
                 {vendor.fulfillment.includes('delivery') && <Badge label="Delivery" tone="inverse" icon="bicycle-outline" />}
-                {!vendor.isOpen && <Badge label={`Opens ${vendor.opensAt}`} tone="warning" icon="time-outline" />}
+                <Badge label={status.text} tone={status.open ? 'success' : 'warning'} icon="time-outline" />
               </View>
             </View>
             <View style={desk.bannerActions}>
@@ -302,12 +313,14 @@ function VendorDesktop({ vendor, preorder }: { vendor: Vendor; preorder?: string
                   <Text variant="small" style={{ flex: 1 }}>
                     {vendor.isOpen
                       ? `Pre-ordering for ${me.nextClass.readyAt}, right after ${me.nextClass.code}. Pick your time at checkout.`
-                      : `Closed now — pre-order and it’ll be ready when they open at ${vendor.opensAt}.`}
+                      : `${status.text} — pre-order now and it’ll be ready when they open.`}
                   </Text>
                 </View>
               )}
             </View>
           )}
+
+          <HoursList vendorId={vendor.id} status={status} />
 
           <View style={desk.sectionNav}>
             <Text variant="caption" color="textMuted" style={{ marginRight: 4 }}>

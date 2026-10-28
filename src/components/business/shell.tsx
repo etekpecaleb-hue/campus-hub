@@ -17,6 +17,8 @@ import { useRail } from '@/components/web/side-rail';
 import { BUSINESS_VENDOR_ID, owner } from '@/data/business';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { useNow } from '@/hooks/use-now';
+import { openStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
 import { useBusiness } from '@/store/business';
 import { useOrders } from '@/store/orders';
@@ -85,23 +87,29 @@ export function BusinessShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** "Taking orders" switch. Opening hours set the schedule; this pauses or resumes orders right now. */
 function StoreSwitch({ compact }: { compact?: boolean }) {
   const t = useTheme();
   const open = useBusiness((s) => s.storeOpen);
   const toggle = useBusiness((s) => s.toggleOpen);
+  const hours = useBusiness((s) => s.hours);
+  const now = useNow(60_000);
+  const schedule = openStatus(hours, new Date(now));
+  const live = open && schedule.open;
+  const label = live ? schedule.text : !open ? 'Orders paused' : `Closed · ${schedule.text.replace('Opens', 'opens')}`;
   return (
-    <View style={[styles.storeSwitch, { backgroundColor: open ? t.successSoft : t.dangerSoft }]}>
-      {open ? <PulseDot color={t.success} size={8} /> : <View style={[styles.dot, { backgroundColor: t.danger }]} />}
+    <View style={[styles.storeSwitch, { backgroundColor: live ? t.successSoft : open ? t.warningSoft : t.dangerSoft }]}>
+      {live ? <PulseDot color={t.success} size={8} /> : <View style={[styles.dot, { backgroundColor: open ? t.warning : t.danger }]} />}
       {!compact && (
-        <Text variant="smallStrong" style={{ color: open ? t.success : t.danger }}>
-          {open ? 'Open for orders' : 'Closed'}
+        <Text variant="smallStrong" style={{ color: live ? t.success : open ? t.warning : t.danger }}>
+          {label}
         </Text>
       )}
       <Switch
         value={open}
         onValueChange={() => {
           toggle();
-          toast(open ? 'Store closed — students can still pre-order' : 'Store open — orders are coming in', open ? '🌙' : '☀️');
+          toast(open ? 'Orders paused — students can still pre-order' : 'Taking orders again', open ? '⏸️' : '☀️');
         }}
         trackColor={{ true: t.success, false: t.danger }}
         thumbColor="#fff"

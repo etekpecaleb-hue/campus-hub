@@ -14,6 +14,7 @@ import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { adResults, bank, COMMISSION_RATE, customerMix, hourly, owner, reviews, topItems, weekSales } from '@/data/business';
 import { useLayout } from '@/hooks/use-layout';
+import { dayLabel, todayKey, WEEK } from '@/lib/hours';
 import { compact, greeting, naira } from '@/lib/format';
 import { useBusiness } from '@/store/business';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -23,6 +24,8 @@ export default function BusinessOverview() {
   const t = useTheme();
   const { isDesktop } = useLayout();
   const orders = useBusiness((s) => s.orders);
+  const hours = useBusiness((s) => s.hours);
+  const todayDay = todayKey();
   const counts = {
     new: orders.filter((o) => o.status === 'new').length,
     preparing: orders.filter((o) => o.status === 'preparing').length,
@@ -42,7 +45,7 @@ export default function BusinessOverview() {
       <View style={[styles.head, !isDesktop && { flexDirection: 'column', alignItems: 'flex-start' }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="caption" color="textMuted">
-            Wednesday · Food Court, Stall 4
+            {WEEK.find((w) => w.key === todayDay)?.long} · {hours[todayDay].open ? `Open ${dayLabel(hours[todayDay])}` : 'Closed today'} · Food Court, Stall 4
           </Text>
           <Text variant="display">
             {greeting()}, {owner.firstName} 👋🏾

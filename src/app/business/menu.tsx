@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
+import { HoursEditor } from '@/components/business/hours-editor';
 import { BizPage, Panel } from '@/components/business/ui';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +36,7 @@ export default function BusinessMenu() {
 
   const list = (
     <View style={{ flex: 1.6, gap: 16 }}>
+      {!isDesktop && <HoursEditor collapsible />}
       <View style={styles.statRow}>
         <Badge label={`${all.length - out} in stock`} tone="success" icon="checkmark-circle" />
         <Badge label={`${out} sold out`} tone={out ? 'danger' : 'neutral'} icon="close-circle" />
@@ -57,19 +59,7 @@ export default function BusinessMenu() {
 
   const side = (
     <View style={{ flex: 1, gap: 16, minWidth: 280 }}>
-      <Panel title="Opening hours">
-        {[
-          ['Mon – Fri', '8:00 AM – 9:00 PM'],
-          ['Saturday', '10:00 AM – 9:00 PM'],
-          ['Sunday', '1:00 PM – 8:00 PM'],
-        ].map(([d, h]) => (
-          <View key={d} style={styles.between}>
-            <Text variant="bodyStrong">{d}</Text>
-            <Text color="textMuted">{h}</Text>
-          </View>
-        ))}
-        <Button title="Edit hours" size="sm" variant="secondary" onPress={() => toast('Hours editor — closed days still accept pre-orders', '🕘')} />
-      </Panel>
+      {isDesktop && <HoursEditor />}
       <Panel title="Fulfilment">
         <Toggle label="Pickup at the stall" detail="Students skip the queue with a code" initial />
         <Toggle label="Delivery by Campus Runners" detail="₦500 per order, paid by the student" initial />
