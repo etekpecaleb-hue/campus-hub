@@ -1,0 +1,41 @@
+# Working on Campus Hub
+
+Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for Expo packages). This file adds the project's own rules. README.md explains the product and layout.
+
+## Verify every change
+
+1. `npx tsc --noEmit` must pass.
+2. `npm run lint` must pass.
+3. Check the screen in the browser at desktop (1440×900) **and** phone (375×812) size. Desktop is `isDesktop` from `useLayout()` (web and width ≥ 900); many screens have separate desktop and phone layouts.
+4. Commit with a descriptive message and push to the private GitHub repo. Don't deploy anywhere else without asking.
+
+## Rules that keep the app correct
+
+- **Time comes from the network, not the phone.** Store timestamps as `Date.now()` (device ms). Display them with `clockTime()` / `timeAgo()` from `lib/format`, which go through `toTrusted()` and `zonedDate()` in `lib/clock`. For "now" in components use `useNow()`; in logic use `trustedNow()` / `zonedDate()`. Never format `new Date()` directly. Countdowns that only need elapsed time may use timers.
+- **Zustand selectors return primitives or existing references.** `useStore((s) => s.items.filter(...))` creates a new array every render and loops forever. Select the array, then derive outside, or select a number/boolean (see `useUnreadNotifications`).
+- **New route files need a dev-server restart.** Typed routes (`.expo/types/router.d.ts`) only regenerate on start. After adding a file under `src/app/`, restart `npm run dev`, wait until the new path appears in that file (and stray entries like component file names disappear), then run tsc.
+- **Icons are a generated subset.** `IconName` comes from `src/components/ui/icons.generated.ts`. If tsc says an icon name isn't assignable, run `npm run icons` (it scans `src/` for Ionicons names). Don't import `@expo/vector-icons` — that brings back the 390 KB font.
+- **Money:** format with `naira()`. Fees come only from `lib/pricing` (`serviceFeeFor`, `buyerFee`, `quote`) and plan data from `data/plans`, so checkout, tickets, listings and the plans calculator stay in sync.
+- **Never put a handover/pickup code in a notification or toast** — they show on lock screens.
+- Keep non-route code out of `src/app/` (only default-exported screens there).
+
+## Building UI
+
+- Use the design system: `Text` (variants), `Button` (`brand` = the one hero action), `Field`, `Toggle`, `Chip`, `Segmented`, `Card`, `Badge`, `Photo`, `Avatar`, `ArtTile`, `Stripes`; payments use `PaymentPicker` + `PaymentOverlay`.
+- Colours come from `useTheme()` tokens (light and dark). The brand is the Ember orange family with gradients (`brandGlow`, `inkGlow`, `gradients.*`) and diagonal `Stripes`.
+- Photos: `Photo` with the display size in `requestWidth/Height` (it asks the CDN for that size and drops quality in Data Saver mode).
+- Desktop pages: `Page` + `PageHeader` + `Grid`. Full-screen flows (`/onboarding`, `/business`) are excluded from the student shell in `components/web/app-shell.tsx`.
+
+## React Native Web gotchas we've hit
+
+- `flex: 0` becomes a `0%` basis on web and collapses the element. Use `flexGrow: 0, flexShrink: 1, flexBasis: 'auto'`.
+- An absolutely positioned background paints over a bare `<svg>` that comes after it. `Icon` wraps its SVG in a `View` for this reason.
+- `autoFocus` is lost when a screen mounts mid-transition. Focus in an effect after ~300 ms (see `CodeInput`).
+- expo-image's fade relies on repaint timing. `Photo` disables the transition on web.
+- Windows has no flag emoji (🇳🇬 shows as "NG"). Draw flags with Views.
+- react-native-web's `Switch` paints a teal thumb. Use `Toggle`.
+- An entering animation owns `transform`. Put rotations/scales on an inner view.
+
+## Browser checks in the desktop app
+
+The preview pane is often hidden, which slows animations and can return stale screenshots. Pass a `scale` (e.g. 0.99) to screenshots to get a fresh frame, wait a few seconds after navigation, and prefer DOM reads (`get_page_text`, `javascript_tool`) to confirm state. A full page load resets all in-memory stores, so test multi-step flows with in-app navigation.

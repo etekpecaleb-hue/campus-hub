@@ -1,56 +1,83 @@
-# Welcome to your Expo app 👋
+# Campus Hub — by CaChiCloud (C3)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+One app for a Nigerian campus. Students order food and services from campus vendors (pickup or delivery, tracked live), chat like WhatsApp, join their department, hostel and club communities, buy event tickets, pay association dues, sell to each other safely, and read every past question in the e-library. Vendors get their own dashboard with orders, menu, opening hours, ads and payouts.
 
-## Get started
+It runs on **web, Android and iOS from one codebase** (Expo + React Native) and is built for bad networks: light images, queued messages, offline tickets and network time instead of the phone's clock.
 
-1. Install dependencies
+> **Status: front-end prototype.** Every screen works end to end, but data is mocked in `src/data` and lives in memory (a page reload resets it). Payments, SMS codes, uploads and maps are simulated. There is no backend yet.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npm run dev          # web at http://localhost:8081
+npx expo start       # phones via Expo Go (scan the QR code)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Expo dev server, opens the web build |
+| `npx tsc --noEmit` | Type-check (do this before every commit) |
+| `npm run lint` | ESLint via `expo lint` |
+| `npm run icons` | Regenerate the icon set after using a new Ionicons name |
 
-### Other setup steps
+## What's in the app
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Area | Routes | Notes |
+| --- | --- | --- |
+| Sign-up & verification | `/onboarding/*` | Phone + code (SMS or WhatsApp), school email or matric + ID review, profile, interests, auto-joined spaces. Profile → Sign out replays it. |
+| Home | `/` | Smart pre-order around your timetable, trending, events, deals. Desktop has a bento layout and side rail. |
+| Feed | `/feed` | Stories, posts, polls, events, listings, trending; `?tag=` filters. |
+| Market | `/market`, `/vendor/[id]`, `/checkout`, `/order/[id]`, `/orders` | **Vendors** and **From students** tabs (`?tab=students`). Orders track live; payment is held until the buyer gives the vendor a 4-digit code. |
+| Student selling | `/sell`, `/listing/[id]` | Verified students list items; "Buy safely" holds the money until the meet-up code. |
+| Chats | `/chats`, `/chat/[id]`, `/chat-info/[id]`, `/community/[id]` | WhatsApp-style DMs, groups, communities, contacts, contact & group info. |
+| Events | `/events`, `/event/[id]`, `/tickets`, `/ticket/[id]` | Tiers, quantity, e-tickets with a QR-style code that open offline. |
+| Dues | `/dues/[id]` | Departmental/faculty dues with breakdown, paid count, published spending and instant receipt. |
+| Library | `/library`, `/library/[id]`, `/library/read/[id]` | Past questions and notes, offline downloads (5/month on Free), AI study help on Max. |
+| Search | `/search` | One box across vendors, dishes, events, listings, communities, people, library and posts. |
+| Notifications | `/notifications` | Campus, social, order and account alerts with deep links and alert preferences. |
+| Plans | `/plans` | Free / Plus ₦800 / Max ₦2,000 (or by semester), savings calculator, comparison, FAQ. |
+| Profile | `/me` | Plan, settings, network clock, Data Saver, vendor dashboard switch. |
+| Vendor dashboard | `/business/*` | Live orders and handover, menu & stock, opening hours per day, ads, payouts. |
 
-## Learn more
+## How the money works (encoded in `src/lib/pricing.ts` and `src/data/plans.ts`)
 
-To learn more about developing your project with Expo, look at the following resources:
+- **Buyers** pay a small service fee per order: ₦50 under ₦2k, ₦100 under ₦5k, ₦150 above. The same fee applies to paid event tickets and student listings.
+- **Plus** waives it from ₦3k and takes ₦100 off delivery; **Max** waives it always and makes delivery free.
+- **Vendors and organisers** pay a 6% commission from their payout; students never pay more because of their plan.
+- **Escrow**: orders, listings and tickets are paid up front and released only when the buyer hands over a 4-digit code (or the event happens). Notifications never show that code.
+- **Vendor ads** are monthly plans plus optional boosts (see `/business/ads`).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Project layout
 
-## Join the community
+```
+src/
+  app/              routes (Expo Router); _layout.tsx files are navigators
+  components/
+    ui/             design-system pieces: Text, Button, Field, Toggle, Icon, Photo, Stripes…
+    web/            desktop shell: sidebar, top bar, Page, Grid, side rails
+    business/       vendor dashboard pieces
+    chat/ feed/ events/ listings/ library/ onboarding/ pay/ plans/
+  data/             mock data (vendors, people, communities, events, dues, plans…)
+  store/            zustand stores (cart, orders, chats, events, listings, notifications…)
+  lib/              pure logic: pricing, network clock, opening hours, search, events
+  hooks/            useLayout, useNow, useLiveVendor, useUpcomingEvents
+  theme/            colour tokens (Ember orange family), gradients, fonts
+scripts/build-icons.mjs   generates the icon subset from ionicons
+```
 
-Join our community of developers creating universal apps.
+Read **CLAUDE.md** before changing code — it lists the rules that keep the app correct (network time, store selectors, typed routes, icons, web quirks).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Deployment
+
+The code lives in a private GitHub repository (`etekpecaleb-hue/campus-hub`). `vercel.json` is ready for a static web deploy (`npx expo export --platform web` → `dist/`), but no Vercel project is connected yet, on purpose.
+
+## Open product decisions
+
+- **Max's free delivery is uncapped.** A student with two deliveries a week saves about ₦3,900/month in delivery fees against a ₦2,000 plan, so C3 would be paying runners the difference. Consider capping free deliveries (e.g. 8 a month) or pricing Max nearer ₦3,000.
+- **Student listings:** buyers pay the normal service fee and sellers pay nothing. Decide whether sellers should pay a small commission once listings take off.
+- **Dues:** the association absorbs Campus Hub's fee so students pay the exact amount. Confirm with a pilot department.
+
+## Next: the backend
+
+The prototype's stores map one-to-one to the services we need: auth + student verification, orders with escrow and payouts (Paystack/Flutterwave), chat (WebSocket with offline queue), media uploads with server-side compression, events/tickets with signed QR codes, notifications (push + in-app), search, and the vendor dashboard APIs.

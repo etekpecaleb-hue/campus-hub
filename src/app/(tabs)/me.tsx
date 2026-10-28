@@ -96,7 +96,7 @@ function ProfileHeader() {
             </View>
           </View>
           <View style={[styles.inline, { gap: 8 }]}>
-            <Button title="Edit profile" icon="create-outline" size="sm" variant="secondary" onPress={() => toast('Profile editing lands with sign-up in build 4', '✏️')} />
+            <Button title="Edit profile" icon="create-outline" size="sm" variant="secondary" onPress={() => toast('Editing your name, photo and hostel arrives with real accounts', '✏️')} />
             <Button title="Share" icon="share-social-outline" size="sm" variant="brand" onPress={() => toast('Profile link copied', '🔗')} />
           </View>
         </View>

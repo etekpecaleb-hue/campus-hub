@@ -28,6 +28,7 @@ import { me, rider } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
+import { useChats } from '@/store/chats';
 import { FLOW, STATUS_COPY, useOrders, type Order } from '@/store/orders';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -38,6 +39,8 @@ export default function OrderScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const order = useOrders((s) => s.orders.find((o) => o.id === id));
   const advance = useOrders((s) => s.advance);
+  // The runner is a real person in Chats (Emeka), so "Message runner" opens that DM.
+  const openDm = useChats((s) => s.openDm);
   const t = useTheme();
   const { isDesktop } = useLayout();
   const progress = useSharedValue(order && (order.status === 'delivered' || order.status === 'collected') ? 1 : 0);
@@ -145,7 +148,7 @@ export default function OrderScreen() {
               </Text>
             </View>
           </View>
-          <CircleButton icon="chatbubble-ellipses-outline" label="Message runner" onPress={() => toast(`Chat with ${rider.name} opens here`, '💬')} />
+          <CircleButton icon="chatbubble-ellipses-outline" label="Message runner" onPress={() => router.push(`/chat/${openDm('emeka')}`)} />
           <CircleButton icon="call-outline" label="Call runner" onPress={() => toast('Calling through a masked number', '📞')} />
         </Card>
       </Animated.View>
