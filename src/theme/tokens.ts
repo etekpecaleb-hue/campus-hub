@@ -1,41 +1,45 @@
 /**
  * Campus Hub design tokens.
  *
- * Brand: warm "paper" surfaces, an Ember orange primary (appetite + energy),
- * a Volt lime accent for premium/success moments, and Violet for social.
+ * One central colour: Ember. Every gradient lives in Ember's warm family
+ * (gold → ember → crimson → wine), set on a deep ink / warm paper base.
+ * Volt lime is the single small accent, reserved for "live", "new" and premium moments.
  */
 
 export const palette = {
   ember: '#FF5A1F',
   emberDeep: '#E2430A',
   volt: '#C8F542',
-  violet: '#6C4CF5',
+  raspberry: '#E0245E',
   ink: '#0D0C1D',
+  plum: '#2A1430',
   paper: '#F6F4EF',
   white: '#FFFFFF',
   green: '#12B76A',
   amber: '#F5A524',
   red: '#F04438',
   sky: '#2E90FA',
-} as const;
+};
 
 const light = {
   background: palette.paper,
   surface: '#FFFFFF',
-  surfaceAlt: '#EFECE4',
-  surfaceSunken: '#E9E5DB',
-  border: '#E4E0D6',
+  surfaceAlt: '#F1ECE4',
+  surfaceSunken: '#EAE3D8',
+  border: '#E6DFD3',
   text: palette.ink,
-  textMuted: '#6B6878',
-  textFaint: '#9C99A8',
+  textMuted: '#6E6672',
+  textFaint: '#A49BA3',
   primary: palette.ember,
   primaryPressed: palette.emberDeep,
-  primarySoft: '#FFE7DC',
+  primarySoft: '#FFE9DF',
   onPrimary: '#FFFFFF',
   accent: palette.volt,
   onAccent: palette.ink,
-  violet: palette.violet,
-  violetSoft: '#ECE8FF',
+  /** Secondary warm tone (crimson) — used where the old design used violet. */
+  violet: palette.raspberry,
+  violetSoft: '#FDE7EE',
+  info: palette.sky,
   success: palette.green,
   successSoft: '#DDF6EA',
   warning: palette.amber,
@@ -44,45 +48,46 @@ const light = {
   dangerSoft: '#FDE3E1',
   inverse: palette.ink,
   onInverse: '#FFFFFF',
-  overlay: 'rgba(13,12,29,0.45)',
-  shadow: 'rgba(13,12,29,0.10)',
-  mapLand: '#EAF1DF',
+  overlay: 'rgba(13,12,29,0.5)',
+  shadow: 'rgba(60,25,10,0.10)',
+  mapLand: '#F3EADC',
   mapRoad: '#FFFFFF',
-  mapBuilding: '#D9D3C4',
-  mapWater: '#BFE0F2',
+  mapBuilding: '#E2D6C4',
+  mapWater: '#FFD9C4',
 };
 
 const dark: typeof light = {
-  background: '#0B0A12',
-  surface: '#16141F',
-  surfaceAlt: '#1F1C2B',
-  surfaceSunken: '#100E18',
-  border: '#2A2738',
-  text: '#F5F3FF',
-  textMuted: '#A19DB3',
-  textFaint: '#6E6A80',
+  background: '#0C0A12',
+  surface: '#17131D',
+  surfaceAlt: '#211B28',
+  surfaceSunken: '#110D16',
+  border: '#2C2433',
+  text: '#FBF5F2',
+  textMuted: '#AFA2AB',
+  textFaint: '#76697A',
   primary: '#FF6A33',
   primaryPressed: '#FF8152',
-  primarySoft: '#3A1D12',
+  primarySoft: '#3A1A10',
   onPrimary: '#FFFFFF',
   accent: palette.volt,
   onAccent: palette.ink,
-  violet: '#8B72FF',
-  violetSoft: '#241D45',
+  violet: '#FF4D7E',
+  violetSoft: '#3A1424',
+  info: '#53B1FD',
   success: '#32D583',
   successSoft: '#0F2E21',
   warning: '#FDB022',
   warningSoft: '#33260C',
   danger: '#F97066',
   dangerSoft: '#3A1513',
-  inverse: '#F5F3FF',
+  inverse: '#FBF5F2',
   onInverse: palette.ink,
   overlay: 'rgba(0,0,0,0.6)',
   shadow: 'rgba(0,0,0,0.5)',
-  mapLand: '#18221A',
-  mapRoad: '#2A2738',
-  mapBuilding: '#2B2836',
-  mapWater: '#16303F',
+  mapLand: '#1D1620',
+  mapRoad: '#2E2533',
+  mapBuilding: '#33293A',
+  mapWater: '#3A1D17',
 };
 
 export const themes = { light, dark };
@@ -120,18 +125,24 @@ export const fonts = {
   extrabold: 'PlusJakartaSans_800ExtraBold',
 } as const;
 
-/** Gradient pairs used for vendor/category art tiles (works in both themes). */
+/** The signature three-stop brand gradient (gold → ember → crimson). */
+export const brandGlow = ['#FFB547', '#FF5A1F', '#E0245E'] as const;
+/** Dark brand backdrop (ink → plum) for hero cards; pair with ember glows. */
+export const inkGlow = ['#120E1F', '#2A1430', '#5A1A2E'] as const;
+
+/** Art-tile gradients — all from Ember's warm family so the whole app reads as one brand. */
 export const gradients = {
-  ember: ['#FF8A4C', '#FF4D1A'],
-  sunset: ['#FFB547', '#FF6A3D'],
-  berry: ['#FF6FA3', '#C2338A'],
-  grape: ['#9B7BFF', '#5B3BE8'],
-  ocean: ['#5CC8FF', '#2E6BF0'],
-  mint: ['#5EE3B0', '#12A27A'],
-  lime: ['#D9FF6B', '#8FD12E'],
-  cocoa: ['#C98B5E', '#7A4A2C'],
-  night: ['#3A3567', '#16142B'],
-  rose: ['#FFC2C2', '#FF7A8A'],
+  ember: ['#FF8A3D', '#FF4A1C'],
+  flame: ['#FFC24A', '#FF6A1F'],
+  blaze: ['#FF6A2B', '#E62E2E'],
+  magma: ['#E8461F', '#7A1630'],
+  raspberry: ['#FF5C7A', '#C2185B'],
+  coral: ['#FFA07A', '#FF5A5F'],
+  gold: ['#FFD86B', '#FFA21F'],
+  peach: ['#FFE0C7', '#FFA477'],
+  blush: ['#FFC9C2', '#FF7A7A'],
+  dusk: ['#FF6A3D', '#3A1238'],
+  night: ['#3A2440', '#0D0C1D'],
 } as const;
 
 export type GradientName = keyof typeof gradients;

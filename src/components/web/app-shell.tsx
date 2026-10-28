@@ -1,0 +1,386 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, usePathname, type Href } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { ArtTile } from '@/components/ui/art-tile';
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { PulseDot } from '@/components/ui/pulse-dot';
+import { Tap } from '@/components/ui/tap';
+import { toast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { campus, placeById } from '@/data/campus';
+import { mySpaces } from '@/data/social';
+import { me } from '@/data/user';
+import { useLayout } from '@/hooks/use-layout';
+import { naira } from '@/lib/format';
+import { useCartDetails } from '@/store/cart';
+import { useUnreadChats } from '@/store/chats';
+import { useActiveOrder, useOrders } from '@/store/orders';
+import { PLAN_LABEL, useSettings, type ThemePref } from '@/store/settings';
+import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+type NavItem = {
+  label: string;
+  href: Href;
+  icon: [IconName, IconName];
+  match: (path: string) => boolean;
+};
+
+const NAV: NavItem[] = [
+  { label: 'Home', href: '/', icon: ['home', 'home-outline'], match: (p) => p === '/' },
+  { label: 'Feed', href: '/feed', icon: ['flame', 'flame-outline'], match: (p) => p.startsWith('/feed') },
+  {
+    label: 'Market',
+    href: '/market',
+    icon: ['storefront', 'storefront-outline'],
+    match: (p) => p.startsWith('/market') || p.startsWith('/vendor') || p.startsWith('/checkout'),
+  },
+  {
+    label: 'Chats',
+    href: '/chats',
+    icon: ['chatbubbles', 'chatbubbles-outline'],
+    match: (p) => p.startsWith('/chat') || p.startsWith('/community') || p.startsWith('/hub'),
+  },
+  { label: 'Library', href: '/library', icon: ['library', 'library-outline'], match: (p) => p.startsWith('/library') },
+  { label: 'Orders', href: '/orders', icon: ['receipt', 'receipt-outline'], match: (p) => p.startsWith('/order') },
+  { label: 'Profile', href: '/me', icon: ['person-circle', 'person-circle-outline'], match: (p) => p.startsWith('/me') },
+];
+
+const EXPANDED_W = 264;
+const RAIL_W = 84;
+
+const THEME_NEXT: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
+const THEME_ICON: Record<ThemePref, IconName> = { system: 'contrast-outline', light: 'sunny-outline', dark: 'moon-outline' };
+
+/**
+ * Desktop website frame: persistent sidebar + top bar around every page.
+ * On phones it renders only its children, so the mobile app is untouched.
+ * The children keep the same position in the tree either way, so resizing never resets navigation.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  return (
+    <View style={[styles.fill, isDesktop && styles.row, { backgroundColor: t.background }]}>
+      {isDesktop && <Sidebar />}
+      <View style={styles.fill}>
+        {isDesktop && <TopBar />}
+        <View style={styles.fill}>{children}</View>
+      </View>
+    </View>
+  );
+}
+
+function Sidebar() {
+  const t = useTheme();
+  const { sidebarExpanded: expanded } = useLayout();
+  const pathname = usePathname();
+  const active = useActiveOrder();
+  const plan = useSettings((s) => s.plan);
+  const themePref = useSettings((s) => s.themePref);
+  const setThemePref = useSettings((s) => s.setThemePref);
+  const saved = useOrders((s) => s.orders.reduce((n, o) => n + o.quote.savings, 0));
+  const unreadChats = useUnreadChats();
+  const setSidebar = useSettings((s) => s.setSidebar);
+
+  // Slide between the full sidebar and the icon rail instead of snapping.
+  const width = useSharedValue(expanded ? EXPANDED_W : RAIL_W);
+  useEffect(() => {
+    width.value = withTiming(expanded ? EXPANDED_W : RAIL_W, { duration: 220 });
+  }, [expanded, width]);
+  const animatedWidth = useAnimatedStyle(() => ({ width: width.value }));
+
+  const toggle = (
+    <Tap
+      onPress={() => setSidebar(expanded ? 'collapsed' : 'expanded')}
+      accessibilityLabel={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+      style={[styles.collapseBtn, { backgroundColor: t.surfaceAlt }]}>
+      <Icon name={expanded ? 'chevron-back' : 'chevron-forward'} size={16} color="textMuted" />
+    </Tap>
+  );
+
+  return (
+    <Animated.View style={[styles.sidebar, animatedWidth, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <ScrollView contentContainerStyle={[styles.sideScroll, !expanded && { alignItems: 'center' }]} showsVerticalScrollIndicator={false}>
+        <View style={[styles.brandRow, !expanded && { flexDirection: 'column', gap: 10 }]}>
+          <Tap onPress={() => router.navigate('/')} scaleTo={0.98} style={styles.brand} accessibilityLabel="Campus Hub home">
+            <LinearGradient colors={[...gradients.ember]} style={styles.logo}>
+              <Icon name="planet" size={22} tint="#fff" />
+            </LinearGradient>
+            {expanded && (
+              <View>
+                <Text style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 22, color: t.text }}>campus hub</Text>
+                <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                  {campus.name}
+                </Text>
+              </View>
+            )}
+          </Tap>
+          {toggle}
+        </View>
+
+        <View style={{ gap: 4, alignSelf: 'stretch' }}>
+          {NAV.map((item) => {
+            const on = item.match(pathname);
+            const live = item.label === 'Orders' && !!active;
+            const badge = item.label === 'Chats' ? unreadChats : 0;
+            return (
+              <Tap
+                key={item.label}
+                scaleTo={0.97}
+                onPress={() => router.navigate(item.href)}
+                accessibilityRole="link"
+                accessibilityLabel={item.label}
+                accessibilityState={{ selected: on }}
+                style={[styles.navItem, !expanded && styles.navItemRail, on && [styles.navOn, { shadowColor: t.primary }]]}>
+                {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />}
+                <Icon name={on ? item.icon[0] : item.icon[1]} size={21} tint={on ? '#fff' : t.textMuted} />
+                {expanded && (
+                  <Text variant="bodyStrong" style={{ flex: 1, color: on ? '#fff' : t.text }}>
+                    {item.label}
+                  </Text>
+                )}
+                {live && (expanded ? <Badge label="Live" tone="accent" /> : <View style={styles.railDot}><PulseDot color={t.success} size={8} /></View>)}
+                {!!badge && (
+                  <View style={[expanded ? styles.count : styles.railCount, { backgroundColor: t.primary }]}>
+                    <Text variant="caption" style={{ color: t.onPrimary, fontSize: 10, letterSpacing: 0 }}>
+                      {badge}
+                    </Text>
+                  </View>
+                )}
+              </Tap>
+            );
+          })}
+        </View>
+
+        {expanded && (
+          <View style={{ gap: 6, alignSelf: 'stretch' }}>
+            <Text variant="caption" color="textFaint" style={{ paddingHorizontal: 12, marginBottom: 2 }}>
+              Your spaces
+            </Text>
+            {mySpaces.map((s) => (
+              <Tap key={s.id} scaleTo={0.98} onPress={() => router.navigate({ pathname: '/chats', params: { community: s.communityId } })} style={styles.space}>
+                <ArtTile emoji={s.emoji} gradient={s.gradient} size={30} radius={9} />
+                <Text variant="smallStrong" style={{ flex: 1 }} numberOfLines={1}>
+                  {s.name}
+                </Text>
+                {s.unread > 0 && (
+                  <Text variant="smallStrong" color="textMuted">
+                    {s.unread}
+                  </Text>
+                )}
+              </Tap>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={[styles.sideFooter, { borderColor: t.border }, !expanded && { alignItems: 'center' }]}>
+        {expanded &&
+          (plan === 'free' ? (
+            <Tap scaleTo={0.98} hoverLift onPress={() => router.navigate('/me')} style={[styles.planCard, { backgroundColor: t.inverse }]}>
+              <View style={styles.inline}>
+                <Icon name="flash" size={16} tint={t.accent} />
+                <Text variant="smallStrong" style={{ color: t.onInverse }}>
+                  Go Hub Plus
+                </Text>
+              </View>
+              <Text variant="small" style={{ color: t.onInverse, opacity: 0.7, fontSize: 12 }}>
+                No service fees from ₦3k and ₦100 off every delivery. ₦800/month.
+              </Text>
+            </Tap>
+          ) : (
+            <View style={[styles.planCard, { backgroundColor: t.successSoft }]}>
+              <Text variant="smallStrong">You’re on {PLAN_LABEL[plan]} {plan === 'max' ? '👑' : '⚡'}</Text>
+              <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                Saved {naira(saved)} so far
+              </Text>
+            </View>
+          ))}
+        <View style={[styles.inline, { gap: 10 }, !expanded && { flexDirection: 'column' }]}>
+          <Tap onPress={() => router.navigate('/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel="Your profile">
+            <Avatar initials={me.initials} size={36} />
+            {expanded && (
+              <View style={{ flex: 1 }}>
+                <Text variant="smallStrong" numberOfLines={1}>
+                  {me.firstName} {me.lastName}
+                </Text>
+                <Text variant="small" color="textMuted" style={{ fontSize: 12 }} numberOfLines={1}>
+                  {me.department} · {me.level}
+                </Text>
+              </View>
+            )}
+          </Tap>
+          <Tap
+            onPress={() => setThemePref(THEME_NEXT[themePref])}
+            accessibilityLabel={`Theme: ${themePref}`}
+            style={[styles.iconBtn, { backgroundColor: t.surfaceAlt }]}>
+            <Icon name={THEME_ICON[themePref]} size={18} />
+          </Tap>
+        </View>
+      </View>
+    </Animated.View>
+  );
+}
+
+function TopBar() {
+  const t = useTheme();
+  const { width } = useLayout();
+  const cart = useCartDetails();
+  const dataSaver = useSettings((s) => s.dataSaver);
+  const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
+  const [query, setQuery] = useState('');
+  const hostel = placeById(me.hostelPlaceId);
+
+  const submit = () => {
+    const q = query.trim();
+    router.navigate({ pathname: '/market', params: q ? { q } : {} });
+  };
+
+  return (
+    <View style={[styles.topbar, { borderColor: t.border, backgroundColor: t.background }]}>
+      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
+        <Icon name="search" size={18} color="textMuted" />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={submit}
+          placeholder="Search food, printing, chargers, vendors…"
+          placeholderTextColor={t.textFaint}
+          returnKeyType="search"
+          style={[styles.searchInput, { color: t.text }]}
+        />
+        <View style={[styles.kbd, { borderColor: t.border }]}>
+          <Text variant="caption" color="textFaint" style={{ fontSize: 10 }}>
+            Enter
+          </Text>
+        </View>
+      </View>
+
+      {width >= 1180 && (
+        <View style={[styles.location, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <Icon name="location" size={14} color="primary" />
+          <Text variant="smallStrong">{hostel.name}</Text>
+          <Text variant="small" color="textMuted">
+            · {me.room}
+          </Text>
+        </View>
+      )}
+
+      <Tap
+        onPress={() => {
+          toggleDataSaver();
+          toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
+        }}
+        accessibilityLabel="Toggle Data Saver"
+        style={[styles.pillBtn, { marginLeft: 'auto', backgroundColor: dataSaver ? t.successSoft : t.surface, borderColor: t.border }]}>
+        <Icon name={dataSaver ? 'leaf' : 'leaf-outline'} size={17} color={dataSaver ? 'success' : 'text'} />
+        <Text variant="smallStrong" color={dataSaver ? 'success' : 'text'}>
+          {dataSaver ? 'Data Saver on' : 'Data Saver'}
+        </Text>
+      </Tap>
+      <Tap
+        onPress={() => toast('3 new notifications', '🔔')}
+        accessibilityLabel="Notifications"
+        style={[styles.iconBtn, styles.bordered, { backgroundColor: t.surface, borderColor: t.border }]}>
+        <Icon name="notifications-outline" size={19} />
+        <View style={[styles.bellDot, { backgroundColor: t.primary, borderColor: t.surface }]} />
+      </Tap>
+      <Tap
+        haptic
+        onPress={() => router.navigate('/checkout')}
+        accessibilityLabel="Open cart"
+        style={[styles.pillBtn, { backgroundColor: cart.count ? t.primary : t.surface, borderColor: cart.count ? t.primary : t.border }]}>
+        <Icon name="bag-handle" size={17} tint={cart.count ? t.onPrimary : t.text} />
+        <Text variant="smallStrong" style={{ color: cart.count ? t.onPrimary : t.text }}>
+          {cart.count ? `${cart.count} · ${naira(cart.subtotal)}` : 'Cart'}
+        </Text>
+      </Tap>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  row: { flexDirection: 'row' },
+  sidebar: { borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  collapseBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  sideScroll: { padding: 16, gap: 22 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4, paddingTop: 6 },
+  logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  navItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: radius.lg,
+  },
+  navOn: { shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  navItemRail: { justifyContent: 'center', paddingHorizontal: 0, width: 52, alignSelf: 'center' },
+  count: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  railCount: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  railDot: { position: 'absolute', top: 8, right: 8 },
+  space: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md },
+  sideFooter: { padding: 16, gap: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  planCard: { padding: 14, borderRadius: radius.lg, gap: 6 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  bordered: { borderWidth: StyleSheet.hairlineWidth },
+  topbar: {
+    height: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 28,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  search: {
+    flex: 1,
+    maxWidth: 560,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 46,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  searchInput: { flex: 1, height: '100%', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
+  kbd: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  location: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
+});

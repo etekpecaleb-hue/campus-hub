@@ -1,0 +1,72 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { ReactNode } from 'react';
+import { Platform, StyleSheet, Text, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+
+import { photoUrl } from '@/data/photos';
+import { useSettings } from '@/store/settings';
+import { gradients, type GradientName } from '@/theme/tokens';
+
+type Props = {
+  id: string;
+  /** Pixel width to request from the CDN (display size, not the original). */
+  requestWidth: number;
+  requestHeight?: number;
+  width?: DimensionValue;
+  height?: DimensionValue;
+  aspectRatio?: number;
+  radius?: number;
+  faces?: boolean;
+  /** Shown while loading and if the photo can't be fetched. */
+  fallbackEmoji?: string;
+  fallbackGradient?: GradientName;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+};
+
+/**
+ * A real photo with a branded gradient underneath: it fades in over the gradient,
+ * and the gradient + emoji remain if the network fails — never a broken image box.
+ */
+export function Photo({
+  id,
+  requestWidth,
+  requestHeight,
+  width,
+  height,
+  aspectRatio,
+  radius = 0,
+  faces,
+  fallbackEmoji,
+  fallbackGradient = 'ember',
+  style,
+  children,
+}: Props) {
+  const saver = useSettings((s) => s.dataSaver);
+  const g = gradients[fallbackGradient];
+  const uri = photoUrl(id, { width: requestWidth, height: requestHeight, faces, saver });
+
+  return (
+    <View style={[{ width, height, aspectRatio, borderRadius: radius, overflow: 'hidden' }, style]}>
+      <LinearGradient colors={[g[0], g[1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {fallbackEmoji && (
+        <View style={styles.center}>
+          <Text style={{ fontSize: 34 }}>{fallbackEmoji}</Text>
+        </View>
+      )}
+      <Image
+        source={{ uri }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        // On web the fade waits for a repaint that background tabs never get; paint immediately there.
+        transition={Platform.OS === 'web' ? undefined : 280}
+        cachePolicy="memory-disk"
+      />
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+});

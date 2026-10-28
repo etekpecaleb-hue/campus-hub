@@ -1,0 +1,142 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+
+import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Stripes } from '@/components/ui/stripes';
+import { Tap } from '@/components/ui/tap';
+import { toast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { people, peopleYouMayKnow, phoneContacts } from '@/data/chat';
+import { useChats } from '@/store/chats';
+import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+/** Your phone contacts matched to Campus Hub, people you may know, and invites. */
+export function ContactsView({ onMessage, query }: { onMessage: (personId: string) => void; query: string }) {
+  const t = useTheme();
+  const allowed = useChats((s) => s.contactsAllowed);
+  const allow = useChats((s) => s.allowContacts);
+  const [added, setAdded] = useState<Record<string, boolean>>({});
+  const q = query.trim().toLowerCase();
+  const match = (name: string) => !q || name.toLowerCase().includes(q);
+
+  if (!allowed) {
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 140 }}>
+        <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.permission}>
+          <View style={[styles.glow, { backgroundColor: palette.ember, width: 240, height: 240, right: -80, top: -110, opacity: 0.5 }]} />
+          <Stripes color="rgba(255,255,255,0.045)" />
+          <Text style={{ fontSize: 44 }}>📇</Text>
+          <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>Find your people on campus</Text>
+          <Text variant="small" style={{ color: 'rgba(255,255,255,0.8)' }}>
+            Allow contacts to see which friends already use Campus Hub. Numbers are checked privately on your phone — we never show your contacts to anyone else.
+          </Text>
+          <Button title="Allow contacts" variant="accent" icon="people" onPress={allow} />
+          <Text variant="small" style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>
+            You can turn this off anytime in Settings.
+          </Text>
+        </LinearGradient>
+      </ScrollView>
+    );
+  }
+
+  const onHub = phoneContacts.filter((c) => c.personId && match(c.name));
+  const invite = phoneContacts.filter((c) => !c.personId && match(c.name));
+  const suggestions = peopleYouMayKnow.filter((s) => match(people[s.personId].name));
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 6 }} showsVerticalScrollIndicator={false}>
+      <Section title={`On Campus Hub · ${onHub.length}`} />
+      {onHub.map((c, i) => {
+        const p = people[c.personId!];
+        return (
+          <Animated.View key={c.id} entering={FadeInDown.delay(i * 40).springify().damping(18)}>
+            <Tap scaleTo={0.99} onPress={() => onMessage(p.id)} style={styles.row}>
+              <Avatar photo={p.avatar} initials={p.initials} size={46} gradient="flame" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>
+                  {c.name}
+                </Text>
+                <Text variant="small" color="textMuted" numberOfLines={1}>
+                  {p.meta}
+                </Text>
+              </View>
+              <Tap onPress={() => onMessage(p.id)} style={[styles.iconBtn, { backgroundColor: t.primarySoft }]} accessibilityLabel={`Message ${c.name}`}>
+                <Icon name="chatbubble-ellipses" size={18} color="primary" />
+              </Tap>
+            </Tap>
+          </Animated.View>
+        );
+      })}
+
+      {suggestions.length > 0 && <Section title="People you may know" />}
+      {suggestions.map((s) => {
+        const p = people[s.personId];
+        const on = added[s.personId];
+        return (
+          <View key={s.personId} style={styles.row}>
+            <Avatar photo={p.avatar} initials={p.initials} size={46} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="bodyStrong" numberOfLines={1}>
+                {p.name}
+              </Text>
+              <Text variant="small" color="textMuted" numberOfLines={1}>
+                {s.reason}
+              </Text>
+            </View>
+            <Button
+              title={on ? 'Added' : 'Add'}
+              size="sm"
+              variant={on ? 'secondary' : 'inverse'}
+              icon={on ? 'checkmark' : 'person-add'}
+              onPress={() => {
+                setAdded({ ...added, [s.personId]: !on });
+                if (!on) toast(`${p.name.split(' ')[0]} added to your contacts`, '✨');
+              }}
+            />
+          </View>
+        );
+      })}
+
+      {invite.length > 0 && <Section title="Invite to Campus Hub" />}
+      {invite.map((c) => (
+        <View key={c.id} style={styles.row}>
+          <View style={[styles.initials, { backgroundColor: t.surfaceAlt }]}>
+            <Text variant="title" color="textMuted">
+              {c.name.replace(/[^A-Za-z ]/g, '').trim()[0]}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {c.name}
+            </Text>
+            <Text variant="small" color="textMuted">
+              {c.phone}
+            </Text>
+          </View>
+          <Button title="Invite" size="sm" variant="secondary" icon="share-outline" onPress={() => toast(`Invite sent to ${c.name} by SMS`, '💌')} />
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+function Section({ title }: { title: string }) {
+  return (
+    <Text variant="caption" color="textFaint" style={{ marginTop: 12, marginBottom: 2, marginLeft: 6 }}>
+      {title}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  permission: { borderRadius: radius.xxl, padding: 22, gap: 12, overflow: 'hidden' },
+  glow: { position: 'absolute', borderRadius: 999 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingVertical: 8, borderRadius: radius.lg },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initials: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+});

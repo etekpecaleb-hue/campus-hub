@@ -1,0 +1,293 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+
+import { BookCover } from '@/components/library/book-cover';
+import { BookTile } from '@/components/library/book-tile';
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { Icon } from '@/components/ui/icon';
+import { Header, Screen } from '@/components/ui/layout';
+import { Stripes } from '@/components/ui/stripes';
+import { Tap } from '@/components/ui/tap';
+import { toast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { Grid } from '@/components/web/grid';
+import { Page } from '@/components/web/page';
+import { DOC_TYPES, docs, FREE_DOWNLOADS_PER_MONTH, myCourses, type DocType } from '@/data/library';
+import { useLayout } from '@/hooks/use-layout';
+import { compact } from '@/lib/format';
+import { useLibrary } from '@/store/library';
+import { useSettings } from '@/store/settings';
+import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+export default function LibraryScreen() {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState<DocType | 'All'>('All');
+  const [course, setCourse] = useState<string | null>(null);
+  const progress = useLibrary((s) => s.progress);
+  const downloaded = useLibrary((s) => s.downloaded);
+  const filtering = !!query.trim() || type !== 'All' || !!course;
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return docs.filter(
+      (d) =>
+        (type === 'All' || d.type === type) &&
+        (!course || d.course === course) &&
+        (!q || `${d.title} ${d.course} ${d.courseTitle}`.toLowerCase().includes(q)),
+    );
+  }, [query, type, course]);
+
+  const mineCodes = new Set(myCourses.map((c) => c.code));
+  const forYou = docs.filter((d) => mineCodes.has(d.course));
+  const reading = docs.filter((d) => (progress[d.id] ?? 0) > 0).sort((a, b) => (progress[b.id] ?? 0) - (progress[a.id] ?? 0));
+  const popular = [...docs].sort((a, b) => b.downloads - a.downloads).slice(0, 5);
+  const offline = docs.filter((d) => downloaded[d.id]);
+  const coverW = isDesktop ? 150 : 128;
+
+  const content = (
+    <>
+      <Hero query={query} setQuery={setQuery} />
+
+      <View style={{ gap: 12 }}>
+        <View style={styles.wrapRow}>
+          {(['All', ...DOC_TYPES] as const).map((ty) => (
+            <Chip key={ty} label={ty} selected={type === ty} onPress={() => setType(ty)} />
+          ))}
+        </View>
+      </View>
+
+      <Block title="Your courses this semester" subtitle="CSC 300L · Second semester">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {myCourses.map((c) => {
+            const on = course === c.code;
+            const count = docs.filter((d) => d.course === c.code).length;
+            return (
+              <Tap key={c.code} haptic scaleTo={0.96} onPress={() => setCourse(on ? null : c.code)} style={[styles.course, { borderColor: on ? 'transparent' : t.border, backgroundColor: t.surface }]}>
+                {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+                <Text style={{ fontFamily: fonts.display, fontSize: 18, color: on ? '#fff' : t.text }}>{c.code}</Text>
+                <Text variant="small" numberOfLines={1} style={{ color: on ? 'rgba(255,255,255,0.85)' : t.textMuted, fontSize: 12 }}>
+                  {c.title}
+                </Text>
+                <Text variant="caption" style={{ color: on ? '#fff' : t.primary, fontSize: 10 }}>
+                  {count} {count === 1 ? 'file' : 'files'}
+                </Text>
+              </Tap>
+            );
+          })}
+        </ScrollView>
+      </Block>
+
+      {filtering ? (
+        <Block title={`${results.length} result${results.length === 1 ? '' : 's'}`} subtitle={[course, type !== 'All' ? type : null, query ? `“${query}”` : null].filter(Boolean).join(' · ')}>
+          {results.length ? (
+            <Grid minItemWidth={coverW} gap={18} maxColumns={8}>
+              {results.map((d) => (
+                <BookTile key={d.id} doc={d} width={coverW} />
+              ))}
+            </Grid>
+          ) : (
+            <View style={styles.empty}>
+              <Text style={{ fontSize: 40 }}>📭</Text>
+              <Text variant="title">Nothing here yet</Text>
+              <Text variant="small" color="textMuted" center>
+                Ask your class rep to upload it — or upload your own notes and earn.
+              </Text>
+            </View>
+          )}
+        </Block>
+      ) : (
+        <>
+          {reading.length > 0 && (
+            <Block title="Continue reading">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                {reading.map((d) => (
+                  <Tap key={d.id} hoverLift scaleTo={0.98} onPress={() => router.push(`/library/read/${d.id}`)} style={[styles.continue, { backgroundColor: t.surface, borderColor: t.border }]}>
+                    <BookCover doc={d} width={62} />
+                    <View style={{ flex: 1, gap: 6 }}>
+                      <Text variant="smallStrong" numberOfLines={2}>
+                        {d.title}
+                      </Text>
+                      <View style={[styles.track, { backgroundColor: t.surfaceAlt }]}>
+                        <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${Math.round((progress[d.id] ?? 0) * 100)}%` }]} />
+                      </View>
+                      <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                        {Math.round((progress[d.id] ?? 0) * 100)}% · {downloaded[d.id] ? 'offline ✓' : 'online'}
+                      </Text>
+                    </View>
+                  </Tap>
+                ))}
+              </ScrollView>
+            </Block>
+          )}
+
+          <Block title="For your courses" subtitle="Verified by your department and class reps">
+            <Grid minItemWidth={coverW} gap={18} maxColumns={8}>
+              {forYou.map((d) => (
+                <BookTile key={d.id} doc={d} width={coverW} />
+              ))}
+            </Grid>
+          </Block>
+
+          <View style={[styles.twoCol, !isDesktop && { flexDirection: 'column' }]}>
+            <View style={{ flex: 1, gap: 12 }}>
+              <Text variant="h2">Most downloaded this week</Text>
+              {popular.map((d, i) => (
+                <Tap key={d.id} scaleTo={0.99} onPress={() => router.push(`/library/${d.id}`)} style={[styles.rankRow, { backgroundColor: t.surface, borderColor: t.border }]}>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 26, width: 26, color: i < 3 ? t.primary : t.textFaint }}>{i + 1}</Text>
+                  <BookCover doc={d} width={40} />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="smallStrong" numberOfLines={1}>
+                      {d.title}
+                    </Text>
+                    <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                      {d.course} · {compact(d.downloads)} downloads
+                    </Text>
+                  </View>
+                </Tap>
+              ))}
+            </View>
+            <View style={{ flex: 1, gap: 12 }}>
+              <Text variant="h2">Downloaded for offline</Text>
+              {offline.length ? (
+                offline.map((d) => (
+                  <Tap key={d.id} scaleTo={0.99} onPress={() => router.push(`/library/read/${d.id}`)} style={[styles.rankRow, { backgroundColor: t.surface, borderColor: t.border }]}>
+                    <BookCover doc={d} width={40} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="smallStrong" numberOfLines={1}>
+                        {d.title}
+                      </Text>
+                      <Text variant="small" color="success" style={{ fontSize: 12 }}>
+                        ✓ Available offline · {d.sizeMB} MB
+                      </Text>
+                    </View>
+                    <Icon name="book-outline" size={18} color="primary" />
+                  </Tap>
+                ))
+              ) : (
+                <Text variant="small" color="textMuted">
+                  Download files to read them without data.
+                </Text>
+              )}
+              <UploadCard />
+            </View>
+          </View>
+        </>
+      )}
+    </>
+  );
+
+  if (isDesktop) return <Page>{content}</Page>;
+  return (
+    <Screen>
+      <Header title="E-Library" subtitle="Past questions, notes & textbooks" />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 26, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        {content}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function Hero({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  const plan = useSettings((s) => s.plan);
+  const used = useLibrary((s) => s.downloadsThisMonth);
+  const left = Math.max(0, FREE_DOWNLOADS_PER_MONTH - used);
+  return (
+    <Animated.View entering={FadeInDown.duration(400)}>
+      <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, isDesktop && { padding: 32 }]}>
+        <View style={[styles.glow, { backgroundColor: palette.ember, width: 380, height: 380, right: -120, top: -170, opacity: 0.45 }]} />
+        <View style={[styles.glow, { backgroundColor: palette.raspberry, width: 220, height: 220, left: -80, bottom: -130, opacity: 0.25 }]} />
+        <Stripes color="rgba(255,255,255,0.045)" />
+        {isDesktop && (
+          <View style={styles.heroBooks} pointerEvents="none">
+            <BookCover doc={docs[1]} width={96} style={{ transform: [{ rotate: '-8deg' }], marginRight: -26 }} />
+            <BookCover doc={docs[0]} width={116} style={{ zIndex: 2 }} />
+            <BookCover doc={docs[5]} width={96} style={{ transform: [{ rotate: '8deg' }], marginLeft: -26 }} />
+          </View>
+        )}
+        <View style={{ gap: 10, maxWidth: isDesktop ? '58%' : '100%' }}>
+          <View style={styles.pill}>
+            <Icon name="library" size={13} tint="#0D0C1D" />
+            <Text variant="caption" style={{ color: '#0D0C1D', fontSize: 10 }}>
+              E-Library
+            </Text>
+          </View>
+          <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 38 : 28, lineHeight: isDesktop ? 42 : 32, color: '#fff' }}>
+            Every past question.{'\n'}Every course.
+          </Text>
+          <Text style={{ color: 'rgba(255,255,255,0.8)', fontFamily: fonts.medium, fontSize: 15, lineHeight: 22 }}>
+            Notes, textbooks and past questions verified by your department. Download once, read offline — no data needed.
+          </Text>
+          <View style={[styles.search, { backgroundColor: t.surface }]}>
+            <Icon name="search" size={18} color="textMuted" />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search a course code or topic — e.g. CSC 305"
+              placeholderTextColor={t.textFaint}
+              style={[styles.searchInput, { color: t.text }]}
+            />
+          </View>
+          <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
+            {plan === 'free' ? `📥 ${left} of ${FREE_DOWNLOADS_PER_MONTH} free downloads left this month · Hub Plus = unlimited` : '📥 Unlimited downloads on your plan'}
+          </Text>
+        </View>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+
+function UploadCard() {
+  const t = useTheme();
+  return (
+    <View style={[styles.upload, { borderColor: t.primary, backgroundColor: t.primarySoft }]}>
+      <Text variant="title">Share your notes, earn on Campus Hub 💸</Text>
+      <Text variant="small" color="textMuted">
+        Upload clean notes or past questions. Once your class rep or department verifies them, you earn credit every time they’re downloaded.
+      </Text>
+      <Button title="Upload a document" icon="cloud-upload-outline" variant="brand" size="sm" onPress={() => toast('Uploads are compressed and checked before going live', '📤')} />
+    </View>
+  );
+}
+
+function Block({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View>
+        <Text variant="h2">{title}</Text>
+        {!!subtitle && (
+          <Text variant="small" color="textMuted">
+            {subtitle}
+          </Text>
+        )}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: radius.xxl, padding: 22, overflow: 'hidden', minHeight: 260, justifyContent: 'center' },
+  glow: { position: 'absolute', borderRadius: 999 },
+  heroBooks: { position: 'absolute', right: 48, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: '#C8F542', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.pill, paddingHorizontal: 16, marginTop: 6 },
+  searchInput: { flex: 1, height: '100%', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  course: { width: 150, padding: 14, gap: 2, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  continue: { width: 300, flexDirection: 'row', gap: 12, padding: 12, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3 },
+  twoCol: { flexDirection: 'row', gap: 28 },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  upload: { borderRadius: radius.xl, borderWidth: 1, borderStyle: 'dashed', padding: 16, gap: 8, marginTop: 6 },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 32 },
+});

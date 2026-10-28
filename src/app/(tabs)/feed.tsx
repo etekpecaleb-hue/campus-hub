@@ -1,0 +1,169 @@
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+
+import { Composer } from '@/components/feed/composer';
+import { PostCard } from '@/components/feed/post-card';
+import { StoriesRow, StoryViewer } from '@/components/feed/stories';
+import { FollowCard, HotNowCard, TrendingCard, TrendingChips } from '@/components/feed/trending';
+import { Badge } from '@/components/ui/badge';
+import { Icon } from '@/components/ui/icon';
+import { CircleButton, Screen } from '@/components/ui/layout';
+import { Segmented } from '@/components/ui/segmented';
+import { Tap } from '@/components/ui/tap';
+import { toast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { posts, type Post } from '@/data/feed';
+import { SideRail } from '@/components/web/side-rail';
+import { useLayout } from '@/hooks/use-layout';
+import { radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
+
+type Tab = 'foryou' | 'trending' | 'spaces' | 'following';
+
+const FOLLOWING = new Set(['me', 'amaka', 'chidi', 'tech-society', 'femi', 'cvu-football']);
+
+export default function FeedScreen() {
+  const t = useTheme();
+  const { isDesktop, isWide, bottomSpace } = useLayout();
+  const [tab, setTab] = useState<Tab>('foryou');
+  const [tag, setTag] = useState<string>();
+  const [mine, setMine] = useState<Post[]>([]);
+  const [story, setStory] = useState<number | null>(null);
+  const closeStory = useCallback(() => setStory(null), []);
+
+  const list = useMemo(() => {
+    let all = [...mine, ...posts];
+    if (tab === 'trending') all = all.filter((p) => p.trendingRank).sort((a, b) => a.trendingRank! - b.trendingRank!);
+    if (tab === 'spaces') all = all.filter((p) => p.space);
+    if (tab === 'following') all = all.filter((p) => FOLLOWING.has(p.authorId));
+    if (tag) all = all.filter((p) => p.text.toLowerCase().includes(tag.toLowerCase()));
+    return all;
+  }, [tab, tag, mine]);
+
+  const onTag = (next: string) => setTag((prev) => (prev === next ? undefined : next));
+  const onPost = (text: string) => {
+    setMine((m) => [{ id: `p-me-${Date.now()}`, authorId: 'me', time: 'now', text, likes: 0, comments: 0, reposts: 0 }, ...m]);
+    setTab('foryou');
+    setTag(undefined);
+    toast('Posted to the campus feed', '🎉');
+  };
+
+  const tabs = (
+    <Segmented<Tab>
+      value={tab}
+      onChange={setTab}
+      options={[
+        { key: 'foryou', label: 'For you' },
+        { key: 'trending', label: 'Trending', icon: 'flame' },
+        { key: 'spaces', label: 'Spaces' },
+        { key: 'following', label: 'Following' },
+      ]}
+    />
+  );
+
+  const tagBanner = tag ? (
+    <Animated.View entering={FadeIn} style={[styles.tagBanner, { backgroundColor: t.primarySoft }]}>
+      <Icon name="flame" size={16} color="primary" />
+      <Text variant="smallStrong" style={{ flex: 1 }}>
+        Showing posts with <Text variant="smallStrong" color="primary">{tag}</Text>
+      </Text>
+      <Tap onPress={() => setTag(undefined)} accessibilityLabel="Clear hashtag filter" hitSlop={8}>
+        <Icon name="close-circle" size={20} color="primary" />
+      </Tap>
+    </Animated.View>
+  ) : null;
+
+  const feed = (
+    <>
+      {list.map((p, i) => (
+        <Animated.View key={`${tab}-${tag}-${p.id}`} entering={FadeInDown.delay(Math.min(i, 5) * 60).springify().damping(18)}>
+          <PostCard post={p} onTag={onTag} />
+        </Animated.View>
+      ))}
+      {list.length === 0 ? (
+        <View style={styles.end}>
+          <Text style={{ fontSize: 40 }}>🌱</Text>
+          <Text variant="title">Nothing here yet</Text>
+          <Text variant="small" color="textMuted" center>
+            Be the first to post about it.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.end}>
+          <Text variant="small" color="textFaint">
+            You’re all caught up ✨
+          </Text>
+        </View>
+      )}
+    </>
+  );
+
+  const viewer = story !== null ? <StoryViewer index={story} onIndex={setStory} onClose={closeStory} /> : null;
+
+  if (isDesktop) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.deskScroll}>
+          <View style={styles.deskColumn}>
+            <View style={styles.titleRow}>
+              <View style={{ gap: 2 }}>
+                <Text variant="caption" color="textMuted">
+                  What’s happening at Crestview
+                </Text>
+                <Text variant="display">Campus feed</Text>
+              </View>
+              <Badge label="Live" tone="accent" icon="radio" />
+            </View>
+            <StoriesRow onOpen={setStory} inset={0} />
+            <Composer onPost={onPost} />
+            {!isWide && <TrendingChips onTag={onTag} active={tag} />}
+            {tabs}
+            {tagBanner}
+            {feed}
+          </View>
+        </ScrollView>
+        {isWide && (
+          <SideRail id="feed" title="Trending at Crestview" icon="flame">
+            <HotNowCard onPress={() => onTag('#CultureNight')} />
+            <TrendingCard onTag={onTag} />
+            <FollowCard />
+          </SideRail>
+        )}
+        {viewer}
+      </View>
+    );
+  }
+
+  return (
+    <Screen>
+      <View style={styles.mobileHead}>
+        <Text variant="h1" style={{ flex: 1 }}>
+          Feed
+        </Text>
+        <CircleButton icon="search" label="Search the feed" onPress={() => toast('Search posts, people & hashtags', '🔎')} />
+        <CircleButton icon="heart-outline" label="Activity" dot onPress={() => toast('12 people liked your posts today', '❤️')} />
+      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace, gap: 14 }} showsVerticalScrollIndicator={false}>
+        <StoriesRow onOpen={setStory} />
+        <TrendingChips onTag={onTag} active={tag} />
+        <View style={{ paddingHorizontal: 12, gap: 14 }}>
+          <Composer onPost={onPost} />
+          {tabs}
+          {tagBanner}
+          {feed}
+        </View>
+      </ScrollView>
+      {viewer}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  deskScroll: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 56 },
+  deskColumn: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 18 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  tagBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.lg },
+  end: { alignItems: 'center', gap: 6, paddingVertical: 28 },
+});
