@@ -251,18 +251,20 @@ function TopBar() {
 
   const submit = () => {
     const q = query.trim();
-    router.navigate({ pathname: '/market', params: q ? { q } : {} });
+    router.navigate({ pathname: '/search', params: q ? { q } : {} });
+    setQuery('');
   };
 
   return (
     <View style={[styles.topbar, { borderColor: t.border, backgroundColor: t.background }]}>
-      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
+      {/* The search page has its own big box; two would compete. */}
+      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }, pathname === '/search' && { opacity: 0, pointerEvents: 'none' }]}>
         <Icon name="search" size={18} color="textMuted" />
         <TextInput
           value={query}
           onChangeText={setQuery}
           onSubmitEditing={submit}
-          placeholder="Search food, printing, chargers, vendors…"
+          placeholder="Search food, people, events, past questions…"
           placeholderTextColor={t.textFaint}
           returnKeyType="search"
           style={[styles.searchInput, { color: t.text }]}

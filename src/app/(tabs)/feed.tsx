@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
@@ -27,9 +28,18 @@ const FOLLOWING = new Set(['me', 'amaka', 'chidi', 'tech-society', 'femi', 'cvu-
 export default function FeedScreen() {
   const t = useTheme();
   const { isDesktop, isWide, bottomSpace } = useLayout();
+  const params = useLocalSearchParams<{ tag?: string }>();
   const [tab, setTab] = useState<Tab>('foryou');
-  const [tag, setTag] = useState<string>();
+  const [tag, setTag] = useState<string | undefined>(params.tag);
   const mine = useFeed((s) => s.mine);
+
+  // Hashtags and search results link here with ?tag=.
+  useEffect(() => {
+    if (params.tag) {
+      setTag(params.tag);
+      setTab('foryou');
+    }
+  }, [params.tag]);
   const addPost = useFeed((s) => s.addPost);
   const [story, setStory] = useState<number | null>(null);
   const closeStory = useCallback(() => setStory(null), []);
@@ -143,8 +153,8 @@ export default function FeedScreen() {
         <Text variant="h1" style={{ flex: 1 }}>
           Feed
         </Text>
-        <CircleButton icon="search" label="Search the feed" onPress={() => toast('Search posts, people & hashtags', '🔎')} />
-        <CircleButton icon="heart-outline" label="Activity" dot onPress={() => toast('12 people liked your posts today', '❤️')} />
+        <CircleButton icon="search" label="Search the feed" onPress={() => router.push('/search')} />
+        <CircleButton icon="heart-outline" label="Activity" dot onPress={() => router.push('/notifications')} />
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace, gap: 14 }} showsVerticalScrollIndicator={false}>
         <StoriesRow onOpen={setStory} />

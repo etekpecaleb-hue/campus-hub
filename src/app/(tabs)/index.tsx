@@ -114,11 +114,11 @@ function HomeMobile() {
           </View>
           <Tap
             scaleTo={0.98}
-            onPress={() => router.navigate('/market')}
+            onPress={() => router.push('/search')}
             accessibilityRole="search"
             style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
             <Icon name="search" size={19} color="textMuted" />
-            <Text color="textFaint">Search jollof, printing, chargers…</Text>
+            <Text color="textFaint">Search food, people, past questions…</Text>
           </Tap>
         </Animated.View>
 
