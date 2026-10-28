@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -14,6 +14,7 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { Grid } from '@/components/web/grid';
 import { Page } from '@/components/web/page';
 import { placeById } from '@/data/campus';
@@ -237,7 +238,7 @@ function SettingsSection() {
           icon="leaf-outline"
           label="Data Saver"
           detail="Lighter images, no video autoplay"
-          right={<Switch value={dataSaver} onValueChange={toggleDataSaver} trackColor={{ true: t.primary, false: t.surfaceAlt }} thumbColor="#fff" />}
+          right={<Toggle value={dataSaver} onValueChange={toggleDataSaver} />}
         />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="contrast-outline" label="Appearance" detail={THEME_LABEL[themePref]} onPress={() => setThemePref(THEME_NEXT[themePref])} />

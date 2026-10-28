@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { Panel } from '@/components/business/ui';
@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { useNow } from '@/hooks/use-now';
 import { zonedDate } from '@/lib/clock';
 import { ALL_DAYS, dayLabel, fmtTime, isOvernight, openStatus, TIME_OPTIONS, todayKey, WEEK, WEEKDAYS, type DayKey } from '@/lib/hours';
@@ -102,15 +103,14 @@ export function HoursEditor({ collapsible }: { collapsible?: boolean }) {
                     </Text>
                   )}
                 </View>
-                <Switch
+                <Toggle
                   value={d.open}
                   onValueChange={(v) => {
                     setDay(key, { open: v });
                     setPicking(null);
                     toast(v ? `Open on ${long}s` : `Closed on ${long}s`, v ? '☀️' : '🌙');
                   }}
-                  trackColor={{ true: t.success, false: t.surfaceAlt }}
-                  thumbColor="#fff"
+                  onColor={t.success}
                 />
                 {!d.open ? (
                   <Text color="textFaint" style={{ flex: 1 }}>

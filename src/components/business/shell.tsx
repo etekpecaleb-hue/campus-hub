@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { useRail } from '@/components/web/side-rail';
 import { BUSINESS_VENDOR_ID, owner } from '@/data/business';
 import { vendorById } from '@/data/vendors';
@@ -106,14 +107,13 @@ function StoreSwitch({ compact }: { compact?: boolean }) {
           {label}
         </Text>
       )}
-      <Switch
+      <Toggle
         value={open}
         onValueChange={() => {
           toggle();
           toast(open ? 'Orders paused — students can still pre-order' : 'Taking orders again', open ? '⏸️' : '☀️');
         }}
-        trackColor={{ true: t.success, false: t.danger }}
-        thumbColor="#fff"
+        onColor={t.success} offColor={t.danger}
       />
     </View>
   );

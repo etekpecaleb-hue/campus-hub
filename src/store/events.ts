@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+import { eventById } from '@/data/events';
+import { naira } from '@/lib/format';
+import { useNotifications } from '@/store/notifications';
 import type { PaymentMethod } from '@/store/orders';
 
 export type Ticket = {
@@ -53,12 +56,28 @@ export const useEvents = create<EventsState>((set) => ({
     const id = `TK-${chunk(4)}`;
     const ticket: Ticket = { ...input, id, code: `CVU-${id.slice(3)}-${chunk(4)}`, boughtAt: Date.now() };
     set((s) => ({ tickets: [ticket, ...s.tickets] }));
+    const event = eventById(input.eventId);
+    useNotifications.getState().push({
+      kind: 'campus',
+      icon: 'ticket',
+      photo: event?.photo,
+      title: `You’re going to ${event?.title ?? 'the event'}`,
+      body: `${input.qty} ticket${input.qty > 1 ? 's' : ''} saved · we’ll remind you 2 hours before`,
+      href: `/ticket/${id}`,
+    });
     return id;
   },
   toggleInterested: (eventId) => set((s) => ({ interested: { ...s.interested, [eventId]: !s.interested[eventId] } })),
   payDues: (duesId, prefix, total, payment) => {
     const receipt: DuesReceipt = { receipt: `${prefix}-${chunk(6)}`, total, payment, paidAt: Date.now() };
     set((s) => ({ dues: { ...s.dues, [duesId]: receipt } }));
+    useNotifications.getState().push({
+      kind: 'account',
+      icon: 'receipt',
+      title: `Payment received: ${naira(total)} dues`,
+      body: `Receipt ${receipt.receipt} — the executives can see it now`,
+      href: `/dues/${duesId}`,
+    });
     return receipt;
   },
 }));

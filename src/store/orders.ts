@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
-import type { Fulfillment } from '@/data/vendors';
+import { vendorById, type Fulfillment } from '@/data/vendors';
 import type { Quote } from '@/lib/pricing';
+import { useNotifications } from '@/store/notifications';
 
 export type OrderStatus = 'placed' | 'accepted' | 'preparing' | 'ready' | 'on_the_way' | 'delivered' | 'collected';
 
@@ -96,20 +97,47 @@ export const useOrders = create<OrdersState>((set) => ({
     set((s) => ({ orders: [order, ...s.orders] }));
     return order.id;
   },
-  advance: (id) =>
+  advance: (id) => {
+    let moved: Order | undefined;
     set((s) => ({
       orders: s.orders.map((o) => {
         if (o.id !== id) return o;
         const flow = FLOW[o.fulfillment];
         const next = flow[flow.indexOf(o.status) + 1];
         if (!next) return o;
-        return { ...o, status: next, history: { ...o.history, [next]: Date.now() } };
+        moved = { ...o, status: next, history: { ...o.history, [next]: Date.now() } };
+        return moved;
       }),
-    })),
+    }));
+    if (moved) notifyOrder(moved);
+  },
   rate: (id, stars) => set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, rating: stars } : o)) })),
 }));
 
 export const isActive = (o: Order) => o.status !== 'delivered' && o.status !== 'collected';
+
+/** The steps a student actually wants a buzz for — not every internal hop. */
+const NOTIFY: Partial<Record<OrderStatus, string>> = {
+  ready: 'is ready for pickup — show your code at the counter',
+  on_the_way: 'is on the way with your Campus Runner',
+  delivered: 'was delivered — enjoy!',
+  collected: 'was collected — enjoy!',
+};
+
+function notifyOrder(o: Order) {
+  const what = NOTIFY[o.status];
+  if (!what) return;
+  const vendor = vendorById(o.vendorId);
+  useNotifications.getState().push({
+    kind: 'orders',
+    icon: o.status === 'on_the_way' ? 'bicycle' : 'bag-check',
+    photo: vendor?.cover,
+    title: `Your ${vendor ? `${vendor.name} ` : ''}order ${what}`,
+    // Never the handover code: notifications show on lock screens.
+    body: `${o.id} · ${isActive(o) ? 'tap to track' : 'tap to rate it'}`,
+    href: `/order/${o.id}`,
+  });
+}
 
 export function useActiveOrder() {
   return useOrders((s) => s.orders.find(isActive));

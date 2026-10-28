@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +14,7 @@ import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { abouts, communityById, firstName, groupDetails, groupMembers, groupsInCommon, people, personName, phoneContactFor } from '@/data/chat';
 import { docById } from '@/data/library';
 import { useChats, type Chat } from '@/store/chats';
@@ -456,7 +457,6 @@ function ActionLine({ icon, label, detail, danger, accent, onPress }: { icon: Ic
 }
 
 function ToggleRow({ icon, label, detail, value, onChange }: { icon: IconName; label: string; detail?: string; value: boolean; onChange: (v: boolean) => void }) {
-  const t = useTheme();
   return (
     <View style={styles.line}>
       <Icon name={icon} size={20} />
@@ -468,7 +468,7 @@ function ToggleRow({ icon, label, detail, value, onChange }: { icon: IconName; l
           </Text>
         )}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: t.primary, false: t.surfaceAlt }} thumbColor="#fff" />
+      <Toggle value={value} onValueChange={onChange} />
     </View>
   );
 }

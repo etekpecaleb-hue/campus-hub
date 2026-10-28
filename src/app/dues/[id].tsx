@@ -80,9 +80,12 @@ function DuesDetail({ dues }: { dues: Dues }) {
       <View style={styles.between}>
         <Badge label={`${dues.session} session`} tone="accent" />
         {receipt && (
-          <Animated.View entering={ZoomIn.springify().damping(10)} style={styles.stamp}>
-            <Icon name="checkmark-circle" size={16} tint={palette.volt} />
-            <Text style={{ fontFamily: fonts.extrabold, fontSize: 12, letterSpacing: 1, color: palette.volt }}>PAID</Text>
+          // The entering animation owns `transform`, so the tilt lives on an inner view.
+          <Animated.View entering={ZoomIn.springify().damping(10)}>
+            <View style={styles.stamp}>
+              <Icon name="checkmark-circle" size={16} tint={palette.volt} />
+              <Text style={{ fontFamily: fonts.extrabold, fontSize: 12, letterSpacing: 1, color: palette.volt }}>PAID</Text>
+            </View>
           </Animated.View>
         )}
       </View>

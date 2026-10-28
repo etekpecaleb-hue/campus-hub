@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
 import { HoursEditor } from '@/components/business/hours-editor';
@@ -12,6 +12,7 @@ import { Divider } from '@/components/ui/layout';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { BUSINESS_VENDOR_ID } from '@/data/business';
 import { vendorById, type MenuItem } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
@@ -61,9 +62,9 @@ export default function BusinessMenu() {
     <View style={{ flex: 1, gap: 16, minWidth: 280 }}>
       {isDesktop && <HoursEditor />}
       <Panel title="Fulfilment">
-        <Toggle label="Pickup at the stall" detail="Students skip the queue with a code" initial />
-        <Toggle label="Delivery by Campus Runners" detail="₦500 per order, paid by the student" initial />
-        <Toggle label="Accept pre-orders" detail="Timed to students’ timetables" initial />
+        <ServiceToggle label="Pickup at the stall" detail="Students skip the queue with a code" initial />
+        <ServiceToggle label="Delivery by Campus Runners" detail="₦500 per order, paid by the student" initial />
+        <ServiceToggle label="Accept pre-orders" detail="Timed to students’ timetables" initial />
       </Panel>
       <Panel title="Photo tips 📸">
         <Text variant="small" color="textMuted">
@@ -144,14 +145,13 @@ function ItemRow({ item }: { item: MenuItem }) {
         )}
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Switch
+        <Toggle
           value={!soldOut}
           onValueChange={() => {
             toggleSoldOut(item.id);
             toast(soldOut ? `${item.name} is back in stock` : `${item.name} marked sold out for today`, soldOut ? '✅' : '⛔');
           }}
-          trackColor={{ true: t.success, false: t.surfaceAlt }}
-          thumbColor="#fff"
+          onColor={t.success}
         />
         <Text variant="small" color={soldOut ? 'danger' : 'success'} style={{ fontSize: 11 }}>
           {soldOut ? 'Sold out' : 'In stock'}
@@ -161,8 +161,7 @@ function ItemRow({ item }: { item: MenuItem }) {
   );
 }
 
-function Toggle({ label, detail, initial }: { label: string; detail: string; initial?: boolean }) {
-  const t = useTheme();
+function ServiceToggle({ label, detail, initial }: { label: string; detail: string; initial?: boolean }) {
   const [on, setOn] = useState(!!initial);
   return (
     <View style={styles.between}>
@@ -172,7 +171,7 @@ function Toggle({ label, detail, initial }: { label: string; detail: string; ini
           {detail}
         </Text>
       </View>
-      <Switch value={on} onValueChange={setOn} trackColor={{ true: t.primary, false: t.surfaceAlt }} thumbColor="#fff" />
+      <Toggle value={on} onValueChange={setOn} />
     </View>
   );
 }

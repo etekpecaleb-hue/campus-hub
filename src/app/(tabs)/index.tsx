@@ -45,6 +45,7 @@ import { useOpenNow } from '@/hooks/use-live-vendor';
 import { zonedDate } from '@/lib/clock';
 import { compact, greeting, naira } from '@/lib/format';
 import { useCart } from '@/store/cart';
+import { useUnreadNotifications } from '@/store/notifications';
 import { isActive, useActiveOrder, useOrders } from '@/store/orders';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, gradients, inkGlow, palette, radius } from '@/theme/tokens';
@@ -69,6 +70,7 @@ export default function HomeScreen() {
 function HomeMobile() {
   const t = useTheme();
   const active = useActiveOrder();
+  const unreadNotifs = useUnreadNotifications();
   const dataSaver = useSettings((s) => s.dataSaver);
   const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
   const { bottomSpace } = useLayout();
@@ -99,7 +101,7 @@ function HomeMobile() {
               toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
             }}
           />
-          <CircleButton icon="notifications-outline" label="Notifications" dot onPress={() => toast('3 new notifications', '🔔')} />
+          <CircleButton icon="notifications-outline" label="Notifications" dot={unreadNotifs > 0} onPress={() => router.push('/notifications')} />
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(60).duration(450)} style={{ paddingHorizontal: 20, gap: 10 }}>

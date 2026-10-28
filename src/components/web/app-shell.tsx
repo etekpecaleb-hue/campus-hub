@@ -19,6 +19,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
 import { useCartDetails } from '@/store/cart';
 import { useUnreadChats } from '@/store/chats';
+import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder, useOrders } from '@/store/orders';
 import { PLAN_LABEL, useSettings, type ThemePref } from '@/store/settings';
 import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
@@ -243,6 +244,8 @@ function TopBar() {
   const cart = useCartDetails();
   const dataSaver = useSettings((s) => s.dataSaver);
   const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
+  const unread = useUnreadNotifications();
+  const pathname = usePathname();
   const [query, setQuery] = useState('');
   const hostel = placeById(me.hostelPlaceId);
 
@@ -294,11 +297,15 @@ function TopBar() {
         </Text>
       </Tap>
       <Tap
-        onPress={() => toast('3 new notifications', '🔔')}
-        accessibilityLabel="Notifications"
-        style={[styles.iconBtn, styles.bordered, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Icon name="notifications-outline" size={19} />
-        <View style={[styles.bellDot, { backgroundColor: t.primary, borderColor: t.surface }]} />
+        onPress={() => router.navigate('/notifications')}
+        accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        style={[styles.iconBtn, styles.bordered, { backgroundColor: pathname === '/notifications' ? t.primarySoft : t.surface, borderColor: t.border }]}>
+        <Icon name={pathname === '/notifications' ? 'notifications' : 'notifications-outline'} size={19} color={pathname === '/notifications' ? 'primary' : 'text'} />
+        {unread > 0 && (
+          <View style={[styles.bellCount, { backgroundColor: t.primary, borderColor: t.background }]}>
+            <Text style={{ fontFamily: fonts.extrabold, fontSize: 10, color: '#fff' }}>{unread > 9 ? '9+' : unread}</Text>
+          </View>
+        )}
       </Tap>
       <Tap
         haptic
@@ -391,5 +398,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  bellDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
+  bellCount: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
 });
