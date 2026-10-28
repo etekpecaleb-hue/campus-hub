@@ -8,12 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/layout';
+import { Segmented } from '@/components/ui/segmented';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { VendorCard } from '@/components/vendor-card';
 import { VendorTile } from '@/components/vendor-tile';
 import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
+import { LISTING_CATEGORIES, type ListingCategory } from '@/data/listings';
 import { categories, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
@@ -65,17 +67,70 @@ function useMarket(extra?: (v: Vendor) => boolean) {
 }
 
 
-export default function MarketScreen() {
-  const { isDesktop } = useLayout();
-  return isDesktop ? <MarketDesktop /> : <MarketMobile />;
+type MarketTab = 'vendors' | 'students';
+type Sort = 'newest' | 'cheapest' | 'popular';
+
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'newest', label: 'Newest' },
+  { key: 'cheapest', label: 'Cheapest' },
+  { key: 'popular', label: 'Most saved' },
+];
+
+/** Student-to-student listings: own category and sort, but the same search box as vendors. */
+function useStudentMarket(query: string) {
+  const items = useListings((s) => s.items);
+  const [category, setCategory] = useState<ListingCategory | 'all'>('all');
+  const [sort, setSort] = useState<Sort>('newest');
+  const q = query.trim().toLowerCase();
+  const matching = items.filter(
+    (l) => !l.sold && (!q || l.title.toLowerCase().includes(q) || l.category.toLowerCase().includes(q) || l.description.toLowerCase().includes(q)),
+  );
+  const shown = matching
+    .filter((l) => category === 'all' || l.category === category)
+    .sort((a, b) => (sort === 'cheapest' ? a.price - b.price : sort === 'popular' ? b.saves - a.saves : b.postedAt - a.postedAt));
+  return { category, setCategory, sort, setSort, shown, total: matching.length };
 }
 
-function MarketMobile() {
+export default function MarketScreen() {
+  const { isDesktop } = useLayout();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTabState] = useState<MarketTab>(params.tab === 'students' ? 'students' : 'vendors');
+
+  // Links like /market?tab=students (from Sell, listings and search) open the right tab.
+  useEffect(() => {
+    if (params.tab) setTabState(params.tab === 'students' ? 'students' : 'vendors');
+  }, [params.tab]);
+
+  const setTab = (next: MarketTab) => {
+    setTabState(next);
+    router.setParams({ tab: next });
+  };
+
+  return isDesktop ? <MarketDesktop tab={tab} setTab={setTab} /> : <MarketMobile tab={tab} setTab={setTab} />;
+}
+
+type TabProps = { tab: MarketTab; setTab: (tab: MarketTab) => void };
+
+function MarketTabs({ tab, setTab, vendorCount, studentCount }: TabProps & { vendorCount: number; studentCount: number }) {
+  return (
+    <Segmented<MarketTab>
+      value={tab}
+      onChange={setTab}
+      options={[
+        { key: 'vendors', label: `Vendors · ${vendorCount}`, icon: 'storefront-outline' },
+        { key: 'students', label: `From students · ${studentCount}`, icon: 'people-outline' },
+      ]}
+    />
+  );
+}
+
+function MarketMobile({ tab, setTab }: TabProps) {
   const t = useTheme();
   const { bottomSpace } = useLayout();
   const { filter, setFilter, query, setQuery, results, openCount } = useMarket();
+  const students = useStudentMarket(query);
   const cart = useCartDetails();
-  const empty = results.total === 0;
+  const onVendors = tab === 'vendors';
 
   return (
     <Screen>
@@ -83,56 +138,81 @@ function MarketMobile() {
         <View style={{ flex: 1 }}>
           <Text variant="h1">Market</Text>
           <Text variant="small" color="textMuted">
-            {openCount} vendors open on campus right now
+            {onVendors ? `${openCount} vendors open on campus right now` : `${students.total} items from verified students`}
           </Text>
         </View>
-        <Tap
-          haptic
-          onPress={() => router.push('/checkout')}
-          accessibilityRole="button"
-          accessibilityLabel="Open cart"
-          style={[styles.cartBtn, { backgroundColor: cart.count ? t.primary : t.surface, borderColor: t.border }]}>
-          <Icon name="bag-handle" size={20} tint={cart.count ? t.onPrimary : t.text} />
-          {cart.count > 0 && (
-            <Text variant="smallStrong" style={{ color: t.onPrimary }}>
-              {cart.count}
-            </Text>
-          )}
-        </Tap>
+        {onVendors ? (
+          <Tap
+            haptic
+            onPress={() => router.push('/checkout')}
+            accessibilityRole="button"
+            accessibilityLabel="Open cart"
+            style={[styles.cartBtn, { backgroundColor: cart.count ? t.primary : t.surface, borderColor: t.border }]}>
+            <Icon name="bag-handle" size={20} tint={cart.count ? t.onPrimary : t.text} />
+            {cart.count > 0 && (
+              <Text variant="smallStrong" style={{ color: t.onPrimary }}>
+                {cart.count}
+              </Text>
+            )}
+          </Tap>
+        ) : (
+          <Button title="Sell" icon="add" variant="brand" size="sm" onPress={() => router.push('/sell')} />
+        )}
       </View>
 
-      <View style={{ paddingHorizontal: 20 }}>
-        <SearchBox query={query} setQuery={setQuery} />
+      <View style={{ paddingHorizontal: 20, gap: 12 }}>
+        <MarketTabs tab={tab} setTab={setTab} vendorCount={results.total} studentCount={students.total} />
+        <SearchBox query={query} setQuery={setQuery} placeholder={onVendors ? 'Search vendors, dishes, items…' : 'Search textbooks, gadgets, hostel stuff…'} />
       </View>
 
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <CategoryChips filter={filter} setFilter={setFilter} />
+          {onVendors ? (
+            <CategoryChips filter={filter} setFilter={setFilter} />
+          ) : (
+            <>
+              <ListingChips category={students.category} setCategory={students.setCategory} />
+              <Chip
+                label={SORTS.find((s) => s.key === students.sort)?.label ?? 'Newest'}
+                icon="swap-vertical"
+                onPress={() => students.setSort(SORTS[(SORTS.findIndex((s) => s.key === students.sort) + 1) % SORTS.length].key)}
+              />
+            </>
+          )}
         </ScrollView>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomSpace, gap: 12 }} showsVerticalScrollIndicator={false}>
-        {results.sponsored && (
-          <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition}>
-            <VendorCard vendor={results.sponsored.vendor} matches={results.sponsored.matches} sponsored />
-          </Animated.View>
+        {onVendors ? (
+          <>
+            {results.sponsored && (
+              <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition}>
+                <VendorCard vendor={results.sponsored.vendor} matches={results.sponsored.matches} sponsored />
+              </Animated.View>
+            )}
+            {results.rest.map((r, i) => (
+              <Animated.View key={`${filter}-${r.vendor.id}`} entering={FadeInDown.delay(i * 50).springify().damping(18)} layout={LinearTransition}>
+                <VendorCard vendor={r.vendor} matches={r.matches} />
+              </Animated.View>
+            ))}
+            {results.total === 0 && <Empty query={query} other={students.total} otherLabel="from students" onOther={() => setTab('students')} />}
+          </>
+        ) : students.shown.length ? (
+          <Grid minItemWidth={150} maxColumns={3} gap={12}>
+            {[
+              ...(!query && students.category === 'all' ? [<SellTile key="sell" height={120} />] : []),
+              ...students.shown.map((l) => <ListingCard key={l.id} listing={l} mediaHeight={120} />),
+            ]}
+          </Grid>
+        ) : (
+          <Empty query={query} students other={results.total} otherLabel="from vendors" onOther={() => setTab('vendors')} />
         )}
-        {filter === 'all' && <StudentListingsRow query={query} />}
-        {results.rest.map((r, i) => (
-          <Animated.View
-            key={`${filter}-${r.vendor.id}`}
-            entering={FadeInDown.delay(i * 50).springify().damping(18)}
-            layout={LinearTransition}>
-            <VendorCard vendor={r.vendor} matches={r.matches} />
-          </Animated.View>
-        ))}
-        {empty && <Empty query={query} />}
       </ScrollView>
     </Screen>
   );
 }
 
-function MarketDesktop() {
+function MarketDesktop({ tab, setTab }: TabProps) {
   const [openNow, setOpenNow] = useState(false);
   const [mode, setMode] = useState<Fulfillment | 'any'>('any');
   const statusOf = useOpenNow();
@@ -141,114 +221,104 @@ function MarketDesktop() {
     [openNow, mode, statusOf],
   );
   const { filter, setFilter, query, setQuery, results, openCount } = useMarket(extra);
+  const students = useStudentMarket(query);
+  const onVendors = tab === 'vendors';
 
   return (
     <Page>
       <PageHeader
         eyebrow="Marketplace"
         title="Market"
-        subtitle={`${openCount} vendors open on campus right now — food, printing, laundry, gadgets and more.`}
+        subtitle={
+          onVendors
+            ? `${openCount} vendors open on campus right now — food, printing, laundry, gadgets and more.`
+            : 'Textbooks, gadgets and hostel essentials from verified students — the money is held until you meet.'
+        }
         right={
           <View style={{ width: 380 }}>
-            <SearchBox query={query} setQuery={setQuery} />
+            <SearchBox query={query} setQuery={setQuery} placeholder={onVendors ? 'Search vendors, dishes, items…' : 'Search textbooks, gadgets, hostel stuff…'} />
           </View>
         }
       />
 
       <View style={{ gap: 14 }}>
-        <View style={styles.wrapRow}>
-          <CategoryChips filter={filter} setFilter={setFilter} />
-        </View>
         <View style={styles.filterRow}>
-          <View style={styles.wrapRow}>
-            <Chip label="Open now" icon="time-outline" selected={openNow} onPress={() => setOpenNow(!openNow)} />
-            <Chip label="Delivery" icon="bicycle-outline" selected={mode === 'delivery'} onPress={() => setMode(mode === 'delivery' ? 'any' : 'delivery')} />
-            <Chip label="Pickup" icon="walk-outline" selected={mode === 'pickup'} onPress={() => setMode(mode === 'pickup' ? 'any' : 'pickup')} />
+          <View style={{ width: 440 }}>
+            <MarketTabs tab={tab} setTab={setTab} vendorCount={results.total} studentCount={students.total} />
           </View>
-          <Text variant="small" color="textMuted">
-            {results.total} {results.total === 1 ? 'vendor' : 'vendors'}
-            {query ? ` matching “${query}”` : ''}
-          </Text>
+          {!onVendors && <Button title="Sell something" icon="pricetag" variant="brand" onPress={() => router.push('/sell')} />}
         </View>
+        {onVendors ? (
+          <>
+            <View style={styles.wrapRow}>
+              <CategoryChips filter={filter} setFilter={setFilter} />
+            </View>
+            <View style={styles.filterRow}>
+              <View style={styles.wrapRow}>
+                <Chip label="Open now" icon="time-outline" selected={openNow} onPress={() => setOpenNow(!openNow)} />
+                <Chip label="Delivery" icon="bicycle-outline" selected={mode === 'delivery'} onPress={() => setMode(mode === 'delivery' ? 'any' : 'delivery')} />
+                <Chip label="Pickup" icon="walk-outline" selected={mode === 'pickup'} onPress={() => setMode(mode === 'pickup' ? 'any' : 'pickup')} />
+              </View>
+              <Text variant="small" color="textMuted">
+                {results.total} {results.total === 1 ? 'vendor' : 'vendors'}
+                {query ? ` matching “${query}”` : ''}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.wrapRow}>
+              <ListingChips category={students.category} setCategory={students.setCategory} />
+            </View>
+            <View style={styles.filterRow}>
+              <View style={styles.wrapRow}>
+                {SORTS.map((s) => (
+                  <Chip key={s.key} label={s.label} icon="swap-vertical" selected={students.sort === s.key} onPress={() => students.setSort(s.key)} />
+                ))}
+              </View>
+              <Text variant="small" color="textMuted">
+                {students.shown.length} {students.shown.length === 1 ? 'item' : 'items'}
+                {query ? ` matching “${query}”` : ''}
+              </Text>
+            </View>
+          </>
+        )}
       </View>
 
-      {results.total === 0 ? (
-        <Empty query={query} />
-      ) : (
-        <Grid minItemWidth={250} maxColumns={4}>
-          {[
-            ...(results.sponsored ? [<VendorTile key={results.sponsored.vendor.id} vendor={results.sponsored.vendor} matches={results.sponsored.matches} sponsored />] : []),
-            ...results.rest.map((r) => <VendorTile key={r.vendor.id} vendor={r.vendor} matches={r.matches} />),
-          ]}
+      {onVendors ? (
+        results.total === 0 ? (
+          <Empty query={query} other={students.total} otherLabel="from students" onOther={() => setTab('students')} />
+        ) : (
+          <Grid minItemWidth={250} maxColumns={4}>
+            {[
+              ...(results.sponsored ? [<VendorTile key={results.sponsored.vendor.id} vendor={results.sponsored.vendor} matches={results.sponsored.matches} sponsored />] : []),
+              ...results.rest.map((r) => <VendorTile key={r.vendor.id} vendor={r.vendor} matches={r.matches} />),
+            ]}
+          </Grid>
+        )
+      ) : students.shown.length ? (
+        <Grid minItemWidth={210} maxColumns={5} gap={16}>
+          {[...(!query && students.category === 'all' ? [<SellTile key="sell" />] : []), ...students.shown.map((l) => <ListingCard key={l.id} listing={l} />)]}
         </Grid>
+      ) : (
+        <Empty query={query} students other={results.total} otherLabel="from vendors" onOther={() => setTab('vendors')} />
       )}
-
-      {filter === 'all' && <StudentListingsGrid query={query} />}
     </Page>
   );
 }
 
-/** Student-to-student listings, filtered by the same search box as vendors. */
-function useStudentListings(query: string) {
-  const items = useListings((s) => s.items);
-  const q = query.trim().toLowerCase();
-  return items.filter((l) => !l.sold && (!q || l.title.toLowerCase().includes(q) || l.category.toLowerCase().includes(q)));
-}
-
-function StudentListingsRow({ query }: { query: string }) {
-  const listings = useStudentListings(query);
-  if (query && listings.length === 0) return null;
+function ListingChips({ category, setCategory }: { category: ListingCategory | 'all'; setCategory: (c: ListingCategory | 'all') => void }) {
   return (
-    <View style={{ gap: 10, marginVertical: 6 }}>
-      <View style={styles.sectionHead}>
-        <View style={{ flex: 1 }}>
-          <Text variant="h3">From students</Text>
-          <Text variant="small" color="textMuted">
-            Verified sellers · paid safely through Campus Hub
-          </Text>
-        </View>
-        <Tap onPress={() => router.push('/sell')}>
-          <Text variant="smallStrong" color="primary">
-            + Sell
-          </Text>
-        </Tap>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
-        {!query && (
-          <View style={{ width: 150 }}>
-            <SellTile height={120} />
-          </View>
-        )}
-        {listings.map((l) => (
-          <View key={l.id} style={{ width: 170 }}>
-            <ListingCard listing={l} mediaHeight={120} />
-          </View>
-        ))}
-      </ScrollView>
-    </View>
+    <>
+      <Chip label="All" selected={category === 'all'} onPress={() => setCategory('all')} />
+      {LISTING_CATEGORIES.map((c) => (
+        <Chip key={c.key} label={c.key} emoji={c.emoji} selected={category === c.key} onPress={() => setCategory(c.key)} />
+      ))}
+    </>
   );
 }
 
-function StudentListingsGrid({ query }: { query: string }) {
-  const listings = useStudentListings(query);
-  if (query && listings.length === 0) return null;
-  return (
-    <View style={{ gap: 14 }}>
-      <View style={styles.sectionHead}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="h2">From students</Text>
-          <Text color="textMuted">Textbooks, gadgets and hostel essentials from verified students — the money is held until you meet.</Text>
-        </View>
-        <Button title="Sell something" icon="pricetag" variant="brand" onPress={() => router.push('/sell')} />
-      </View>
-      <Grid minItemWidth={210} maxColumns={5} gap={16}>
-        {[...(!query ? [<SellTile key="sell" />] : []), ...listings.map((l) => <ListingCard key={l.id} listing={l} />)]}
-      </Grid>
-    </View>
-  );
-}
-
-function SearchBox({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
+function SearchBox({ query, setQuery, placeholder }: { query: string; setQuery: (q: string) => void; placeholder: string }) {
   const t = useTheme();
   return (
     <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
@@ -256,7 +326,7 @@ function SearchBox({ query, setQuery }: { query: string; setQuery: (q: string) =
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder="Search vendors, dishes, items…"
+        placeholder={placeholder}
         placeholderTextColor={t.textFaint}
         style={[styles.input, { color: t.text }]}
         returnKeyType="search"
@@ -281,14 +351,22 @@ function CategoryChips({ filter, setFilter }: { filter: Filter; setFilter: (f: F
   );
 }
 
-function Empty({ query }: { query: string }) {
+/** Empty results, with a nudge to the other tab when the search matches something there. */
+function Empty({ query, students, other, otherLabel, onOther }: { query: string; students?: boolean; other: number; otherLabel: string; onOther: () => void }) {
   return (
     <View style={styles.empty}>
-      <Text style={{ fontSize: 44 }}>🔍</Text>
-      <Text variant="title">{query ? `Nothing matches “${query}”` : 'No vendors match these filters'}</Text>
-      <Text variant="small" color="textMuted" center>
-        Try another word — or ask your hostel community who sells it.
+      <Text style={{ fontSize: 44 }}>{students ? '🏷️' : '🔍'}</Text>
+      <Text variant="title" center>
+        {query ? `Nothing matches “${query}” here` : students ? 'No student listings in this category yet' : 'No vendors match these filters'}
       </Text>
+      <Text variant="small" color="textMuted" center>
+        {students ? 'Be the first — listing takes a minute and it’s free.' : 'Try another word — or ask your hostel community who sells it.'}
+      </Text>
+      {query && other > 0 ? (
+        <Button title={`See ${other} ${otherLabel}`} variant="secondary" size="sm" iconRight="arrow-forward" onPress={onOther} />
+      ) : students ? (
+        <Button title="Sell something" icon="pricetag" variant="brand" size="sm" onPress={() => router.push('/sell')} />
+      ) : null}
     </View>
   );
 }
@@ -320,5 +398,5 @@ const styles = StyleSheet.create({
   chips: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  empty: { alignItems: 'center', gap: 6, paddingVertical: 48, paddingHorizontal: 24 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 48, paddingHorizontal: 24 },
 });

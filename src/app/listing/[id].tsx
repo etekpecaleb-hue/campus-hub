@@ -43,7 +43,7 @@ export default function ListingScreen() {
         <Header title="Listing not found" />
         <View style={{ padding: 24, gap: 12 }}>
           <Text color="textMuted">It may have been sold or taken down.</Text>
-          <Button title="Back to the market" icon="storefront-outline" onPress={() => router.replace('/market')} />
+          <Button title="Back to the market" icon="storefront-outline" onPress={() => router.replace({ pathname: '/market', params: { tab: 'students' } })} />
         </View>
       </Screen>
     );
@@ -104,7 +104,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
         )}
         {!isDesktop && (
           <View style={[styles.mediaTop, { paddingTop: insets.top + 8 }]}>
-            <CircleButton icon="chevron-back" label="Back" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace('/market'))} />
+            <CircleButton icon="chevron-back" label="Back" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/market', params: { tab: 'students' } }))} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <CircleButton icon="share-outline" label="Share" variant="glass" onPress={() => toast('Listing link copied', '🔗')} />
               <CircleButton icon={saved ? 'heart' : 'heart-outline'} label="Save" variant="glass" onPress={() => toggleSaved(l.id)} />
@@ -302,7 +302,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 32, paddingTop: 24, paddingBottom: 56 }}>
           <View style={styles.desk}>
             <View style={styles.deskTop}>
-              <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace('/market'))} style={styles.inline}>
+              <Tap onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/market', params: { tab: 'students' } }))} style={styles.inline}>
                 <Icon name="arrow-back" size={16} color="textMuted" />
                 <Text variant="smallStrong" color="textMuted">
                   Back
