@@ -13,9 +13,10 @@ import { Segmented } from '@/components/ui/segmented';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { posts, type Post } from '@/data/feed';
+import { posts } from '@/data/feed';
 import { SideRail } from '@/components/web/side-rail';
 import { useLayout } from '@/hooks/use-layout';
+import { useFeed } from '@/store/feed';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -28,7 +29,8 @@ export default function FeedScreen() {
   const { isDesktop, isWide, bottomSpace } = useLayout();
   const [tab, setTab] = useState<Tab>('foryou');
   const [tag, setTag] = useState<string>();
-  const [mine, setMine] = useState<Post[]>([]);
+  const mine = useFeed((s) => s.mine);
+  const addPost = useFeed((s) => s.addPost);
   const [story, setStory] = useState<number | null>(null);
   const closeStory = useCallback(() => setStory(null), []);
 
@@ -43,7 +45,7 @@ export default function FeedScreen() {
 
   const onTag = (next: string) => setTag((prev) => (prev === next ? undefined : next));
   const onPost = (text: string) => {
-    setMine((m) => [{ id: `p-me-${Date.now()}`, authorId: 'me', time: 'now', text, likes: 0, comments: 0, reposts: 0 }, ...m]);
+    addPost({ text });
     setTab('foryou');
     setTag(undefined);
     toast('Posted to the campus feed', '🎉');

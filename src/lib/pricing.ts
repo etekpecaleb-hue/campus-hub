@@ -13,6 +13,15 @@ export function serviceFeeFor(subtotal: number) {
 export const PLUS_SERVICE_WAIVER_FROM = 3000;
 export const PLUS_DELIVERY_DISCOUNT = 100;
 
+export type BuyerFee = { subtotal: number; fee: number; feeWaived: boolean; total: number };
+
+/** The buyer's service fee for anything paid through Campus Hub (tickets, student listings), with plan waivers. */
+export function buyerFee(subtotal: number, plan: Plan): BuyerFee {
+  const fee = serviceFeeFor(subtotal);
+  const feeWaived = fee > 0 && (plan === 'max' || (plan === 'plus' && subtotal >= PLUS_SERVICE_WAIVER_FROM));
+  return { subtotal, fee, feeWaived, total: subtotal + (feeWaived ? 0 : fee) };
+}
+
 export type Quote = {
   subtotal: number;
   deliveryBase: number;

@@ -1,7 +1,7 @@
 import type { CampusEvent } from '@/data/events';
 import { zonedDate } from '@/lib/clock';
 import { fmtTime } from '@/lib/hours';
-import { PLUS_SERVICE_WAIVER_FROM, serviceFeeFor } from '@/lib/pricing';
+import { buyerFee, type BuyerFee } from '@/lib/pricing';
 import type { Plan } from '@/store/settings';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -65,15 +65,10 @@ export function eventTiming(e: CampusEvent, now = zonedDate()): EventTiming {
 
 export const MAX_TICKETS_PER_ORDER = 4;
 
-export type TicketQuote = { subtotal: number; fee: number; feeWaived: boolean; total: number };
-
 /**
  * Same buyer fee as the marketplace (and the same Plus/Max waivers). Free tickets are always free.
  * Organisers pay the 6% commission out of their payout, never the student.
  */
-export function quoteTickets(price: number, qty: number, plan: Plan): TicketQuote {
-  const subtotal = price * qty;
-  const fee = subtotal > 0 ? serviceFeeFor(subtotal) : 0;
-  const feeWaived = fee > 0 && (plan === 'max' || (plan === 'plus' && subtotal >= PLUS_SERVICE_WAIVER_FROM));
-  return { subtotal, fee, feeWaived, total: subtotal + (feeWaived ? 0 : fee) };
+export function quoteTickets(price: number, qty: number, plan: Plan): BuyerFee {
+  return buyerFee(price * qty, plan);
 }

@@ -92,7 +92,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
       {post.media && <Media post={post} onDoubleTap={likeFromMedia} burst={burst} />}
       {post.poll && <Poll poll={post.poll} />}
       {post.event && <EventStrip event={post.event} />}
-      {post.listing && <ListingStrip listing={post.listing} sellerName={author.name} />}
+      {post.listing && <ListingStrip listing={post.listing} />}
       {vendor && (
         <Button
           title={`Order from ${vendor.name}`}
@@ -220,24 +220,32 @@ function Media({ post, onDoubleTap, burst }: { post: Post; onDoubleTap: () => vo
   const media = post.media!;
   const w = isDesktop ? 640 : 420;
 
-  if (media.kind === 'gallery') {
+  if (media.kind === 'gallery' && media.photos.length > 1) {
     const [a, b, c] = media.photos;
+    // Anything not previewed: extra uploads plus albums that say they hold more.
+    const hidden = Math.max(0, media.photos.length - 3) + (media.more ?? 0);
     return (
       <DoubleTap onDoubleTap={onDoubleTap}>
         <View style={[styles.gallery, { height: isDesktop ? 320 : 240 }]}>
-          <Photo id={a} requestWidth={w * 0.66} requestHeight={320} style={{ flex: 2 }} radius={radius.lg} fallbackGradient="ember">
+          <Photo id={a} requestWidth={c ? w * 0.66 : w * 0.5} requestHeight={320} style={{ flex: c ? 2 : 1 }} radius={radius.lg} fallbackGradient="ember">
             {burst ? <HeartBurst /> : null}
           </Photo>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Photo id={b} requestWidth={w * 0.33} requestHeight={160} style={{ flex: 1 }} radius={radius.lg} fallbackGradient="flame" />
-            <Photo id={c} requestWidth={w * 0.33} requestHeight={160} style={{ flex: 1 }} radius={radius.lg} fallbackGradient="raspberry">
-              <View style={styles.moreOverlay}>
-                <Text variant="h3" style={{ color: '#fff' }}>
-                  +12
-                </Text>
-              </View>
-            </Photo>
-          </View>
+          {c ? (
+            <View style={{ flex: 1, gap: 6 }}>
+              <Photo id={b} requestWidth={w * 0.33} requestHeight={160} style={{ flex: 1 }} radius={radius.lg} fallbackGradient="flame" />
+              <Photo id={c} requestWidth={w * 0.33} requestHeight={160} style={{ flex: 1 }} radius={radius.lg} fallbackGradient="raspberry">
+                {hidden > 0 && (
+                  <View style={styles.moreOverlay}>
+                    <Text variant="h3" style={{ color: '#fff' }}>
+                      +{hidden}
+                    </Text>
+                  </View>
+                )}
+              </Photo>
+            </View>
+          ) : (
+            <Photo id={b} requestWidth={w * 0.5} requestHeight={320} style={{ flex: 1 }} radius={radius.lg} fallbackGradient="flame" />
+          )}
         </View>
       </DoubleTap>
     );
@@ -370,7 +378,7 @@ function EventStrip({ event }: { event: NonNullable<Post['event']> }) {
   );
 }
 
-function ListingStrip({ listing, sellerName }: { listing: NonNullable<Post['listing']>; sellerName: string }) {
+function ListingStrip({ listing }: { listing: NonNullable<Post['listing']> }) {
   const t = useTheme();
   return (
     <View style={[styles.strip, { backgroundColor: t.surfaceAlt }]}>
@@ -385,7 +393,7 @@ function ListingStrip({ listing, sellerName }: { listing: NonNullable<Post['list
           {listing.condition} · <Text variant="smallStrong" color="primary">{naira(listing.price)}</Text>
         </Text>
       </View>
-      <Button title="Message" icon="chatbubble-ellipses-outline" size="sm" variant="inverse" onPress={() => toast(`Chat with ${sellerName} opens here`, '💬')} />
+      <Button title="View" icon="pricetag-outline" size="sm" variant="inverse" onPress={() => router.push(`/listing/${listing.id}`)} />
     </View>
   );
 }

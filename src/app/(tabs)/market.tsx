@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
+import { ListingCard, SellTile } from '@/components/listings/listing-card';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/layout';
@@ -16,6 +18,7 @@ import { categories, vendors, type CategoryId, type Fulfillment, type Vendor } f
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useCartDetails } from '@/store/cart';
+import { useListings } from '@/store/listings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -114,6 +117,7 @@ function MarketMobile() {
             <VendorCard vendor={results.sponsored.vendor} matches={results.sponsored.matches} sponsored />
           </Animated.View>
         )}
+        {filter === 'all' && <StudentListingsRow query={query} />}
         {results.rest.map((r, i) => (
           <Animated.View
             key={`${filter}-${r.vendor.id}`}
@@ -178,7 +182,69 @@ function MarketDesktop() {
           ]}
         </Grid>
       )}
+
+      {filter === 'all' && <StudentListingsGrid query={query} />}
     </Page>
+  );
+}
+
+/** Student-to-student listings, filtered by the same search box as vendors. */
+function useStudentListings(query: string) {
+  const items = useListings((s) => s.items);
+  const q = query.trim().toLowerCase();
+  return items.filter((l) => !l.sold && (!q || l.title.toLowerCase().includes(q) || l.category.toLowerCase().includes(q)));
+}
+
+function StudentListingsRow({ query }: { query: string }) {
+  const listings = useStudentListings(query);
+  if (query && listings.length === 0) return null;
+  return (
+    <View style={{ gap: 10, marginVertical: 6 }}>
+      <View style={styles.sectionHead}>
+        <View style={{ flex: 1 }}>
+          <Text variant="h3">From students</Text>
+          <Text variant="small" color="textMuted">
+            Verified sellers · paid safely through Campus Hub
+          </Text>
+        </View>
+        <Tap onPress={() => router.push('/sell')}>
+          <Text variant="smallStrong" color="primary">
+            + Sell
+          </Text>
+        </Tap>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
+        {!query && (
+          <View style={{ width: 150 }}>
+            <SellTile height={120} />
+          </View>
+        )}
+        {listings.map((l) => (
+          <View key={l.id} style={{ width: 170 }}>
+            <ListingCard listing={l} mediaHeight={120} />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function StudentListingsGrid({ query }: { query: string }) {
+  const listings = useStudentListings(query);
+  if (query && listings.length === 0) return null;
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={styles.sectionHead}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="h2">From students</Text>
+          <Text color="textMuted">Textbooks, gadgets and hostel essentials from verified students — the money is held until you meet.</Text>
+        </View>
+        <Button title="Sell something" icon="pricetag" variant="brand" onPress={() => router.push('/sell')} />
+      </View>
+      <Grid minItemWidth={210} maxColumns={5} gap={16}>
+        {[...(!query ? [<SellTile key="sell" />] : []), ...listings.map((l) => <ListingCard key={l.id} listing={l} />)]}
+      </Grid>
+    </View>
   );
 }
 
@@ -229,6 +295,7 @@ function Empty({ query }: { query: string }) {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cartBtn: {
     flexDirection: 'row',
     alignItems: 'center',

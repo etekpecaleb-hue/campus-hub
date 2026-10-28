@@ -1,3 +1,4 @@
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -12,11 +13,11 @@ import { me } from '@/data/user';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const QUICK: { icon: IconName; label: string; hint: string }[] = [
+const QUICK: { icon: IconName; label: string; hint?: string; href?: Href }[] = [
   { icon: 'image', label: 'Photo', hint: 'Photos are compressed on your phone before upload' },
   { icon: 'stats-chart', label: 'Poll', hint: 'Polls land with the full composer' },
-  { icon: 'calendar', label: 'Event', hint: 'Events & tickets land in build 4' },
-  { icon: 'pricetag', label: 'Sell', hint: 'List an item for other students' },
+  { icon: 'calendar', label: 'Event', href: '/events' },
+  { icon: 'pricetag', label: 'Sell', href: '/sell' },
 ];
 
 export function Composer({ onPost }: { onPost: (text: string) => void }) {
@@ -45,7 +46,11 @@ export function Composer({ onPost }: { onPost: (text: string) => void }) {
       </View>
       <View style={styles.row}>
         {QUICK.map((q) => (
-          <Tap key={q.label} onPress={() => toast(q.hint, '✨')} style={[styles.quick, { backgroundColor: t.primarySoft }]} accessibilityLabel={q.label}>
+          <Tap
+            key={q.label}
+            onPress={() => (q.href ? router.push(q.href) : toast(q.hint ?? q.label, '✨'))}
+            style={[styles.quick, { backgroundColor: t.primarySoft }]}
+            accessibilityLabel={q.label}>
             <Icon name={q.icon} size={16} color="primary" />
             <Text variant="smallStrong" color="primary" style={{ fontSize: 12 }}>
               {q.label}

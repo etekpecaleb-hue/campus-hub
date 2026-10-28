@@ -39,10 +39,16 @@ export type Post = {
   space?: string;
   kind?: 'announcement';
   text: string;
-  media?: { kind: 'photo' | 'video' | 'gallery'; photos: string[]; duration?: string };
+  media?: {
+    kind: 'photo' | 'video' | 'gallery';
+    photos: string[];
+    duration?: string;
+    /** Photos in the album beyond the ones previewed. */
+    more?: number;
+  };
   poll?: { question?: string; options: { label: string; votes: number }[]; endsIn: string };
   event?: { id: string; title: string; when: string; where: string; price: number; going: number };
-  listing?: { title: string; price: number; condition: string };
+  listing?: { id: string; title: string; price: number; condition: string };
   vendorId?: string;
   promoted?: boolean;
   likes: number;
@@ -148,7 +154,7 @@ export const posts: Post[] = [
     time: '6h',
     text: 'Clearing out before exams 😅 Barely used laptop charger + wireless mouse. ₦12k for both, I can drop it at any hostel.',
     media: { kind: 'photo', photos: [photos.charger] },
-    listing: { title: 'Laptop charger (65W) + wireless mouse', price: 12000, condition: 'Used · like new' },
+    listing: { id: 'l-charger', title: 'Laptop charger (65W) + wireless mouse', price: 12000, condition: 'Used · like new' },
     likes: 54,
     comments: 19,
     reposts: 6,
@@ -170,7 +176,7 @@ export const posts: Post[] = [
     time: '9h',
     space: 'CSC 300L',
     text: 'Departmental dinner is ON 🎉 Dress code: Black & Gold ✨ Tickets are ₦5,000 — grab yours on Campus Hub before they sell out.',
-    media: { kind: 'gallery', photos: [photos.celebration, photos.crowd, photos.graduation] },
+    media: { kind: 'gallery', photos: [photos.celebration, photos.crowd, photos.graduation], more: 12 },
     event: { id: 'nacoss-dinner', title: 'NACOSS Departmental Dinner', when: 'Fri · 7:00 PM', where: 'Main Auditorium', price: 5000, going: 214 },
     likes: 640,
     comments: 98,
