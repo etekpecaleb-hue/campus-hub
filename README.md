@@ -25,6 +25,8 @@ npx expo start       # phones via Expo Go (scan the QR code)
 
 | Area | Routes | Notes |
 | --- | --- | --- |
+| Website | `/welcome` | Public landing page: student sign-up/log-in, how payment works, runner earnings, vendor pricing. Sign out lands here on the web. |
+| Join as a runner or vendor | `/join/runner`, `/join/vendor` | Applications with next steps; payout accounts are added after verification. |
 | Sign-up & verification | `/onboarding/*` | Phone + code (SMS or WhatsApp), school email or matric + ID review, profile, interests, auto-joined spaces. Profile → Sign out replays it. |
 | Home | `/` | Smart pre-order around your timetable, trending, events, deals. Desktop has a bento layout and side rail. |
 | Feed | `/feed` | Stories, posts, polls, events, listings, trending; `?tag=` filters. |
@@ -45,7 +47,8 @@ npx expo start       # phones via Expo Go (scan the QR code)
 - **Buyers** pay a small service fee per order: ₦50 under ₦2k, ₦100 under ₦5k, ₦150 above. The same fee applies to paid event tickets and student listings.
 - **Plus** waives it from ₦3k and takes ₦100 off delivery; **Max** waives it always and makes delivery free.
 - **Vendors and organisers** pay a 6% commission from their payout; students never pay more because of their plan.
-- **Escrow**: orders, listings and tickets are paid up front and released only when the buyer hands over a 4-digit code (or the event happens). Notifications never show that code.
+- **Campus Runners are paid by Campus Hub, never by vendors.** The delivery fee is part of what the student pays up front; runners get 85% of it (plus all tips, and ₦150 if a student doesn't show after 10 minutes).
+- **Escrow**: orders, listings and tickets are paid up front and released only when the buyer hands over a 4-digit code (or the event happens). For deliveries the vendor gives the sealed bag to the runner with no code; the student's code at the door pays the vendor and the runner in the same moment. Notifications never show that code.
 - **Vendor ads** are monthly plans plus optional boosts (see `/business/ads`).
 
 ## Project layout

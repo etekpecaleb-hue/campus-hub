@@ -17,6 +17,8 @@ Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for
 - **Icons are a generated subset.** `IconName` comes from `src/components/ui/icons.generated.ts`. If tsc says an icon name isn't assignable, run `npm run icons` (it scans `src/` for Ionicons names). Don't import `@expo/vector-icons` — that brings back the 390 KB font.
 - **Money:** format with `naira()`. Fees come only from `lib/pricing` (`serviceFeeFor`, `buyerFee`, `quote`) and plan data from `data/plans`, so checkout, tickets, listings and the plans calculator stay in sync.
 - **Never put a handover/pickup code in a notification or toast** — they show on lock screens.
+- **Runners are paid by Campus Hub at the student's code, never by vendors.** Use `RUNNER_SHARE` / `runnerPay()` from `lib/pricing`; a delivery goes `ready → with_runner → completed` in the vendor dashboard.
+- **React Compiler rules (enforced by lint):** write Reanimated shared values with `.set(...)`, not `.value =`; copy URL params into state with `useOnChange` (hooks/use-on-change) instead of an effect; never call `Date.now()` or read refs during render.
 - Keep non-route code out of `src/app/` (only default-exported screens there).
 
 ## Building UI
