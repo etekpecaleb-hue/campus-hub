@@ -65,8 +65,9 @@ const THEME_ICON: Record<ThemePref, IconName> = { system: 'contrast-outline', li
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTheme();
   const { isDesktop } = useLayout();
-  // The vendor area (/business) brings its own shell.
-  const studentShell = isDesktop && !usePathname().startsWith('/business');
+  // The vendor area (/business) brings its own shell; sign-up is full screen.
+  const pathname = usePathname();
+  const studentShell = isDesktop && !pathname.startsWith('/business') && !pathname.startsWith('/onboarding');
   return (
     <View style={[styles.fill, studentShell && styles.row, { backgroundColor: t.background }]}>
       {studentShell && <Sidebar />}

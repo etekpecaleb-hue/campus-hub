@@ -14,10 +14,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
 import { describeDrift, useClockSync } from '@/lib/clock';
+import { installWebStyles } from '@/lib/web-styles';
 import { themes } from '@/theme/tokens';
 import { useScheme } from '@/theme/use-theme';
 
 SplashScreen.preventAutoHideAsync();
+installWebStyles();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({

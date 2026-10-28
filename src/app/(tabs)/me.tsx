@@ -254,6 +254,8 @@ function SettingsSection() {
         <MenuRow icon="briefcase-outline" label="Switch to vendor dashboard" detail="Iya Basira’s Kitchen · prototype" onPress={() => router.push('/business')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="shield-outline" label="Safety & help" detail="Report, block, support" onPress={() => toast('Report, block & support centre', '🛟')} />
+        <Divider style={{ marginLeft: 60 }} />
+        <MenuRow icon="log-out-outline" label="Sign out" detail="Prototype: replays sign-up & student verification" onPress={() => router.push('/onboarding')} />
       </View>
     </View>
   );
