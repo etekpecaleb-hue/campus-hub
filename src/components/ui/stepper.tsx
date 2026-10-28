@@ -14,12 +14,14 @@ type Props = {
   size?: 'sm' | 'md';
   /** Cart lines show a bin at 1 (decrementing removes them); quantity pickers keep a minus. */
   removable?: boolean;
+  /** Lowest value for non-removable steppers; minus is disabled there. */
+  min?: number;
 };
 
-export function Stepper({ value, onIncrement, onDecrement, size = 'md', removable = true }: Props) {
+export function Stepper({ value, onIncrement, onDecrement, size = 'md', removable = true, min = 1 }: Props) {
   const t = useTheme();
   const h = size === 'sm' ? 32 : 38;
-  const atMin = !removable && value <= 1;
+  const atMin = !removable && value <= min;
   return (
     <View style={[styles.wrap, { height: h, backgroundColor: t.inverse }]}>
       <Tap haptic onPress={onDecrement} disabled={atMin} style={[styles.btn, { width: h, opacity: atMin ? 0.4 : 1 }]} accessibilityLabel="Decrease quantity">

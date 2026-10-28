@@ -665,7 +665,7 @@ function PlusCard() {
       <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)' }}>
         Order 3× a week and you save about ₦1,200 a month in fees — for ₦800.
       </Text>
-      <Button title="See plans" variant="accent" size="sm" iconRight="arrow-forward" onPress={() => router.navigate('/me')} />
+      <Button title="See plans" variant="accent" size="sm" iconRight="arrow-forward" onPress={() => router.push('/plans')} />
     </LinearGradient>
   );
 }

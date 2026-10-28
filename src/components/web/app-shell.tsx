@@ -193,7 +193,7 @@ function Sidebar() {
       <View style={[styles.sideFooter, { borderColor: t.border }, !expanded && { alignItems: 'center' }]}>
         {expanded &&
           (plan === 'free' ? (
-            <Tap scaleTo={0.98} hoverLift onPress={() => router.navigate('/me')} style={[styles.planCard, { backgroundColor: t.inverse }]}>
+            <Tap scaleTo={0.98} hoverLift onPress={() => router.navigate('/plans')} style={[styles.planCard, { backgroundColor: t.inverse }]}>
               <View style={styles.inline}>
                 <Icon name="flash" size={16} tint={t.accent} />
                 <Text variant="smallStrong" style={{ color: t.onInverse }}>

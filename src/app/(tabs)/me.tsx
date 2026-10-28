@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { PlanCard } from '@/components/plans/plan-card';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,27 +20,16 @@ import { Grid } from '@/components/web/grid';
 import { Page } from '@/components/web/page';
 import { placeById } from '@/data/campus';
 import { photos } from '@/data/photos';
+import { PLANS } from '@/data/plans';
 import { me } from '@/data/user';
 import { useLayout } from '@/hooks/use-layout';
 import { describeDrift, formatUtcOffset, SOURCE_LABEL, syncClock, useClock } from '@/lib/clock';
 import { clockTime, naira } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
-import { useSettings, type Plan, type ThemePref } from '@/store/settings';
-import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
+import { useSettings, type ThemePref } from '@/store/settings';
+import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
-
-const PLANS: { key: Plan; name: string; price: string; tagline: string; perks: string[] }[] = [
-  { key: 'free', name: 'Free', price: '₦0', tagline: 'Everything you need', perks: ['Order, chat & post', 'Join any community', 'Standard fees'] },
-  {
-    key: 'plus',
-    name: 'Plus',
-    price: '₦800/mo',
-    tagline: 'Pays for itself',
-    perks: ['No service fee from ₦3k', '₦100 off every delivery', 'Fewer ads · profile themes'],
-  },
-  { key: 'max', name: 'Max', price: '₦2,000/mo', tagline: 'The full campus life', perks: ['Zero fees, free delivery', 'No ads · priority runners', 'Event presales & AI study help'] },
-];
 
 const THEME_NEXT: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
 const THEME_LABEL: Record<ThemePref, string> = { system: 'Automatic', light: 'Light', dark: 'Dark' };
@@ -135,84 +125,22 @@ function Stat({ value, label, highlight, onPress }: { value: string; label: stri
 }
 
 function PlanSection() {
-  const t = useTheme();
   const plan = useSettings((s) => s.plan);
-  const setPlan = useSettings((s) => s.setPlan);
-
   return (
     <View style={{ gap: 14 }}>
       <View style={styles.between}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text variant="h2">Your plan</Text>
           <Text variant="small" color="textMuted">
             Switch anytime — prices in naira, billed monthly or by semester.
           </Text>
         </View>
+        <Button title="Compare plans" size="sm" variant="secondary" iconRight="arrow-forward" onPress={() => router.push('/plans')} />
       </View>
       <Grid minItemWidth={260} maxColumns={3} gap={16}>
-        {PLANS.map((p) => {
-          const current = p.key === plan;
-          const dark = p.key !== 'free';
-          const content = (
-            <>
-              {p.key === 'plus' && (
-                <>
-                  <View style={[styles.glow, { backgroundColor: palette.ember, width: 220, height: 220, right: -80, top: -100, opacity: 0.5 }]} />
-                  <Stripes color="rgba(255,255,255,0.045)" />
-                </>
-              )}
-              {p.key === 'max' && <Stripes color="rgba(255,255,255,0.08)" />}
-              <View style={styles.between}>
-                <Text variant="h3" style={{ color: dark ? '#fff' : t.text }}>
-                  Hub {p.name}
-                </Text>
-                {current ? (
-                  <Badge label="Current" tone="accent" />
-                ) : p.key === 'plus' ? (
-                  <Badge label="Most popular" tone="accent" icon="flame" />
-                ) : null}
-              </View>
-              <Text style={{ fontFamily: fonts.display, fontSize: 30, color: dark ? '#fff' : t.text }}>{p.price}</Text>
-              <Text variant="smallStrong" style={{ color: dark ? 'rgba(255,255,255,0.8)' : t.textMuted }}>
-                {p.tagline}
-              </Text>
-              <View style={{ gap: 6, flex: 1 }}>
-                {p.perks.map((perk) => (
-                  <View key={perk} style={styles.inline}>
-                    <Icon name="checkmark-circle" size={16} tint={dark ? palette.volt : t.primary} />
-                    <Text variant="small" style={{ color: dark ? '#fff' : t.text }}>
-                      {perk}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-              <Button
-                title={current ? 'Your current plan' : `Switch to ${p.name}`}
-                variant={current ? 'secondary' : dark ? 'accent' : 'inverse'}
-                disabled={current}
-                full
-                onPress={() => {
-                  setPlan(p.key);
-                  if (p.key !== 'free') toast(`Hub ${p.name} activated (prototype)`, p.key === 'max' ? '👑' : '⚡');
-                }}
-              />
-            </>
-          );
-          return p.key === 'free' ? (
-            <View key={p.key} style={[styles.plan, { backgroundColor: t.surface, borderColor: current ? t.primary : t.border }]}>
-              {content}
-            </View>
-          ) : (
-            <LinearGradient
-              key={p.key}
-              colors={p.key === 'plus' ? inkGlow : brandGlow}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.plan, { borderColor: current ? palette.volt : 'transparent' }]}>
-              {content}
-            </LinearGradient>
-          );
-        })}
+        {PLANS.map((p) => (
+          <PlanCard key={p.key} plan={p} billing="monthly" current={p.key === plan} onChoose={() => router.push({ pathname: '/plans', params: { choose: p.key } })} />
+        ))}
       </Grid>
     </View>
   );
@@ -296,8 +224,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, gap: 4 },
   stat: { flexGrow: 1, minWidth: 90, gap: 0 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  glow: { position: 'absolute', borderRadius: 999 },
-  plan: { borderRadius: radius.xxl, borderWidth: 2, padding: 20, gap: 10, overflow: 'hidden', minHeight: 300 },
   menu: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   menuIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
