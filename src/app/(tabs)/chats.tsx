@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { ChatInfo } from '@/components/chat/chat-info';
 import { ChatList } from '@/components/chat/chat-list';
 import { CommunitiesList, CommunityView } from '@/components/chat/communities';
 import { ContactsView } from '@/components/chat/contacts';
@@ -26,7 +27,8 @@ type Selection = { type: 'chat' | 'community'; id: string } | null;
 export default function ChatsScreen() {
   const t = useTheme();
   const { isDesktop, bottomSpace } = useLayout();
-  const params = useLocalSearchParams<{ c?: string; community?: string; tab?: Section }>();
+  const params = useLocalSearchParams<{ c?: string; community?: string; tab?: Section; info?: string }>();
+  const [infoOpen, setInfoOpen] = useState(params.info === '1');
   const [section, setSection] = useState<Section>(params.tab ?? (params.community ? 'communities' : 'chats'));
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Selection>(
@@ -39,8 +41,9 @@ export default function ChatsScreen() {
     if (params.c) {
       setSection('chats');
       setSelected({ type: 'chat', id: params.c });
+      setInfoOpen(params.info === '1');
     }
-  }, [params.c]);
+  }, [params.c, params.info]);
   useEffect(() => {
     if (params.community) {
       setSection('communities');
@@ -55,6 +58,7 @@ export default function ChatsScreen() {
     if (isDesktop) {
       setSection('chats');
       setSelected({ type: 'chat', id });
+      setInfoOpen(false);
     } else router.push(`/chat/${id}`);
   };
   const openCommunity = (id: string) => (isDesktop ? setSelected({ type: 'community', id }) : router.push(`/community/${id}`));
@@ -118,7 +122,16 @@ export default function ChatsScreen() {
         </SideRail>
         <View style={{ flex: 1 }}>
           {selected?.type === 'chat' ? (
-            <Conversation key={selected.id} chatId={selected.id} />
+            <View style={{ flex: 1, flexDirection: 'row' }}>
+              <View style={{ flex: 1 }}>
+                <Conversation key={selected.id} chatId={selected.id} onOpenInfo={() => setInfoOpen(!infoOpen)} />
+              </View>
+              {infoOpen && (
+                <View style={[styles.info, { borderColor: t.border }]}>
+                  <ChatInfo key={selected.id} chatId={selected.id} mode="panel" onClose={() => setInfoOpen(false)} onOpenChat={openChat} />
+                </View>
+              )}
+            </View>
           ) : selected?.type === 'community' ? (
             <CommunityView key={selected.id} id={selected.id} onOpenChat={openChat} />
           ) : (
@@ -168,6 +181,7 @@ function EmptyPane({ onContacts }: { onContacts: () => void }) {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  info: { width: 380, borderLeftWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.pill, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: '100%', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
   fab: {

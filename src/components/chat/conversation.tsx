@@ -52,7 +52,7 @@ function dayLabel(at: number) {
   return label.includes(':') ? 'Today' : label;
 }
 
-export function Conversation({ chatId, onBack }: { chatId: string; onBack?: () => void }) {
+export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; onBack?: () => void; onOpenInfo?: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const chat = useChats((s) => s.chats.find((c) => c.id === chatId));
@@ -63,6 +63,8 @@ export function Conversation({ chatId, onBack }: { chatId: string; onBack?: () =
   const markRead = useChats((s) => s.markRead);
   const setOnline = useChats((s) => s.setOnline);
   const react = useChats((s) => s.react);
+  const blockedMap = useChats((s) => s.blocked);
+  const toggleBlock = useChats((s) => s.toggleBlock);
   const [text, setText] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -115,7 +117,8 @@ export function Conversation({ chatId, onBack }: { chatId: string; onBack?: () =
         <Tap
           scaleTo={0.99}
           style={styles.headerInfo}
-          onPress={() => (community ? router.push(`/community/${community.id}`) : toast('Contact info, media & shared docs open here', 'ℹ️'))}>
+          accessibilityLabel={chat.kind === 'dm' ? 'Contact info' : 'Group info'}
+          onPress={() => (onOpenInfo ? onOpenInfo() : router.push(`/chat-info/${chatId}`))}>
           <ChatAvatar chat={chat} size={42} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text variant="title" numberOfLines={1}>
@@ -211,7 +214,19 @@ export function Conversation({ chatId, onBack }: { chatId: string; onBack?: () =
       </View>
 
       {/* Composer */}
-      {isAnnouncements ? (
+      {chat.personId && blockedMap[chat.personId] ? (
+        <View style={[styles.adminOnly, { borderColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Icon name="ban-outline" size={16} color="danger" />
+          <Text variant="small" color="textMuted" style={{ flex: 1 }}>
+            You blocked {firstName(chat.personId)}. They can’t message you.
+          </Text>
+          <Tap onPress={() => toggleBlock(chat.personId!)}>
+            <Text variant="smallStrong" color="primary">
+              Unblock
+            </Text>
+          </Tap>
+        </View>
+      ) : isAnnouncements ? (
         <View style={[styles.adminOnly, { borderColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Icon name="megaphone-outline" size={16} color="textMuted" />
           <Text variant="small" color="textMuted" style={{ flex: 1 }}>

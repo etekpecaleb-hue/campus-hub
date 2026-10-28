@@ -183,3 +183,50 @@ export const communityById = (id: string) => communities.find((c) => c.id === id
 export function communityForChat(chatId: string) {
   return communities.find((c) => c.groups.some((g) => g.chatId === chatId));
 }
+
+// ── Contact & group info ────────────────────────────────────────────────────
+
+/** The "About" line people set on their profile. */
+export const abouts: Record<string, { text: string; since: string }> = {
+  amaka: { text: 'Golden-hour chaser 📸 · shoots for events, DM for bookings', since: '12 Sept' },
+  chidi: { text: 'Building things that work on 2G 🚀', since: '3 Oct' },
+  dayo: { text: 'Room 214 · don’t touch my charger 😤', since: '28 Aug' },
+  zainab: { text: 'Thrift & gadgets — fair prices, fast delivery 🛍️', since: '19 Sept' },
+  emeka: { text: 'Campus Runner · fast & careful 🛵', since: '2 Sept' },
+  femi: { text: 'Class Rep, CSC 300L — announcements come first here', since: '1 Sept' },
+  kemi: { text: 'Product designer in training · Tech Society lead', since: '14 Sept' },
+  tunde: { text: 'Science FC captain ⚽', since: '9 Oct' },
+  ngozi: { text: 'Painting, coffee, deadlines 🎨', since: '21 Sept' },
+  seyi: { text: 'Producer · beats on request 🎧', since: '30 Aug' },
+  ada: { text: 'Dance Crew captain 💃🏾', since: '5 Oct' },
+};
+
+export type GroupMember = { personId: string; admin?: boolean };
+
+/** Who is in each group chat ('me' is the signed-in student). */
+export const groupMembers: Record<string, GroupMember[]> = {
+  'grp-csc300l': [{ personId: 'femi', admin: true }, { personId: 'me' }, { personId: 'chidi' }, { personId: 'ngozi' }, { personId: 'seyi' }, { personId: 'dayo' }, { personId: 'amaka' }],
+  'grp-block-c': [{ personId: 'amina-hall', admin: true }, { personId: 'me' }, { personId: 'dayo' }, { personId: 'seyi' }],
+  'grp-hackathon': [{ personId: 'chidi', admin: true }, { personId: 'kemi', admin: true }, { personId: 'me' }, { personId: 'amaka' }],
+  'grp-dinner': [{ personId: 'ada', admin: true }, { personId: 'femi', admin: true }, { personId: 'me' }, { personId: 'ngozi' }],
+  'grp-csc-dept': [{ personId: 'femi', admin: true }, { personId: 'me' }, { personId: 'chidi' }, { personId: 'kemi' }],
+};
+
+export const groupDetails: Record<string, { description: string; createdBy: string; createdOn: string }> = {
+  'grp-csc300l': { description: 'Official class group for CSC 300L. Tests, assignments and lecture changes. No adverts please 🙏🏾', createdBy: 'femi', createdOn: '2 Sept 2025' },
+  'grp-block-c': { description: 'Amina Hall, Block C residents. Water, power and maintenance updates.', createdBy: 'amina-hall', createdOn: '28 Aug 2025' },
+  'grp-hackathon': { description: 'Team Jollof Stack 🍛 — Crestview Hackathon 2026. Build fast, sleep later.', createdBy: 'chidi', createdOn: 'Today' },
+  'grp-dinner': { description: 'Planning the NACOSS departmental dinner: venue, tickets, dress code (Black & Gold ✨).', createdBy: 'ada', createdOn: '10 Oct 2026' },
+  'grp-csc-dept': { description: 'All Computer Science students. Department news, internships and opportunities.', createdBy: 'femi', createdOn: '1 Sept 2024' },
+};
+
+/** Groups both you and this person belong to. */
+export function groupsInCommon(personId: string) {
+  return Object.entries(groupMembers)
+    .filter(([, members]) => members.some((m) => m.personId === personId) && members.some((m) => m.personId === 'me'))
+    .map(([chatId]) => chatId);
+}
+
+export function phoneContactFor(personId: string) {
+  return phoneContacts.find((c) => c.personId === personId);
+}

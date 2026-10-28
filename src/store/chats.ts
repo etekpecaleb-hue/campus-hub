@@ -34,6 +34,10 @@ export type Chat = {
   members?: number;
   pinned?: boolean;
   muted?: boolean;
+  favorite?: boolean;
+  locked?: boolean;
+  /** Disappearing messages timer. */
+  disappearing?: 'off' | '24h' | '7d' | '90d';
   unread: number;
   online?: boolean;
   lastSeen?: string;
@@ -155,6 +159,13 @@ type ChatState = {
   joinCommunity: (communityId: string) => void;
   react: (chatId: string, messageId: string, emoji: string) => void;
   allowContacts: () => void;
+  /** People you've blocked — they can't message you or see your updates. */
+  blocked: Record<string, boolean>;
+  updateChat: (chatId: string, patch: Partial<Chat>) => void;
+  toggleBlock: (personId: string) => void;
+  clearChat: (chatId: string) => void;
+  deleteChat: (chatId: string) => void;
+  leaveGroup: (chatId: string) => void;
 };
 
 export const useChats = create<ChatState>((set, get) => {
@@ -271,6 +282,18 @@ export const useChats = create<ChatState>((set, get) => {
       })),
 
     allowContacts: () => set({ contactsAllowed: true }),
+
+    blocked: {},
+    updateChat: (chatId, patch) => set((s) => ({ chats: s.chats.map((c) => (c.id === chatId ? { ...c, ...patch } : c)) })),
+    toggleBlock: (personId) => set((s) => ({ blocked: { ...s.blocked, [personId]: !s.blocked[personId] } })),
+    clearChat: (chatId) =>
+      set((s) => ({ messages: { ...s.messages, [chatId]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'Chat cleared' }] } })),
+    deleteChat: (chatId) => set((s) => ({ chats: s.chats.filter((c) => c.id !== chatId) })),
+    leaveGroup: (chatId) =>
+      set((s) => ({
+        messages: { ...s.messages, [chatId]: [...(s.messages[chatId] ?? []), { id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'You left this group' }] },
+        chats: s.chats.map((c) => (c.id === chatId ? { ...c, muted: true } : c)),
+      })),
   };
 });
 
