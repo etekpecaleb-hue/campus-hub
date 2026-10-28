@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { BUSINESS_VENDOR_ID } from '@/data/business';
 import type { Vendor } from '@/data/vendors';
 import { useNow } from '@/hooks/use-now';
+import { zonedDate } from '@/lib/clock';
 import { DEFAULT_HOURS, FALLBACK_HOURS, openStatus, type OpenStatus, type WeeklyHours } from '@/lib/hours';
 import { useBusiness } from '@/store/business';
 
@@ -23,7 +24,7 @@ export function useOpenNow() {
   return useCallback(
     (vendor: Vendor): OpenStatus => {
       const isBiz = vendor.id === BUSINESS_VENDOR_ID;
-      const status = openStatus(isBiz ? bizHours : (DEFAULT_HOURS[vendor.id] ?? FALLBACK_HOURS), new Date(now));
+      const status = openStatus(isBiz ? bizHours : (DEFAULT_HOURS[vendor.id] ?? FALLBACK_HOURS), zonedDate(now));
       if (isBiz && status.open && !accepting) return { open: false, text: 'Paused · back soon', opensAt: 'soon' };
       return status;
     },

@@ -40,6 +40,7 @@ import { me } from '@/data/user';
 import { categories, vendors, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
+import { zonedDate } from '@/lib/clock';
 import { compact, greeting, naira } from '@/lib/format';
 import { useCart } from '@/store/cart';
 import { isActive, useActiveOrder, useOrders } from '@/store/orders';
@@ -206,7 +207,7 @@ function HomeDesktop() {
     .sort((a, b) => Number(statusOf(b).open) - Number(statusOf(a).open))
     .slice(0, 8);
   const deals = vendors.filter((v) => v.promo);
-  const now = new Date();
+  const now = zonedDate();
 
   const main = (
     <View style={{ flex: 1, gap: 36, minWidth: 0 }}>

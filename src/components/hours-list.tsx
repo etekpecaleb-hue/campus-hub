@@ -7,6 +7,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { useVendorHours } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
+import { zonedDate } from '@/lib/clock';
 import { dayLabel, todayKey, WEEK, type OpenStatus } from '@/lib/hours';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -16,7 +17,7 @@ export function HoursList({ vendorId, status, startOpen }: { vendorId: string; s
   const t = useTheme();
   const hours = useVendorHours(vendorId);
   const now = useNow(60_000);
-  const today = todayKey(new Date(now));
+  const today = todayKey(zonedDate(now));
   const [open, setOpen] = useState(!!startOpen);
   const color = status.open ? (status.closingSoon ? t.warning : t.success) : t.danger;
 

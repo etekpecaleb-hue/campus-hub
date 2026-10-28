@@ -11,8 +11,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ToastHost } from '@/components/ui/toast';
+import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
+import { describeDrift, useClockSync } from '@/lib/clock';
 import { themes } from '@/theme/tokens';
 import { useScheme } from '@/theme/use-theme';
 
@@ -31,6 +32,12 @@ export default function RootLayout() {
   });
   const scheme = useScheme();
   const t = themes[scheme];
+  useClockSync((clock) => {
+    // Phones with the wrong time are common — tell the student we're not using it.
+    if (clock.source !== 'device' && Math.abs(clock.offsetMs) > 2 * 60_000) {
+      toast(`Your device clock is ${describeDrift(clock.offsetMs)} — Campus Hub is using network time`, '🕰️');
+    }
+  });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync();

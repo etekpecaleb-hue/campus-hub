@@ -20,6 +20,9 @@ export const campus = {
   name: 'Crestview University',
   short: 'CVU',
   city: 'Demo campus',
+  /** Fallback when the user's location can't be looked up. Nigeria has no daylight saving. */
+  timeZone: 'Africa/Lagos',
+  utcOffsetMin: 60,
 };
 
 export const places: Place[] = [

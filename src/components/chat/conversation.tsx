@@ -29,6 +29,7 @@ import { communityById, firstName, personName } from '@/data/chat';
 import { docById, docs } from '@/data/library';
 import { photos } from '@/data/photos';
 import { vendorById } from '@/data/vendors';
+import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { useChats, type Message } from '@/store/chats';
 import { useOrders } from '@/store/orders';
@@ -167,7 +168,7 @@ export function Conversation({ chatId, onBack }: { chatId: string; onBack?: () =
           showsVerticalScrollIndicator={false}>
           {messages.map((msg, i) => {
             const prev = messages[i - 1];
-            const showDay = !prev || new Date(prev.at).toDateString() !== new Date(msg.at).toDateString();
+            const showDay = !prev || zonedDate(toTrusted(prev.at)).toDateString() !== zonedDate(toTrusted(msg.at)).toDateString();
             const mine = msg.from === 'me';
             const showSender = chat.kind !== 'dm' && !mine && msg.from !== 'system' && prev?.from !== msg.from;
             return (

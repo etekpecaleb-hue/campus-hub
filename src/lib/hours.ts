@@ -18,10 +18,12 @@ export const WEEK: { key: DayKey; short: string; long: string }[] = [
 export type DayHours = { open: boolean; from: number; to: number; allDay?: boolean };
 export type WeeklyHours = Record<DayKey, DayHours>;
 
+import { zonedDate } from '@/lib/clock';
+
 /** JS Date#getDay() order. */
 const JS_DAY: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-export const todayKey = (date = new Date()) => JS_DAY[date.getDay()];
+export const todayKey = (date = zonedDate()) => JS_DAY[date.getDay()];
 
 export const h = (hours: number, minutes = 0) => hours * 60 + minutes;
 
@@ -62,7 +64,7 @@ export type OpenStatus = {
   closingSoon?: boolean;
 };
 
-export function openStatus(hours: WeeklyHours, date = new Date()): OpenStatus {
+export function openStatus(hours: WeeklyHours, date = zonedDate()): OpenStatus {
   const now = date.getHours() * 60 + date.getMinutes();
   const dayIndex = date.getDay();
   const today = hours[JS_DAY[dayIndex]];

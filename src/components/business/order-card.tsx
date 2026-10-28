@@ -11,6 +11,7 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { COMMISSION_RATE } from '@/data/business';
+import { toTrusted } from '@/lib/clock';
 import { naira } from '@/lib/format';
 import { useBusiness, type VendorOrder } from '@/store/business';
 import { fonts, radius } from '@/theme/tokens';
@@ -27,7 +28,7 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
   const t = useTheme();
   const now = useNow();
   const setStatus = useBusiness((s) => s.setStatus);
-  const waited = (now - order.placedAt) / 60_000;
+  const waited = (now - toTrusted(order.placedAt)) / 60_000;
   const urgent = order.status === 'new' && waited >= 3;
   const initials = order.customer.name
     .split(' ')
@@ -46,7 +47,7 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
         <View style={{ flex: 1 }} />
         <Text variant="small" style={{ color: urgent ? t.warning : t.textMuted, fontSize: 12 }}>
           {urgent ? '⚠️ ' : ''}
-          {ago(now, order.placedAt)}
+          {ago(now, toTrusted(order.placedAt))}
         </Text>
       </View>
 

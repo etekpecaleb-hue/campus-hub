@@ -20,7 +20,9 @@ import { placeById } from '@/data/campus';
 import { photos } from '@/data/photos';
 import { me } from '@/data/user';
 import { useLayout } from '@/hooks/use-layout';
-import { naira } from '@/lib/format';
+import { describeDrift, formatUtcOffset, SOURCE_LABEL, syncClock, useClock } from '@/lib/clock';
+import { clockTime, naira } from '@/lib/format';
+import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
 import { useSettings, type Plan, type ThemePref } from '@/store/settings';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -218,6 +220,9 @@ function PlanSection() {
 function SettingsSection() {
   const t = useTheme();
   const { dataSaver, toggleDataSaver, themePref, setThemePref } = useSettings();
+  const clock = useClock();
+  const now = useNow(30_000);
+  const drift = describeDrift(clock.offsetMs);
   return (
     <View style={{ gap: 14 }}>
       <Text variant="h2">Settings</Text>
@@ -234,6 +239,15 @@ function SettingsSection() {
         />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="contrast-outline" label="Appearance" detail={THEME_LABEL[themePref]} onPress={() => setThemePref(THEME_NEXT[themePref])} />
+        <Divider style={{ marginLeft: 60 }} />
+        <MenuRow
+          icon="time-outline"
+          label={`Clock · ${clockTime(now - clock.offsetMs)}`}
+          detail={`${SOURCE_LABEL[clock.source]} · ${clock.timeZone} (${formatUtcOffset(clock.utcOffsetMin)})${drift === 'correct' ? ' · your phone is right' : ` · your phone is ${drift}`}`}
+          onPress={() => {
+            syncClock().then(() => toast('Clock re-synced with network time', '🕰️'));
+          }}
+        />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="card-outline" label="Payment methods" detail="Cards, bank transfer, USSD" onPress={() => toast('Saved cards & bank accounts live here', '💳')} />
         <Divider style={{ marginLeft: 60 }} />

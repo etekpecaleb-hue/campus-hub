@@ -18,6 +18,7 @@ import { BUSINESS_VENDOR_ID, owner } from '@/data/business';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
+import { zonedDate } from '@/lib/clock';
 import { openStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
 import { useBusiness } from '@/store/business';
@@ -94,7 +95,7 @@ function StoreSwitch({ compact }: { compact?: boolean }) {
   const toggle = useBusiness((s) => s.toggleOpen);
   const hours = useBusiness((s) => s.hours);
   const now = useNow(60_000);
-  const schedule = openStatus(hours, new Date(now));
+  const schedule = openStatus(hours, zonedDate(now));
   const live = open && schedule.open;
   const label = live ? schedule.text : !open ? 'Orders paused' : `Closed · ${schedule.text.replace('Opens', 'opens')}`;
   return (

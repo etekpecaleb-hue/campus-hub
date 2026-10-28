@@ -10,6 +10,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { communityById, firstName, people } from '@/data/chat';
 import { docById } from '@/data/library';
+import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { useChats, type Chat, type Message } from '@/store/chats';
 import { brandGlow, radius } from '@/theme/tokens';
@@ -21,8 +22,8 @@ export function chatTitle(chat: Chat) {
 }
 
 export function formatChatTime(at: number) {
-  const d = new Date(at);
-  const today = new Date();
+  const d = zonedDate(toTrusted(at));
+  const today = zonedDate();
   const yesterday = new Date(today.getTime() - 86_400_000);
   if (d.toDateString() === today.toDateString()) return clockTime(at);
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';

@@ -10,6 +10,7 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { useNow } from '@/hooks/use-now';
+import { zonedDate } from '@/lib/clock';
 import { ALL_DAYS, dayLabel, fmtTime, isOvernight, openStatus, TIME_OPTIONS, todayKey, WEEK, WEEKDAYS, type DayKey } from '@/lib/hours';
 import { useBusiness } from '@/store/business';
 import { fonts, radius } from '@/theme/tokens';
@@ -31,8 +32,8 @@ export function HoursEditor({ collapsible }: { collapsible?: boolean }) {
   const [expanded, setExpanded] = useState(!collapsible);
   const [picking, setPicking] = useState<Picking>(null);
 
-  const status = openStatus(hours, new Date(now));
-  const today = todayKey(new Date(now));
+  const status = openStatus(hours, zonedDate(now));
+  const today = todayKey(zonedDate(now));
   const liveOpen = status.open && accepting;
 
   const choose = (min: number) => {
