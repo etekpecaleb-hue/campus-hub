@@ -41,7 +41,7 @@ export type Post = {
   text: string;
   media?: { kind: 'photo' | 'video' | 'gallery'; photos: string[]; duration?: string };
   poll?: { question?: string; options: { label: string; votes: number }[]; endsIn: string };
-  event?: { title: string; when: string; where: string; price: number; going: number };
+  event?: { id: string; title: string; when: string; where: string; price: number; going: number };
   listing?: { title: string; price: number; condition: string };
   vendorId?: string;
   promoted?: boolean;
@@ -124,7 +124,7 @@ export const posts: Post[] = [
     time: '4h',
     text: 'Registration closes TONIGHT ⏰ Teams of 2–4. Beginners welcome — mentors from Lagos startups will be on ground 🚀 #CVUHackathon',
     media: { kind: 'photo', photos: [photos.hackathon] },
-    event: { title: 'Crestview Hackathon 2026', when: 'Sat · 9:00 AM', where: 'ICT Centre', price: 0, going: 96 },
+    event: { id: 'hackathon', title: 'Crestview Hackathon 2026', when: 'Sat · 9:00 AM', where: 'ICT Centre', price: 0, going: 96 },
     likes: 876,
     comments: 120,
     reposts: 188,
@@ -171,7 +171,7 @@ export const posts: Post[] = [
     space: 'CSC 300L',
     text: 'Departmental dinner is ON 🎉 Dress code: Black & Gold ✨ Tickets are ₦5,000 — grab yours on Campus Hub before they sell out.',
     media: { kind: 'gallery', photos: [photos.celebration, photos.crowd, photos.graduation] },
-    event: { title: 'NACOSS Departmental Dinner', when: 'Fri · 7:00 PM', where: 'Main Auditorium', price: 5000, going: 214 },
+    event: { id: 'nacoss-dinner', title: 'NACOSS Departmental Dinner', when: 'Fri · 7:00 PM', where: 'Main Auditorium', price: 5000, going: 214 },
     likes: 640,
     comments: 98,
     reposts: 75,

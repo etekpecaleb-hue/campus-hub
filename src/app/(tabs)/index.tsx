@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ActiveOrderBanner } from '@/components/active-order-banner';
+import { EventCard, EventRow } from '@/components/events/event-card';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -35,9 +36,10 @@ import { campus, placeById } from '@/data/campus';
 import { trending } from '@/data/feed';
 import { docs } from '@/data/library';
 import { photos } from '@/data/photos';
-import { mySpaces, upcomingEvents } from '@/data/social';
+import { mySpaces } from '@/data/social';
 import { me } from '@/data/user';
 import { categories, vendors, type Vendor } from '@/data/vendors';
+import { useUpcomingEvents } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { zonedDate } from '@/lib/clock';
@@ -138,6 +140,8 @@ function HomeMobile() {
             ))}
           </ScrollView>
         </View>
+
+        <EventsStrip />
 
         <View style={{ gap: 14 }}>
           <SectionHeader title="What do you need?" />
@@ -612,31 +616,37 @@ function LibraryCard() {
 
 function EventsCard() {
   const t = useTheme();
+  const upcoming = useUpcomingEvents().slice(0, 3);
   return (
     <View style={[styles.railCard, { backgroundColor: t.surface, borderColor: t.border }]}>
-      <Text variant="h3">Coming up</Text>
-      {upcomingEvents.map((e) => (
-        <View key={e.id} style={styles.spaceRow}>
-          <ArtTile emoji={e.emoji} gradient={e.gradient} size={44} radius={13} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="smallStrong" numberOfLines={1}>
-              {e.title}
-            </Text>
-            <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-              {e.when} · {e.where}
-            </Text>
-            <Text variant="small" color="textFaint" style={{ fontSize: 12 }}>
-              {e.going} going
-            </Text>
-          </View>
-          <Button
-            title={e.price ? naira(e.price) : 'Free'}
-            size="sm"
-            variant={e.price ? 'brand' : 'secondary'}
-            onPress={() => toast('Event tickets land in build 4', '🎟️')}
-          />
-        </View>
+      <View style={styles.between}>
+        <Text variant="h3">Coming up</Text>
+        <Tap onPress={() => router.push('/events')}>
+          <Text variant="smallStrong" color="primary">
+            All events →
+          </Text>
+        </Tap>
+      </View>
+      {upcoming.map((e) => (
+        <EventRow key={e.event.id} event={e.event} timing={e.timing} />
       ))}
+    </View>
+  );
+}
+
+/** "This week" strip on the phone home screen. */
+function EventsStrip() {
+  const upcoming = useUpcomingEvents().slice(0, 5);
+  return (
+    <View style={{ gap: 14 }}>
+      <SectionHeader title="This week on campus 🎟️" action="All events" onAction={() => router.push('/events')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={282} decelerationRate="fast" contentContainerStyle={styles.hList}>
+        {upcoming.map((e) => (
+          <View key={e.event.id} style={{ width: 270 }}>
+            <EventCard event={e.event} timing={e.timing} height={140} />
+          </View>
+        ))}
+      </ScrollView>
     </View>
   );
 }

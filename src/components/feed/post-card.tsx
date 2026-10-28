@@ -364,7 +364,7 @@ function EventStrip({ event }: { event: NonNullable<Post['event']> }) {
         title={event.price ? naira(event.price) : 'Register'}
         size="sm"
         variant={event.price ? 'brand' : 'inverse'}
-        onPress={() => toast('Tickets & registration land in build 4', '🎟️')}
+        onPress={() => router.push(`/event/${event.id}`)}
       />
     </View>
   );

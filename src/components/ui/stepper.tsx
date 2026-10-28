@@ -12,15 +12,18 @@ type Props = {
   onIncrement: () => void;
   onDecrement: () => void;
   size?: 'sm' | 'md';
+  /** Cart lines show a bin at 1 (decrementing removes them); quantity pickers keep a minus. */
+  removable?: boolean;
 };
 
-export function Stepper({ value, onIncrement, onDecrement, size = 'md' }: Props) {
+export function Stepper({ value, onIncrement, onDecrement, size = 'md', removable = true }: Props) {
   const t = useTheme();
   const h = size === 'sm' ? 32 : 38;
+  const atMin = !removable && value <= 1;
   return (
     <View style={[styles.wrap, { height: h, backgroundColor: t.inverse }]}>
-      <Tap haptic onPress={onDecrement} style={[styles.btn, { width: h }]} accessibilityLabel="Decrease quantity">
-        <Icon name={value === 1 ? 'trash-outline' : 'remove'} size={16} tint={t.onInverse} />
+      <Tap haptic onPress={onDecrement} disabled={atMin} style={[styles.btn, { width: h, opacity: atMin ? 0.4 : 1 }]} accessibilityLabel="Decrease quantity">
+        <Icon name={removable && value === 1 ? 'trash-outline' : 'remove'} size={16} tint={t.onInverse} />
       </Tap>
       <Animated.Text
         key={value}

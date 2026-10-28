@@ -166,6 +166,8 @@ type ChatState = {
   clearChat: (chatId: string) => void;
   deleteChat: (chatId: string) => void;
   leaveGroup: (chatId: string) => void;
+  /** Leaves every group in the community; DMs with its members stay. */
+  leaveCommunity: (communityId: string) => void;
 };
 
 export const useChats = create<ChatState>((set, get) => {
@@ -293,6 +295,11 @@ export const useChats = create<ChatState>((set, get) => {
       set((s) => ({
         messages: { ...s.messages, [chatId]: [...(s.messages[chatId] ?? []), { id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'You left this group' }] },
         chats: s.chats.map((c) => (c.id === chatId ? { ...c, muted: true } : c)),
+      })),
+    leaveCommunity: (communityId) =>
+      set((s) => ({
+        joined: { ...s.joined, [communityId]: false },
+        chats: s.chats.filter((c) => c.communityId !== communityId),
       })),
   };
 });

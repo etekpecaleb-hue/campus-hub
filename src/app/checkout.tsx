@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,14 +30,6 @@ import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const PAYMENT_OPTIONS: { key: PaymentMethod; title: string; detail: string; icon: IconName }[] = [
-  { key: 'card', title: 'Debit card', detail: 'Verve •••• 4821', icon: 'card-outline' },
-  { key: 'transfer', title: 'Bank transfer', detail: 'Pay into a one-time account number', icon: 'swap-horizontal-outline' },
-  { key: 'ussd', title: 'USSD', detail: 'Dial a code — works without internet', icon: 'keypad-outline' },
-];
-
-type Stage = 'idle' | 'processing' | 'success';
-
 export default function CheckoutScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -57,7 +50,7 @@ export default function CheckoutScreen() {
   const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : live && !live.open ? `When they open · ${live.opensAt}` : 'ASAP');
   const [payment, setPayment] = useState<PaymentMethod>('card');
   const [note, setNote] = useState('');
-  const [stage, setStage] = useState<Stage>('idle');
+  const [stage, setStage] = useState<PayStage>('idle');
 
   if (!vendor || count === 0) {
     if (stage !== 'idle') return <Screen />;
@@ -208,30 +201,7 @@ export default function CheckoutScreen() {
 
   const paySection = (
     <Section title="Pay with">
-      <Card padded={false}>
-        {PAYMENT_OPTIONS.map((p, i) => {
-          const selected = p.key === payment;
-          return (
-            <View key={p.key}>
-              {i > 0 && <Divider style={{ marginLeft: 64 }} />}
-              <Tap onPress={() => setPayment(p.key)} scaleTo={0.99} style={styles.payRow} accessibilityRole="radio" accessibilityState={{ selected }}>
-                <View style={[styles.payIcon, { backgroundColor: selected ? t.primarySoft : t.surfaceAlt }]}>
-                  <Icon name={p.icon} size={20} color={selected ? 'primary' : 'textMuted'} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">{p.title}</Text>
-                  <Text variant="small" color="textMuted">
-                    {p.detail}
-                  </Text>
-                </View>
-                <View style={[styles.radio, { borderColor: selected ? t.primary : t.border }]}>
-                  {selected && <Animated.View entering={ZoomIn.springify()} style={[styles.radioDot, { backgroundColor: t.primary }]} />}
-                </View>
-              </Tap>
-            </View>
-          );
-        })}
-      </Card>
+      <PaymentPicker value={payment} onChange={setPayment} />
     </Section>
   );
 
@@ -291,32 +261,7 @@ export default function CheckoutScreen() {
 
   const payButton = <Button title="Pay securely" trailing={naira(q.total)} icon="lock-closed" size="lg" full onPress={pay} />;
 
-  const overlay =
-    stage !== 'idle' ? (
-      <Animated.View entering={FadeIn.duration(150)} style={[styles.overlay, { backgroundColor: t.overlay }]}>
-        <Animated.View entering={ZoomIn.springify().damping(16)} style={[styles.payCard, { backgroundColor: t.surface }]}>
-          {stage === 'processing' ? (
-            <>
-              <ActivityIndicator size="large" color={t.primary} />
-              <Text variant="h3">Confirming payment…</Text>
-              <Text variant="small" color="textMuted" center>
-                {naira(q.total)} · {PAYMENT_OPTIONS.find((p) => p.key === payment)?.title}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Animated.View entering={ZoomIn.springify().damping(9)} style={[styles.check, { backgroundColor: t.success }]}>
-                <Icon name="checkmark" size={44} tint="#fff" />
-              </Animated.View>
-              <Text variant="h2">Paid {naira(q.total)}</Text>
-              <Text variant="small" color="textMuted" center>
-                {vendor.name} has your order 🎉
-              </Text>
-            </>
-          )}
-        </Animated.View>
-      </Animated.View>
-    ) : null;
+  const overlay = <PaymentOverlay stage={stage} amount={q.total} method={payment} done={`${vendor.name} has your order 🎉`} />;
 
   if (isDesktop) {
     return (
@@ -442,10 +387,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 15,
   },
-  payRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   payIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 11, height: 11, borderRadius: 6 },
   upsell: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.xl },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -456,7 +398,4 @@ const styles = StyleSheet.create({
   deskSide: { borderLeftWidth: StyleSheet.hairlineWidth },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginBottom: 6 },
   payBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  payCard: { width: '100%', maxWidth: 320, borderRadius: radius.xxl, padding: 28, alignItems: 'center', gap: 12 },
-  check: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
 });

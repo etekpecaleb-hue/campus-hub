@@ -47,6 +47,12 @@ const NAV: NavItem[] = [
     match: (p) => p.startsWith('/chat') || p.startsWith('/community') || p.startsWith('/hub'),
   },
   { label: 'Library', href: '/library', icon: ['library', 'library-outline'], match: (p) => p.startsWith('/library') },
+  {
+    label: 'Events',
+    href: '/events',
+    icon: ['calendar', 'calendar-outline'],
+    match: (p) => p.startsWith('/event') || p.startsWith('/ticket') || p.startsWith('/dues'),
+  },
   { label: 'Orders', href: '/orders', icon: ['receipt', 'receipt-outline'], match: (p) => p.startsWith('/order') },
   { label: 'Profile', href: '/me', icon: ['person-circle', 'person-circle-outline'], match: (p) => p.startsWith('/me') },
 ];

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EventRow } from '@/components/events/event-card';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -16,8 +17,11 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { communities, communityById, people, type Community, type CommunityKind } from '@/data/chat';
-import { compact } from '@/lib/format';
+import { duesForCommunity, duesTotal } from '@/data/dues';
+import { useUpcomingEvents } from '@/hooks/use-events';
+import { compact, naira } from '@/lib/format';
 import { useChats } from '@/store/chats';
+import { useEvents } from '@/store/events';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -146,6 +150,8 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
   const joined = useChats((s) => s.joined[id]);
   const joinGroup = useChats((s) => s.joinGroup);
   const joinCommunity = useChats((s) => s.joinCommunity);
+  const leaveCommunity = useChats((s) => s.leaveCommunity);
+  const upcoming = useUpcomingEvents().filter((e) => e.event.communityId === id);
   if (!community) return null;
 
   const announcements = community.groups.find((g) => g.announcements)!;
@@ -222,6 +228,19 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
           <Icon name="chevron-forward" size={18} color="textFaint" />
         </Tap>
 
+        {joined && <DuesCard communityId={community.id} />}
+
+        {upcoming.length > 0 && (
+          <View style={{ gap: 12 }}>
+            <Text variant="caption" color="textFaint">
+              Upcoming events
+            </Text>
+            {upcoming.map((e) => (
+              <EventRow key={e.event.id} event={e.event} timing={e.timing} />
+            ))}
+          </View>
+        )}
+
         <View style={{ gap: 8 }}>
           <Text variant="caption" color="textFaint">
             Groups in this community
@@ -281,7 +300,11 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
           })}
         </View>
         {!community.autoJoined && joined && (
-          <Tap onPress={() => toast('You can leave from here (keeps your DMs)', '👋🏾')}>
+          <Tap
+            onPress={() => {
+              leaveCommunity(community.id);
+              toast(`You left ${community.name} — your DMs stay`, '👋🏾');
+            }}>
             <Text variant="smallStrong" color="danger">
               Exit community
             </Text>
@@ -292,7 +315,32 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
   );
 }
 
+/** Association dues, paid in-app with an instant receipt. */
+function DuesCard({ communityId }: { communityId: string }) {
+  const t = useTheme();
+  const dues = duesForCommunity(communityId);
+  const receipt = useEvents((s) => (dues ? s.dues[dues.id] : undefined));
+  if (!dues) return null;
+  return (
+    <Tap scaleTo={0.99} onPress={() => router.push(`/dues/${dues.id}`)} style={[styles.dues, { backgroundColor: t.surface, borderColor: receipt ? t.border : t.primary }]}>
+      <View style={[styles.announceIcon, { backgroundColor: receipt ? t.successSoft : t.primarySoft }]}>
+        <Icon name={receipt ? 'checkmark-circle' : 'wallet'} size={20} color={receipt ? 'success' : 'primary'} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="title">
+          {dues.session} {dues.title.toLowerCase()}
+        </Text>
+        <Text variant="small" color={receipt ? 'success' : 'textMuted'}>
+          {receipt ? `Paid · receipt ${receipt.receipt}` : `${naira(duesTotal(dues))} · due in ${dues.dueInDays} days · instant receipt`}
+        </Text>
+      </View>
+      {receipt ? <Icon name="chevron-forward" size={18} color="textFaint" /> : <Button title="Pay" size="sm" variant="brand" onPress={() => router.push(`/dues/${dues.id}`)} />}
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
+  dues: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.xl, borderWidth: 1 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, borderWidth: 1, borderStyle: 'dashed' },
   newIcon: { width: 48, height: 48, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

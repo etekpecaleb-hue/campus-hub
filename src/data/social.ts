@@ -7,8 +7,3 @@ export const mySpaces: { id: string; communityId: string; name: string; kind: st
   { id: 'tech-society', communityId: 'tech-society', name: 'Tech Society', kind: 'Interest', emoji: '🚀', gradient: 'coral', unread: 2, latest: 'Hackathon sign-ups close tonight' },
   { id: 'cvu-football', communityId: 'cvu-football', name: 'CVU Football', kind: 'Interest', emoji: '⚽', gradient: 'gold', unread: 0, latest: 'Inter-faculty final: Science vs Engineering' },
 ];
-
-export const upcomingEvents: { id: string; title: string; when: string; where: string; price: number; emoji: string; gradient: GradientName; going: number }[] = [
-  { id: 'nacoss-dinner', title: 'NACOSS Departmental Dinner', when: 'Fri · 7:00 PM', where: 'Main Auditorium', price: 5000, emoji: '🎉', gradient: 'raspberry', going: 214 },
-  { id: 'hackathon', title: 'Crestview Hackathon 2026', when: 'Sat · 9:00 AM', where: 'ICT Centre', price: 0, emoji: '🧑🏾‍💻', gradient: 'night', going: 96 },
-];

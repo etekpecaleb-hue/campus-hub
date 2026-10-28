@@ -229,6 +229,8 @@ function SettingsSection() {
       <View style={[styles.menu, { backgroundColor: t.surface, borderColor: t.border }]}>
         <MenuRow icon="receipt-outline" label="My orders" detail="Track, rate & reorder" onPress={() => router.push('/orders')} />
         <Divider style={{ marginLeft: 60 }} />
+        <MenuRow icon="ticket-outline" label="My tickets" detail="Event tickets — they open offline at the gate" onPress={() => router.push('/tickets')} />
+        <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="library-outline" label="E-Library" detail="Saved files, downloads & reading progress" onPress={() => router.push('/library')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow
