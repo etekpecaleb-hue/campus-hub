@@ -27,6 +27,7 @@ import { describeDrift, formatUtcOffset, SOURCE_LABEL, syncClock, useClock } fro
 import { clockTime, naira } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
+import { useSession } from '@/store/session';
 import { useSettings, type ThemePref } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -189,8 +190,11 @@ function SettingsSection() {
         <MenuRow
           icon="log-out-outline"
           label="Sign out"
-          detail="Prototype: back to the website (web) or sign-up (phones)"
-          onPress={() => router.push(Platform.OS === 'web' ? '/welcome' : '/onboarding')}
+          detail={Platform.OS === 'web' ? 'Back to the Campus Hub website' : 'Prototype: replays sign-up & verification'}
+          onPress={() => {
+            useSession.getState().signOut('student');
+            router.replace(Platform.OS === 'web' ? '/welcome' : '/onboarding');
+          }}
         />
       </View>
     </View>

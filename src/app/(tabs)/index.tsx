@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   FadeInDown,
   FadeInRight,
@@ -46,6 +46,7 @@ import { zonedDate } from '@/lib/clock';
 import { compact, greeting, naira } from '@/lib/format';
 import { useCart } from '@/store/cart';
 import { useUnreadNotifications } from '@/store/notifications';
+import { useSession } from '@/store/session';
 import { isActive, useActiveOrder, useOrders } from '@/store/orders';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, gradients, inkGlow, palette, radius } from '@/theme/tokens';
@@ -64,6 +65,9 @@ const TRENDING_CARDS = [
 
 export default function HomeScreen() {
   const { isDesktop } = useLayout();
+  const signedIn = useSession((s) => s.student);
+  // On the web, the site opens on the landing page until a student logs in.
+  if (Platform.OS === 'web' && !signedIn) return <Redirect href="/welcome" />;
   return isDesktop ? <HomeDesktop /> : <HomeMobile />;
 }
 

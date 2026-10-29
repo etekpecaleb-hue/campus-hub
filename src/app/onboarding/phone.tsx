@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { OnboardingFrame } from '@/components/onboarding/frame';
+import { PhonePrefix } from '@/components/onboarding/phone-prefix';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
@@ -48,17 +49,7 @@ export default function PhoneStep() {
         maxLength={15}
         error={error}
         onSubmitEditing={next}
-        prefix={
-          <View style={[styles.prefix, { borderColor: t.border }]}>
-            {/* Drawn rather than 🇳🇬: Windows has no flag emoji and would print "NG". */}
-            <View style={styles.flag}>
-              <View style={{ flex: 1, backgroundColor: '#008751' }} />
-              <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
-              <View style={{ flex: 1, backgroundColor: '#008751' }} />
-            </View>
-            <Text variant="bodyStrong">+234</Text>
-          </View>
-        }
+        prefix={<PhonePrefix />}
         suffix={valid ? <Icon name="checkmark-circle" size={20} color="success" /> : undefined}
       />
 
@@ -88,7 +79,5 @@ export default function PhoneStep() {
 }
 
 const styles = StyleSheet.create({
-  prefix: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 10, borderRightWidth: 1, height: 26 },
-  flag: { flexDirection: 'row', width: 22, height: 15, borderRadius: 3, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.2)' },
   note: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.lg, alignItems: 'flex-start' },
 });

@@ -20,6 +20,7 @@ import { photos } from '@/data/photos';
 import { compact } from '@/lib/format';
 import { useChats } from '@/store/chats';
 import { initialsOf, useOnboarding } from '@/store/onboarding';
+import { useSession } from '@/store/session';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -96,6 +97,7 @@ export default function ReadyStep() {
 
   const enter = () => {
     picked.forEach(joinCommunity);
+    useSession.getState().signIn('student');
     router.replace('/');
     toast(`Welcome to ${campus.short}, ${firstName}!`, '🎉');
   };

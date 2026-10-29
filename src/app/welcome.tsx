@@ -21,6 +21,7 @@ import { photos } from '@/data/photos';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
 import { AVG_DELIVERY_FEE, RUNNER_NO_SHOW_FEE, runnerPay } from '@/lib/pricing';
+import type { Portal } from '@/store/session';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -41,6 +42,7 @@ export default function Welcome() {
       <Nav onJump={go} />
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 0 }}>
         <Hero />
+        <Portals />
         <View onLayout={(e) => (anchors.current.students = e.nativeEvent.layout.y)}>
           <Doors />
         </View>
@@ -104,7 +106,7 @@ function Nav({ onJump }: { onJump: (a: Anchor) => void }) {
         )}
         <View style={{ flex: 1 }} />
         <View style={styles.inline}>
-          <Button title="Log in" size="sm" variant="ghost" onPress={() => router.push({ pathname: '/onboarding/phone', params: { mode: 'signin' } })} />
+          <Button title="Log in" size="sm" variant="ghost" icon="log-in-outline" onPress={() => router.push('/login')} />
           <Button title={isDesktop ? 'Join free' : 'Join'} size="sm" variant="brand" onPress={() => router.push('/onboarding')} />
         </View>
       </Wrap>
@@ -140,7 +142,7 @@ function Hero() {
           </Text>
           <View style={[styles.inline, { flexWrap: 'wrap', gap: 12 }]}>
             <Button title="Join as a student" variant="brand" size="lg" iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
-            <Button title="Log in" variant="secondary" size="lg" onPress={() => router.push({ pathname: '/onboarding/phone', params: { mode: 'signin' } })} />
+            <Button title="Log in" variant="secondary" size="lg" onPress={() => router.push({ pathname: '/login', params: { portal: 'student' } })} />
           </View>
           <View style={[styles.inline, { flexWrap: 'wrap', gap: 18 }]}>
             <TextLink label="Become a vendor" href="/join/vendor" light />
@@ -222,6 +224,64 @@ function HeroVisual({ compact }: { compact: boolean }) {
   );
 }
 
+const PORTAL_CARDS: { portal: Portal; title: string; detail: string; icon: IconName; join: { label: string; href: Href } }[] = [
+  { portal: 'student', title: 'Student portal', detail: 'Orders, chats, events, tickets & the library', icon: 'school', join: { label: 'New? Join free', href: '/onboarding' } },
+  { portal: 'vendor', title: 'Vendor portal', detail: 'Live orders, menu, hours, ads & payouts', icon: 'storefront', join: { label: 'Not a vendor? Apply', href: '/join/vendor' } },
+  { portal: 'runner', title: 'Runner portal', detail: 'Delivery jobs, codes at the door & wallet', icon: 'bicycle', join: { label: 'Not a runner? Apply', href: '/join/runner' } },
+];
+
+/** The three portal log-ins, floating over the bottom of the hero so they're the first thing you see. */
+function Portals() {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  return (
+    <Wrap style={{ marginTop: isDesktop ? -46 : -30 }}>
+      <View style={[styles.portalBar, styles.shadow, { backgroundColor: t.surface, borderColor: t.border }, isDesktop && { flexDirection: 'row' }]}>
+        <View style={[styles.portalIntro, isDesktop && { width: 190 }]}>
+          <Text variant="caption" color="primary">
+            Log in
+          </Text>
+          <Text variant="h3">Choose your portal</Text>
+        </View>
+        {PORTAL_CARDS.map((p) => (
+          <View
+            key={p.portal}
+            style={[
+              styles.portalCard,
+              isDesktop ? { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: t.border } : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
+            ]}>
+            <View style={styles.inline}>
+              <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.portalIcon}>
+                <Icon name={p.icon} size={18} tint="#fff" />
+              </LinearGradient>
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{p.title}</Text>
+                <Text variant="small" color="textMuted">
+                  {p.detail}
+                </Text>
+              </View>
+            </View>
+            <View style={[styles.inline, { gap: 14 }]}>
+              <Button
+                title="Log in"
+                size="sm"
+                variant={p.portal === 'student' ? 'brand' : 'inverse'}
+                icon="log-in-outline"
+                onPress={() => router.push({ pathname: '/login', params: { portal: p.portal } })}
+              />
+              <Tap onPress={() => router.push(p.join.href)}>
+                <Text variant="smallStrong" color="primary">
+                  {p.join.label}
+                </Text>
+              </Tap>
+            </View>
+          </View>
+        ))}
+      </View>
+    </Wrap>
+  );
+}
+
 function TextLink({ label, href, light }: { label: string; href: Href; light?: boolean }) {
   return (
     <Tap onPress={() => router.push(href)} style={styles.inline}>
@@ -252,9 +312,11 @@ function SectionTitle({ eyebrow, title, subtitle, light, center }: { eyebrow: st
   );
 }
 
-const DOORS: { key: string; title: string; pitch: string; photo: string; badge: string; icon: IconName; points: string[]; cta: string; href: Href }[] = [
+const DOORS: { key: string; portal: Portal; portalName: string; title: string; pitch: string; photo: string; badge: string; icon: IconName; points: string[]; cta: string; href: Href }[] = [
   {
     key: 'students',
+    portal: 'student',
+    portalName: 'student',
     title: 'Students',
     pitch: 'Everything on campus, in your pocket',
     photo: photos.studying,
@@ -266,6 +328,8 @@ const DOORS: { key: string; title: string; pitch: string; photo: string; badge: 
   },
   {
     key: 'vendors',
+    portal: 'vendor',
+    portalName: 'vendor',
     title: 'Vendors',
     pitch: 'Sell to every student on campus',
     photo: photos.suya,
@@ -277,6 +341,8 @@ const DOORS: { key: string; title: string; pitch: string; photo: string; badge: 
   },
   {
     key: 'runners',
+    portal: 'runner',
+    portalName: 'runner',
     title: 'Campus Runners',
     pitch: 'Earn between lectures',
     photo: photos.campusAerial,
@@ -324,6 +390,11 @@ function Doors() {
                 ))}
               </View>
               <Button title={d.cta} variant={i === 0 ? 'brand' : 'inverse'} full iconRight="arrow-forward" onPress={() => router.push(d.href)} />
+              <Tap onPress={() => router.push({ pathname: '/login', params: { portal: d.portal } })} style={{ alignSelf: 'center' }}>
+                <Text variant="smallStrong" color="primary">
+                  Already in? Log in to the {d.portalName} portal
+                </Text>
+              </Tap>
             </View>
           </Animated.View>
         ))}
@@ -613,7 +684,7 @@ function FinalCta() {
         </View>
         <View style={[styles.inline, { flexWrap: 'wrap', gap: 10 }]}>
           <Button title="Join as a student" variant="inverse" size="lg" onPress={() => router.push('/onboarding')} />
-          <Button title="Log in" variant="secondary" size="lg" onPress={() => router.push({ pathname: '/onboarding/phone', params: { mode: 'signin' } })} />
+          <Button title="Log in" variant="secondary" size="lg" onPress={() => router.push('/login')} />
         </View>
       </LinearGradient>
     </Wrap>
@@ -624,7 +695,14 @@ function Footer({ wide }: { wide: boolean }) {
   const t = useTheme();
   const cols: { title: string; links: { label: string; href?: Href }[] }[] = [
     { title: 'Join', links: [{ label: 'Students', href: '/onboarding' }, { label: 'Vendors', href: '/join/vendor' }, { label: 'Campus Runners', href: '/join/runner' }] },
-    { title: 'Product', links: [{ label: 'Hub plans', href: '/plans' }, { label: 'Events', href: '/events' }, { label: 'Vendor dashboard', href: '/business' }] },
+    {
+      title: 'Log in',
+      links: [
+        { label: 'Student portal', href: { pathname: '/login', params: { portal: 'student' } } },
+        { label: 'Vendor portal', href: { pathname: '/login', params: { portal: 'vendor' } } },
+        { label: 'Runner portal', href: { pathname: '/login', params: { portal: 'runner' } } },
+      ],
+    },
     { title: 'Company', links: [{ label: 'About CaChiCloud' }, { label: 'Privacy' }, { label: 'Terms' }] },
   ];
   return (
@@ -699,4 +777,8 @@ const styles = StyleSheet.create({
   faqQ: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   final: { borderRadius: radius.xxl, padding: 32, gap: 20, overflow: 'hidden' },
   footer: { paddingTop: 40, paddingBottom: 24, gap: 28 },
+  portalBar: { borderRadius: radius.xxl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  portalIntro: { padding: 20, gap: 4, justifyContent: 'center' },
+  portalCard: { padding: 18, gap: 14, justifyContent: 'space-between' },
+  portalIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 });

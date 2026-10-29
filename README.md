@@ -25,7 +25,9 @@ npx expo start       # phones via Expo Go (scan the QR code)
 
 | Area | Routes | Notes |
 | --- | --- | --- |
-| Website | `/welcome` | Public landing page: student sign-up/log-in, how payment works, runner earnings, vendor pricing. Sign out lands here on the web. |
+| Website | `/welcome` | The landing page. On the web, opening the site (`/`) shows it until a student logs in. Has log-in buttons for all three portals, how payment works, runner earnings and vendor pricing. |
+| Portal log-in | `/login?portal=student\|vendor\|runner` | One page for all three portals: pick a portal, phone + code. The session is kept per portal in the browser, and each portal's Log out returns to the website. |
+| Runner portal | `/runner` | Go online, accept jobs, pick up the sealed bag, take the student's code at the door (pays runner and vendor together), no-show after 10 min, wallet and withdraw. |
 | Join as a runner or vendor | `/join/runner`, `/join/vendor` | Applications with next steps; payout accounts are added after verification. |
 | Sign-up & verification | `/onboarding/*` | Phone + code (SMS or WhatsApp), school email or matric + ID review, profile, interests, auto-joined spaces. Profile → Sign out replays it. |
 | Home | `/` | Smart pre-order around your timetable, trending, events, deals. Desktop has a bento layout and side rail. |

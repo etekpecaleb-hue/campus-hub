@@ -23,6 +23,7 @@ import { zonedDate } from '@/lib/clock';
 import { openStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
 import { useBusiness } from '@/store/business';
+import { useSession } from '@/store/session';
 import { useOrders } from '@/store/orders';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -213,6 +214,14 @@ function BusinessSidebar() {
             </Text>
           )}
         </Tap>
+        <Tap scaleTo={0.98} onPress={logOutVendor} style={styles.switchLink} accessibilityLabel="Log out of the vendor portal">
+          <Icon name="log-out-outline" size={16} tint="rgba(255,255,255,0.75)" />
+          {expanded && (
+            <Text variant="smallStrong" style={{ color: 'rgba(255,255,255,0.75)' }}>
+              Log out
+            </Text>
+          )}
+        </Tap>
       </View>
     </Animated.View>
   );
@@ -269,8 +278,17 @@ function MobileHeader() {
         </Text>
       </View>
       <StoreSwitch compact />
+      <Tap onPress={logOutVendor} accessibilityLabel="Log out of the vendor portal" style={[styles.iconBtn, { backgroundColor: t.surfaceAlt, borderColor: 'transparent' }]}>
+        <Icon name="log-out-outline" size={18} />
+      </Tap>
     </View>
   );
+}
+
+/** Leaves the vendor portal (the student session, if any, stays). */
+function logOutVendor() {
+  useSession.getState().signOut('vendor');
+  router.replace('/welcome');
 }
 
 const styles = StyleSheet.create({

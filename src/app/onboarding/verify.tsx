@@ -8,6 +8,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { useOnboarding } from '@/store/onboarding';
+import { useSession } from '@/store/session';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -53,6 +54,7 @@ export default function VerifyStep() {
         return;
       }
       if (signIn) {
+        useSession.getState().signIn('student');
         toast(`Welcome back, ${firstName}`, '👋');
         router.replace('/');
       } else {

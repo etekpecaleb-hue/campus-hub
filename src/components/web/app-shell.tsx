@@ -59,7 +59,7 @@ const NAV: NavItem[] = [
 ];
 
 /** Routes that render without the student sidebar and top bar. */
-const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join'];
+const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner'];
 
 const EXPANDED_W = 264;
 const RAIL_W = 84;

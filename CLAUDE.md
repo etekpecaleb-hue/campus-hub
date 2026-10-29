@@ -20,6 +20,7 @@ Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for
 - **Runners are paid by Campus Hub at the student's code, never by vendors.** Use `RUNNER_SHARE` / `runnerPay()` from `lib/pricing`; a delivery goes `ready → with_runner → completed` in the vendor dashboard.
 - **React Compiler rules (enforced by lint):** write Reanimated shared values with `.set(...)`, not `.value =`; copy URL params into state with `useOnChange` (hooks/use-on-change) instead of an effect; never call `Date.now()` or read refs during render.
 - Keep non-route code out of `src/app/` (only default-exported screens there).
+- **Portals and sessions:** `store/session` keeps one sign-in per portal (student, vendor, runner), saved in localStorage on the web. On the web, Home (`/`) redirects to `/welcome`, `/business` and `/runner` redirect to `/login?portal=…` until signed in. Phones skip the website (student starts signed in). Full-screen routes are listed in `FULL_SCREEN` in `components/web/app-shell.tsx`.
 
 ## Building UI
 

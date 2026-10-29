@@ -1,8 +1,11 @@
+import { Redirect } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
+import { Platform } from 'react-native';
 
 import { BUSINESS_NAV, BusinessShell, useNewOrderCount, useOrderFeed } from '@/components/business/shell';
 import { PillTabBar } from '@/components/tab-bar';
 import type { IconName } from '@/components/ui/icon';
+import { useSession } from '@/store/session';
 
 const ICONS = Object.fromEntries(BUSINESS_NAV.map((n) => [n.route, n.icon])) as Record<string, [IconName, IconName]>;
 
@@ -11,9 +14,11 @@ function BusinessTabBar(props: BottomTabBarProps) {
   return <PillTabBar {...props} icons={ICONS} badges={{ orders: newOrders }} />;
 }
 
-/** Campus Hub for Business — the vendor's own area, with its own navigation. */
+/** Campus Hub for Business — the vendor's own area, with its own navigation and its own log-in. */
 export default function BusinessLayout() {
   useOrderFeed();
+  const signedIn = useSession((s) => s.vendor);
+  if (Platform.OS === 'web' && !signedIn) return <Redirect href={{ pathname: '/login', params: { portal: 'vendor' } }} />;
   return (
     <BusinessShell>
       <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BusinessTabBar {...props} />}>
