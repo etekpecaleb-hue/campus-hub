@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import { BUSINESS_VENDOR_ID, customers, type AdPlanId } from '@/data/business';
-import { vendorById, type MenuItem } from '@/data/vendors';
+import { vendorById, type MenuItem, type MenuSection } from '@/data/vendors';
 import { DEFAULT_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/lib/hours';
 
 /**
@@ -105,10 +105,24 @@ type BusinessState = {
   orders: VendorOrder[];
   storeOpen: boolean;
   busy: boolean;
+  /**
+   * The vendor's edits to their storefront, layered over the menu data (see lib/store-menu).
+   * Students see them straight away in the market, store page, product page and cart.
+   */
   /** Item ids marked sold out today. */
   soldOut: Record<string, boolean>;
   prices: Record<string, number>;
-  extraItems: MenuItem[];
+  /** Struck-through "was" prices; null removes a discount the item came with. */
+  oldPrices: Record<string, number | null>;
+  /** Units left for counted items (packaged goods); 0 sells out. */
+  stock: Record<string, number>;
+  /** Cover photo added from the dashboard. */
+  photos: Record<string, string>;
+  /** Section title → market shelf, when the vendor moves a section. */
+  sectionShelves: Record<string, string>;
+  /** Shelves the vendor added (their items arrive through extraItems). */
+  extraSections: MenuSection[];
+  extraItems: { item: MenuItem; section: string }[];
   adPlan: AdPlanId | null;
   boosts: { itemName: string; days: number }[];
   /** Weekly opening hours shown to students. */
@@ -123,7 +137,12 @@ type BusinessState = {
   toggleBusy: () => void;
   toggleSoldOut: (itemId: string) => void;
   setPrice: (itemId: string, price: number) => void;
-  addItem: (item: MenuItem) => void;
+  setOldPrice: (itemId: string, price: number | null) => void;
+  setStock: (itemId: string, units: number) => void;
+  setPhoto: (itemId: string, photo: string) => void;
+  moveSection: (title: string, shelf: string) => void;
+  addSection: (title: string, shelf: string) => void;
+  addItem: (item: MenuItem, section: string) => void;
   setAdPlan: (plan: AdPlanId | null) => void;
   addBoost: (itemName: string, days: number) => void;
   /** Simulates a student placing an order (prototype heartbeat). */
@@ -138,6 +157,11 @@ export const useBusiness = create<BusinessState>((set, get) => ({
   busy: false,
   soldOut: { 'ib-eba': true },
   prices: {},
+  oldPrices: {},
+  stock: {},
+  photos: {},
+  sectionShelves: {},
+  extraSections: [],
   extraItems: [],
   adPlan: 'boost',
   boosts: [],
@@ -163,7 +187,12 @@ export const useBusiness = create<BusinessState>((set, get) => ({
   toggleBusy: () => set((s) => ({ busy: !s.busy })),
   toggleSoldOut: (itemId) => set((s) => ({ soldOut: { ...s.soldOut, [itemId]: !s.soldOut[itemId] } })),
   setPrice: (itemId, price) => set((s) => ({ prices: { ...s.prices, [itemId]: price } })),
-  addItem: (item) => set((s) => ({ extraItems: [...s.extraItems, item] })),
+  setOldPrice: (itemId, price) => set((s) => ({ oldPrices: { ...s.oldPrices, [itemId]: price } })),
+  setStock: (itemId, units) => set((s) => ({ stock: { ...s.stock, [itemId]: Math.max(0, units) } })),
+  setPhoto: (itemId, photo) => set((s) => ({ photos: { ...s.photos, [itemId]: photo } })),
+  moveSection: (title, shelf) => set((s) => ({ sectionShelves: { ...s.sectionShelves, [title]: shelf } })),
+  addSection: (title, shelf) => set((s) => ({ extraSections: [...s.extraSections, { title, shelf, items: [] }] })),
+  addItem: (item, section) => set((s) => ({ extraItems: [...s.extraItems, { item, section }] })),
   setAdPlan: (adPlan) => set({ adPlan }),
   addBoost: (itemName, days) => set((s) => ({ boosts: [...s.boosts, { itemName, days }] })),
   simulateOrder: () => {

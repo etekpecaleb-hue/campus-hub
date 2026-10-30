@@ -15,9 +15,10 @@ import { Stepper } from '@/components/ui/stepper';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { CONDITION_LABEL, isSoldOut, productById, products, type Product } from '@/data/vendors';
+import { CONDITION_LABEL, isSoldOut, type Product } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useLiveVendor } from '@/hooks/use-live-vendor';
+import { useMarketProducts } from '@/hooks/use-store-menu';
 import { naira } from '@/lib/format';
 import { useCart } from '@/store/cart';
 import { fonts, radius } from '@/theme/tokens';
@@ -29,7 +30,9 @@ import { useTheme } from '@/theme/use-theme';
  */
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const product = productById(id);
+  // Live products, so a vendor's new items, prices and stock show straight away.
+  const all = useMarketProducts();
+  const product = all.find((p) => p.item.id === id);
   const { isDesktop } = useLayout();
   if (!product) {
     return (
@@ -45,7 +48,7 @@ export default function ProductScreen() {
       </Screen>
     );
   }
-  return isDesktop ? <ProductDesktop product={product} /> : <ProductMobile product={product} />;
+  return isDesktop ? <ProductDesktop product={product} all={all} /> : <ProductMobile product={product} all={all} />;
 }
 
 /** Cart quantity for this item, and an add that respects stock. Each store keeps its own cart. */
@@ -68,9 +71,9 @@ function useProductCart(product: Product) {
   return { qty, onAdd, onRemove: () => decrement(vendor.id, item.id), soldOut };
 }
 
-const related = (product: Product) => {
+const related = (product: Product, all: Product[]) => {
   const { item, vendor, shelf } = product;
-  const fromStore = products.filter((p) => p.vendor.id === vendor.id && p.item.id !== item.id);
+  const fromStore = all.filter((p) => p.vendor.id === vendor.id && p.item.id !== item.id);
   return {
     shelfMates: fromStore.filter((p) => p.shelf.id === shelf.id),
     elsewhere: fromStore.filter((p) => p.shelf.id !== shelf.id),
@@ -252,12 +255,12 @@ function AddButton({ product, cart, full }: { product: Product; cart: ReturnType
   return <Button title="Add to cart" trailing={naira(product.item.price)} icon="bag-add" variant="brand" size="lg" full={full} onPress={cart.onAdd} />;
 }
 
-function ProductMobile({ product }: { product: Product }) {
+function ProductMobile({ product, all }: { product: Product; all: Product[] }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useLayout();
   const cart = useProductCart(product);
-  const { shelfMates, elsewhere } = related(product);
+  const { shelfMates, elsewhere } = related(product, all);
   const galleryWidth = Math.min(width, 520) - 32;
 
   return (
@@ -283,9 +286,9 @@ function ProductMobile({ product }: { product: Product }) {
   );
 }
 
-function ProductDesktop({ product }: { product: Product }) {
+function ProductDesktop({ product, all }: { product: Product; all: Product[] }) {
   const cart = useProductCart(product);
-  const { shelfMates, elsewhere } = related(product);
+  const { shelfMates, elsewhere } = related(product, all);
   const [galleryWidth, setGalleryWidth] = useState(0);
 
   return (

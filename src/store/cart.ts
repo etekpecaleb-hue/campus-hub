@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
-import { findItem, vendorById, type MenuItem, type Vendor } from '@/data/vendors';
+import { vendorById, type MenuItem, type Vendor } from '@/data/vendors';
+import { liveMenu } from '@/lib/store-menu';
 
 /**
  * One cart per store. An order is one store, one runner and one sealed bag, so a student can fill
@@ -58,8 +59,10 @@ export type CartLine = MenuItem & { qty: number };
 function resolve(vendor: Vendor | undefined, lines: Lines | undefined) {
   const items: CartLine[] = [];
   if (vendor && lines) {
+    // The live menu, so a vendor's new items, prices and discounts reach the cart.
+    const menu = liveMenu(vendor).flatMap((s) => s.items);
     for (const [itemId, qty] of Object.entries(lines)) {
-      const item = findItem(vendor, itemId);
+      const item = menu.find((i) => i.id === itemId);
       if (item) items.push({ ...item, qty });
     }
   }

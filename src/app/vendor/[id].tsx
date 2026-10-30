@@ -33,7 +33,8 @@ import { VendorMeta } from '@/components/vendor-card';
 import { Grid } from '@/components/web/grid';
 import { SideRail } from '@/components/web/side-rail';
 import { me } from '@/data/user';
-import { categories, isSoldOut, productById, shelfById, storeDepartments, vendorById, type Category, type MenuItem, type MenuSection, type Vendor } from '@/data/vendors';
+import { categories, isSoldOut, shelfById, vendorById, type Category, type MenuItem, type MenuSection, type Product, type Vendor } from '@/data/vendors';
+import { useStoreMenu } from '@/hooks/use-store-menu';
 import { HoursList } from '@/components/hours-list';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
@@ -49,11 +50,13 @@ const HERO = 270;
 const isGoods = (section: MenuSection) => shelfById(section.shelf).dept.kind === 'shelf';
 
 /** A store selling in more than one department gets a small heading where each department starts. */
-function deptStarting(vendor: Vendor, index: number): Category | undefined {
-  if (storeDepartments(vendor).length < 2) return undefined;
-  const dept = shelfById(vendor.menu[index].shelf).dept;
-  return index === 0 || shelfById(vendor.menu[index - 1].shelf).dept.id !== dept.id ? dept : undefined;
+function deptStarting(menu: MenuSection[], index: number): Category | undefined {
+  if (new Set(menu.map((s) => shelfById(s.shelf).dept.id)).size < 2) return undefined;
+  const dept = shelfById(menu[index].shelf).dept;
+  return index === 0 || shelfById(menu[index - 1].shelf).dept.id !== dept.id ? dept : undefined;
 }
+
+const productOf = (vendor: Vendor, section: MenuSection, item: MenuItem): Product => ({ item, vendor, section, ...shelfById(section.shelf) });
 
 type SectionEl = ComponentRef<typeof View>;
 
@@ -111,6 +114,8 @@ function VendorMobile({ vendor, preorder, status, shelf }: { vendor: Vendor; pre
   const y = useSharedValue(0);
   const [liked, setLiked] = useState(false);
   const cart = useCartDetails(vendor.id);
+  // Live sections: the vendor's dashboard edits show here straight away.
+  const menu = useStoreMenu(vendor);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const sectionTops = useRef<Record<string, number>>({});
   const jumped = useRef(false);
@@ -207,16 +212,16 @@ function VendorMobile({ vendor, preorder, status, shelf }: { vendor: Vendor; pre
           </Animated.View>
         )}
 
-        {vendor.menu.length > 2 && (
+        {menu.length > 2 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.jumpRow}>
-            {vendor.menu.map((section) => (
+            {menu.map((section) => (
               <Chip key={section.title} label={`${section.title} · ${section.items.length}`} onPress={() => jumpTo(section.title)} />
             ))}
           </ScrollView>
         )}
 
-        {vendor.menu.map((section, si) => {
-          const dept = deptStarting(vendor, si);
+        {menu.map((section, si) => {
+          const dept = deptStarting(menu, si);
           return (
             <View
               key={section.title}
@@ -233,7 +238,7 @@ function VendorMobile({ vendor, preorder, status, shelf }: { vendor: Vendor; pre
                 <View style={{ paddingHorizontal: 20 }}>
                   <Grid minItemWidth={150} maxColumns={3} gap={12}>
                     {section.items.map((item) => (
-                      <ProductCard key={item.id} product={productById(item.id)!} mediaHeight={130} showStore={false} />
+                      <ProductCard key={item.id} product={productOf(vendor, section, item)} mediaHeight={130} showStore={false} />
                     ))}
                   </Grid>
                 </View>
@@ -307,6 +312,7 @@ const PAGE_PAD_TOP = 24;
 function VendorDesktop({ vendor, preorder, status, shelf }: { vendor: Vendor; preorder?: string; status: OpenStatus; shelf?: string }) {
   const t = useTheme();
   const cart = useCartDetails(vendor.id);
+  const menu = useStoreMenu(vendor);
   const [liked, setLiked] = useState(false);
   const { width } = useLayout();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -416,14 +422,14 @@ function VendorDesktop({ vendor, preorder, status, shelf }: { vendor: Vendor; pr
             <Text variant="caption" color="textMuted" style={{ marginRight: 4 }}>
               Menu
             </Text>
-            {vendor.menu.map((section) => (
+            {menu.map((section) => (
               <Chip key={section.title} label={`${section.title} · ${section.items.length}`} onPress={() => jumpTo(section.title)} />
             ))}
           </View>
 
           <View onLayout={(e) => (menuTop.current = e.nativeEvent.layout.y)} style={{ gap: 36 }}>
-            {vendor.menu.map((section, si) => {
-              const dept = deptStarting(vendor, si);
+            {menu.map((section, si) => {
+              const dept = deptStarting(menu, si);
               return (
                 <View
                   key={section.title}
@@ -437,7 +443,7 @@ function VendorDesktop({ vendor, preorder, status, shelf }: { vendor: Vendor; pr
                   {isGoods(section) ? (
                     <Grid minItemWidth={200} maxColumns={4} gap={16}>
                       {section.items.map((item) => (
-                        <ProductCard key={item.id} product={productById(item.id)!} mediaHeight={170} showStore={false} />
+                        <ProductCard key={item.id} product={productOf(vendor, section, item)} mediaHeight={170} showStore={false} />
                       ))}
                     </Grid>
                   ) : (

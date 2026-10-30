@@ -14,7 +14,6 @@ import {
   categoryById,
   CONDITION_LABEL,
   isSoldOut,
-  products,
   shelfById,
   vendors,
   type CategoryId,
@@ -24,6 +23,7 @@ import {
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
+import { useMarketProducts } from '@/hooks/use-store-menu';
 
 export type ShopSort = 'popular' | 'cheapest' | 'fastest';
 const SORTS: { key: ShopSort; label: string }[] = [
@@ -49,6 +49,7 @@ export function useShop(query: string) {
   const [openNow, setOpenNow] = useState(false);
   const [sort, setSort] = useState<ShopSort>('popular');
   const statusOf = useOpenNow();
+  const all = useMarketProducts();
 
   useOnChange(params.category, (category) => {
     if (!category) return;
@@ -68,7 +69,7 @@ export function useShop(query: string) {
 
   const q = query.trim().toLowerCase();
   const open = (p: Product) => statusOf(p.vendor).open;
-  const list = products
+  const list = all
     .filter(
       (p) =>
         (dept === 'all' || p.dept.id === dept) &&
@@ -89,7 +90,7 @@ export function useShop(query: string) {
     );
 
   const browsing = !q && dept === 'all' && condition === 'any' && !deals && !openNow;
-  return { dept, setDept, shelf, setShelf, condition, setCondition, deals, setDeals, openNow, setOpenNow, sort, setSort, list, browsing };
+  return { all, dept, setDept, shelf, setShelf, condition, setCondition, deals, setDeals, openNow, setOpenNow, sort, setSort, list, browsing };
 }
 
 type Shop = ReturnType<typeof useShop>;
@@ -98,7 +99,7 @@ type Shop = ReturnType<typeof useShop>;
 export function ShopFilters({ shop }: { shop: Shop }) {
   const { isDesktop } = useLayout();
   const dept = shop.dept === 'all' ? undefined : categoryById(shop.dept);
-  const shelvesInUse = dept ? dept.shelves.filter((s) => products.some((p) => p.shelf.id === s.id)) : [];
+  const shelvesInUse = dept ? dept.shelves.filter((s) => shop.all.some((p) => p.shelf.id === s.id)) : [];
   const goods = !dept || dept.kind === 'shelf';
   const row = (children: ReactNode) =>
     isDesktop ? (
@@ -161,12 +162,12 @@ export function ShopResults({ shop, query, onSeeStores }: { shop: Shop; query: s
   const cardWidth = isDesktop ? 210 : 164;
 
   if (shop.browsing) {
-    const deals = products.filter((p) => p.item.oldPrice && !isSoldOut(p.item));
+    const deals = shop.all.filter((p) => p.item.oldPrice && !isSoldOut(p.item));
     return (
       <View style={{ gap: isDesktop ? 28 : 22 }}>
         {deals.length > 0 && <ProductRow title="Deals on campus" emoji="🏷️" products={deals} width={cardWidth} onSeeAll={() => shop.setDeals(true)} />}
         {categories.map((c) => {
-          const inDept = products
+          const inDept = shop.all
             .filter((p) => p.dept.id === c.id)
             .sort((a, b) => Number(isSoldOut(a.item)) - Number(isSoldOut(b.item)) || Number(!!b.item.popular) - Number(!!a.item.popular));
           if (!inDept.length) return null;
