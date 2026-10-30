@@ -9,14 +9,15 @@ import { BookTile } from '@/components/library/book-tile';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
-import { Header, Screen } from '@/components/ui/layout';
+import { ProfileButton } from '@/components/profile-button';
+import { CircleButton, Screen } from '@/components/ui/layout';
 import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { Page } from '@/components/web/page';
-import { DOC_TYPES, docs, FREE_DOWNLOADS_PER_MONTH, myCourses, type DocType } from '@/data/library';
+import { DOC_TYPES, docs, FREE_DOWNLOADS_PER_MONTH, myCourses, upcomingExams, type DocType } from '@/data/library';
 import { useLayout } from '@/hooks/use-layout';
 import { compact } from '@/lib/format';
 import { useLibrary } from '@/store/library';
@@ -26,7 +27,7 @@ import { useTheme } from '@/theme/use-theme';
 
 export default function LibraryScreen() {
   const t = useTheme();
-  const { isDesktop } = useLayout();
+  const { isDesktop, bottomSpace } = useLayout();
   const [query, setQuery] = useState('');
   const [type, setType] = useState<DocType | 'All'>('All');
   const [course, setCourse] = useState<string | null>(null);
@@ -83,6 +84,35 @@ export default function LibraryScreen() {
           })}
         </ScrollView>
       </Block>
+
+      {!filtering && (
+        <Block title="Exams coming up" subtitle="Past questions for each, ready to read offline">
+          <View style={{ gap: 10 }}>
+            {upcomingExams.map((e) => {
+              const pqs = docs.filter((d) => d.course === e.code && d.type === 'Past questions').length;
+              return (
+                <Tap key={e.code} scaleTo={0.98} onPress={() => setCourse(e.code)} style={[styles.exam, { backgroundColor: t.surface, borderColor: t.glassBorder }]}>
+                  <View style={[styles.examDays, { backgroundColor: e.inDays <= 10 ? t.primarySoft : t.surfaceAlt }]}>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 20, color: e.inDays <= 10 ? t.primary : t.text }}>{e.inDays}</Text>
+                    <Text variant="caption" color="textMuted" style={{ fontSize: 9 }}>
+                      days
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="bodyStrong">
+                      {e.code} · {e.title}
+                    </Text>
+                    <Text variant="small" color="textMuted">
+                      {e.venue} · {pqs ? `${pqs} past question ${pqs === 1 ? 'pack' : 'packs'} ready` : 'No past questions yet — your class rep can upload them'}
+                    </Text>
+                  </View>
+                  <Icon name="chevron-forward" size={16} color="textMuted" />
+                </Tap>
+              );
+            })}
+          </View>
+        </Block>
+      )}
 
       {filtering ? (
         <Block title={`${results.length} result${results.length === 1 ? '' : 's'}`} subtitle={[course, type !== 'All' ? type : null, query ? `“${query}”` : null].filter(Boolean).join(' · ')}>
@@ -186,8 +216,17 @@ export default function LibraryScreen() {
   if (isDesktop) return <Page>{content}</Page>;
   return (
     <Screen>
-      <Header title="E-Library" subtitle="Past questions, notes & textbooks" />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 26, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+      <View style={styles.tabHead}>
+        <ProfileButton />
+        <View style={{ flex: 1 }}>
+          <Text variant="h1">Library</Text>
+          <Text variant="small" color="textMuted">
+            Past questions, notes & textbooks
+          </Text>
+        </View>
+        <CircleButton icon="cloud-download-outline" label="Your downloads" onPress={() => toast(`${downloaded.length} files saved for offline reading`, '📥')} />
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 26, paddingBottom: bottomSpace }} showsVerticalScrollIndicator={false}>
         {content}
       </ScrollView>
     </Screen>
@@ -275,6 +314,9 @@ function Block({ title, subtitle, children }: { title: string; subtitle?: string
 }
 
 const styles = StyleSheet.create({
+  tabHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
+  exam: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
+  examDays: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: radius.xxl, padding: 22, overflow: 'hidden', minHeight: 260, justifyContent: 'center' },
   glow: { position: 'absolute', borderRadius: 999 },
   heroBooks: { position: 'absolute', right: 48, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },

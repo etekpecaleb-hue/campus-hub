@@ -7,6 +7,7 @@ import { Composer } from '@/components/feed/composer';
 import { PostCard } from '@/components/feed/post-card';
 import { StoriesRow, StoryViewer } from '@/components/feed/stories';
 import { FollowCard, HotNowCard, TrendingCard, TrendingChips } from '@/components/feed/trending';
+import { ProfileButton } from '@/components/profile-button';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
 import { CircleButton, Screen } from '@/components/ui/layout';
@@ -151,6 +152,7 @@ export default function FeedScreen() {
   return (
     <Screen>
       <View style={styles.mobileHead}>
+        <ProfileButton />
         <Text variant="h1" style={{ flex: 1 }}>
           Feed
         </Text>

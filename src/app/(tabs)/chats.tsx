@@ -8,6 +8,7 @@ import { ChatList } from '@/components/chat/chat-list';
 import { CommunitiesList, CommunityView } from '@/components/chat/communities';
 import { ContactsView } from '@/components/chat/contacts';
 import { Conversation } from '@/components/chat/conversation';
+import { ProfileButton } from '@/components/profile-button';
 import { Icon } from '@/components/ui/icon';
 import { CircleButton, Screen } from '@/components/ui/layout';
 import { Segmented } from '@/components/ui/segmented';
@@ -68,7 +69,8 @@ export default function ChatsScreen() {
 
   const header = (
     <View style={[styles.head, isDesktop && { paddingTop: 18 }]}>
-      <Text variant={isDesktop ? 'h1' : 'h1'} style={{ flex: 1 }}>
+      {!isDesktop && <ProfileButton />}
+      <Text variant="h1" style={{ flex: 1 }}>
         Chats
       </Text>
       <CircleButton icon="camera-outline" label="Camera" onPress={() => toast('Photos are compressed on your phone before sending', '📸')} />

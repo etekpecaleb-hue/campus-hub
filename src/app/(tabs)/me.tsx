@@ -9,7 +9,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { Divider, Screen } from '@/components/ui/layout';
+import { CircleButton, Divider, Screen } from '@/components/ui/layout';
 import { Photo } from '@/components/ui/photo';
 import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
@@ -70,6 +70,12 @@ function ProfileHeader() {
         <View style={styles.coverBadge}>
           <Badge label="Rivers State University" tone="inverse" icon="school" />
         </View>
+        {/* Phones reach the profile from your photo, not a tab — so it gets a way back. */}
+        {!isDesktop && (
+          <View style={styles.coverBack}>
+            <CircleButton icon="chevron-back" label="Back" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))} />
+          </View>
+        )}
       </Photo>
       <View style={[styles.profileBody, { paddingHorizontal: isDesktop ? 28 : 16 }]}>
         <View style={[styles.avatarWrap, { marginTop: -avatar / 2 }]}>
@@ -222,6 +228,7 @@ function MenuRow({ icon, label, detail, onPress, right }: { icon: IconName; labe
 }
 
 const styles = StyleSheet.create({
+  coverBack: { position: 'absolute', top: 12, left: 12 },
   profile: { borderRadius: radius.xxl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   coverBadge: { position: 'absolute', top: 14, right: 14 },
   profileBody: { paddingBottom: 18, gap: 14 },

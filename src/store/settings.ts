@@ -13,6 +13,9 @@ type SettingsState = {
   /** Runners the student has starred — they get first offer on the student's deliveries. */
   favouriteRunners: string[];
   toggleFavouriteRunner: (id: string) => void;
+  /** The one-time "your profile is here now" hint (Library replaced Me in the tab bar). */
+  profileHintSeen: boolean;
+  seeProfileHint: () => void;
   themePref: ThemePref;
   dataSaver: boolean;
   sidebar: SidebarPref;
@@ -30,6 +33,8 @@ export const useSettings = create<SettingsState>((set) => ({
   maxDeliveriesUsed: 3,
   spendMaxDelivery: () => set((s) => ({ maxDeliveriesUsed: s.maxDeliveriesUsed + 1 })),
   favouriteRunners: ['emeka'],
+  profileHintSeen: false,
+  seeProfileHint: () => set({ profileHintSeen: true }),
   toggleFavouriteRunner: (id) =>
     set((s) => ({ favouriteRunners: s.favouriteRunners.includes(id) ? s.favouriteRunners.filter((r) => r !== id) : [...s.favouriteRunners, id] })),
   themePref: 'system',

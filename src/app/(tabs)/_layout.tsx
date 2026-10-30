@@ -8,8 +8,10 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="feed" options={{ title: 'Feed' }} />
       <Tabs.Screen name="market" options={{ title: 'Market' }} />
-      <Tabs.Screen name="hub" options={{ title: 'Hub' }} />
+      <Tabs.Screen name="library" options={{ title: 'Library' }} />
       <Tabs.Screen name="chats" options={{ title: 'Chats' }} />
+      {/* Not in the phone tab bar: Hub opens from the feed, Me from your photo (top-left). */}
+      <Tabs.Screen name="hub" options={{ title: 'Hub' }} />
       <Tabs.Screen name="me" options={{ title: 'Me' }} />
     </Tabs>
   );

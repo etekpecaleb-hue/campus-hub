@@ -5,6 +5,7 @@ import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 
 import { ListingCard, SellTile } from '@/components/listings/listing-card';
 import { ShopFilters, ShopResults, useShop } from '@/components/market/shop';
+import { ProfileButton } from '@/components/profile-button';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -150,6 +151,7 @@ function MarketMobile({ tab, setTab }: TabProps) {
   return (
     <Screen>
       <View style={styles.head}>
+        <ProfileButton />
         <View style={{ flex: 1 }}>
           <Text variant="h1">Market</Text>
           <Text variant="small" color="textMuted">
@@ -410,7 +412,7 @@ function Empty({ query, students, other, otherLabel, onOther }: { query: string;
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cartBtn: {
     flexDirection: 'row',

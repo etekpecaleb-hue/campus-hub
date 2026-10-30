@@ -82,12 +82,13 @@ const STUDENT_ICONS: Record<string, [IconName, IconName]> = {
   index: ['home', 'home-outline'],
   feed: ['flame', 'flame-outline'],
   market: ['storefront', 'storefront-outline'],
+  library: ['library', 'library-outline'],
   chats: ['chatbubbles', 'chatbubbles-outline'],
   me: ['person-circle', 'person-circle-outline'],
 };
 
-/** Reached from the feed and the desktop sidebar instead of the phone tab bar. */
-const STUDENT_HIDDEN = new Set(['hub']);
+/** Not in the phone tab bar: Hub opens from the feed, your profile from your photo (top-left of every tab). */
+const STUDENT_HIDDEN = new Set(['hub', 'me']);
 
 export function HubTabBar(props: BottomTabBarProps) {
   const unreadChats = useUnreadChats();

@@ -4,9 +4,9 @@ import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle 
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import { ActiveOrderBanner } from '@/components/active-order-banner';
+import { ProfileButton } from '@/components/profile-button';
 import { EventCard, EventRow } from '@/components/events/event-card';
 import { ArtTile } from '@/components/ui/art-tile';
-import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -80,8 +80,8 @@ function HomeMobile() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace, gap: 26 }} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.duration(450)} style={styles.top}>
-          <Avatar photo={photos.tobi} initials={me.initials} size={46} ring />
+        <Animated.View entering={FadeInDown.duration(450)} style={[styles.top, { zIndex: 10 }]}>
+          <ProfileButton size={46} hint />
           <View style={{ flex: 1 }}>
             <Text variant="small" color="textMuted">
               {greeting()},
