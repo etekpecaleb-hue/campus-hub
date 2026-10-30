@@ -12,18 +12,24 @@ export function serviceFeeFor(subtotal: number) {
 /** Plus waives the service fee from this basket size; Max always waives it. */
 export const PLUS_SERVICE_WAIVER_FROM = 3000;
 export const PLUS_DELIVERY_DISCOUNT = 100;
+/**
+ * Max includes this many free deliveries a month, then gets Plus's discount. Each free delivery
+ * costs C3 the runner's pay minus our commission (~₦230 on a ₦2,500 order), so 8 stays under ₦2,000.
+ */
+export const MAX_FREE_DELIVERIES = 8;
 
 /**
- * Campus Runners are paid by Campus Hub, not by vendors: when the student gives the runner their
- * code, the escrow releases the vendor's share and the runner's share of the delivery fee together.
- * C3 keeps the rest of the fee for payment processing, insurance and support.
+ * Campus Runners are paid by Campus Hub, not by vendors: when the student confirms delivery (seal scan
+ * or code), the escrow releases the vendor's share and the runner's share of the delivery fee together.
+ * C3 keeps the rest of the fee for payment processing, insurance and support. Higher badges keep more
+ * (see BADGES in data/runners). Runners are always paid in full, even on a Max free delivery.
  */
 export const RUNNER_SHARE = 0.85;
 /** Paid to the runner if the student can't be reached after a 10-minute wait at the drop spot. */
 export const RUNNER_NO_SHOW_FEE = 150;
 /** Average delivery fee across campus vendors today (₦300–₦500). */
 export const AVG_DELIVERY_FEE = 450;
-export const runnerPay = (deliveryFee: number) => Math.round(deliveryFee * RUNNER_SHARE);
+export const runnerPay = (deliveryFee: number, share = RUNNER_SHARE) => Math.round(deliveryFee * share);
 
 export type BuyerFee = { subtotal: number; fee: number; feeWaived: boolean; total: number };
 
@@ -39,21 +45,29 @@ export type Quote = {
   deliveryBase: number;
   delivery: number;
   promoFreeDelivery: boolean;
+  /** True when this order uses one of Max's monthly free deliveries. */
+  maxFreeDelivery: boolean;
   service: number;
   serviceWaived: boolean;
   total: number;
   savings: number;
 };
 
-export function quote(vendor: Vendor, subtotal: number, fulfillment: Fulfillment, plan: Plan): Quote {
+/** `maxFreeLeft` is how many of Max's free deliveries are left this month. */
+export function quote(vendor: Vendor, subtotal: number, fulfillment: Fulfillment, plan: Plan, maxFreeLeft = MAX_FREE_DELIVERIES): Quote {
   const deliveryBase = fulfillment === 'delivery' ? vendor.deliveryFee : 0;
   const promoFreeDelivery =
     fulfillment === 'delivery' && !!vendor.freeDeliveryOver && subtotal >= vendor.freeDeliveryOver;
 
   let delivery = promoFreeDelivery ? 0 : deliveryBase;
+  let maxFreeDelivery = false;
   if (!promoFreeDelivery && delivery > 0) {
-    if (plan === 'plus') delivery = Math.max(0, delivery - PLUS_DELIVERY_DISCOUNT);
-    if (plan === 'max') delivery = 0;
+    if (plan === 'max' && maxFreeLeft > 0) {
+      delivery = 0;
+      maxFreeDelivery = true;
+    } else if (plan === 'plus' || plan === 'max') {
+      delivery = Math.max(0, delivery - PLUS_DELIVERY_DISCOUNT);
+    }
   }
 
   const service = serviceFeeFor(subtotal);
@@ -61,5 +75,5 @@ export function quote(vendor: Vendor, subtotal: number, fulfillment: Fulfillment
   const total = subtotal + delivery + (serviceWaived ? 0 : service);
   const savings = deliveryBase - delivery + (serviceWaived ? service : 0);
 
-  return { subtotal, deliveryBase, delivery, promoFreeDelivery, service, serviceWaived, total, savings };
+  return { subtotal, deliveryBase, delivery, promoFreeDelivery, maxFreeDelivery, service, serviceWaived, total, savings };
 }

@@ -17,14 +17,17 @@ Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for
 - **Icons are a generated subset.** `IconName` comes from `src/components/ui/icons.generated.ts`. If tsc says an icon name isn't assignable, run `npm run icons` (it scans `src/` for Ionicons names). Don't import `@expo/vector-icons` — that brings back the 390 KB font.
 - **Money:** format with `naira()`. Fees come only from `lib/pricing` (`serviceFeeFor`, `buyerFee`, `quote`) and plan data from `data/plans`, so checkout, tickets, listings and the plans calculator stay in sync.
 - **Never put a handover/pickup code in a notification or toast** — they show on lock screens.
-- **Runners are paid by Campus Hub at the student's code, never by vendors.** Use `RUNNER_SHARE` / `runnerPay()` from `lib/pricing`; a delivery goes `ready → with_runner → completed` in the vendor dashboard.
+- **Runners are paid by Campus Hub when the student confirms the delivery, never by vendors.** The student scans the bag's seal (or the runner enters their code as a fallback). Use `runnerPay(fee, BADGES[tier].share)` / `myPay()`; tiers live in `data/runners`. A delivery goes `ready → with_runner → completed` in the vendor dashboard.
+- **Delivery seals:** every delivery has a seal number (`order.seal`). The runner scans it at pickup and the student scans it at the door; a broken seal ends in `refuseDelivery` (status `refunded`), never a payout. Food and drinks (`isEdible`) only go to Trusted runners and above.
+- **Max's free deliveries are capped** at `MAX_FREE_DELIVERIES` a month: pass `maxFreeLeft` to `quote()` and call `spendMaxDelivery()` when an order uses one.
 - **React Compiler rules (enforced by lint):** write Reanimated shared values with `.set(...)`, not `.value =`; copy URL params into state with `useOnChange` (hooks/use-on-change) instead of an effect; never call `Date.now()` or read refs during render.
 - Keep non-route code out of `src/app/` (only default-exported screens there).
 - **Portals and sessions:** `store/session` keeps one sign-in per portal (student, vendor, runner), saved in localStorage on the web. On the web, Home (`/`) redirects to `/welcome`, `/business` and `/runner` redirect to `/login?portal=…` until signed in. Phones skip the website (student starts signed in). Full-screen routes are listed in `FULL_SCREEN` in `components/web/app-shell.tsx`.
 
 ## Building UI
 
-- Use the design system: `Text` (variants), `Button` (`brand` = the one hero action), `Field`, `Toggle`, `Chip`, `Segmented`, `Card`, `Badge`, `Photo`, `Avatar`, `ArtTile`, `Stripes`; payments use `PaymentPicker` + `PaymentOverlay`.
+- Use the design system: `Text` (variants), `Button` (`brand` = the one hero action), `Field`, `Toggle`, `Chip`, `Segmented`, `Card`, `Badge`, `Photo`, `Avatar`, `ArtTile`, `Stripes`; payments use `PaymentPicker` + `PaymentOverlay`; seal scans use `ScanSheet`; runners use `RunnerAvatar`, `RunnerBadge`, `RunnerOffers`.
+- Sheets that can open from inside a card or list (like `ScanSheet`) render in a `Modal` so they cover the whole screen.
 - Colours come from `useTheme()` tokens (light and dark). The brand is the Ember orange family with gradients (`brandGlow`, `inkGlow`, `gradients.*`) and diagonal `Stripes`.
 - Photos: `Photo` with the display size in `requestWidth/Height` (it asks the CDN for that size and drops quality in Data Saver mode).
 - Desktop pages: `Page` + `PageHeader` + `Grid`. Full-screen flows (`/onboarding`, `/business`) are excluded from the student shell in `components/web/app-shell.tsx`.

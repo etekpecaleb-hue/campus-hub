@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeInUp, LinearTransition } from 'react-native-reanimated';
 
 import { useNow } from '@/components/business/ui';
+import { QrCode } from '@/components/events/qr-code';
+import { RunnerAvatar, RunnerBadge, RunnerStats } from '@/components/runners/runner-ui';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,12 +13,19 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { COMMISSION_RATE } from '@/data/business';
-import { rider } from '@/data/user';
 import { toTrusted } from '@/lib/clock';
 import { naira } from '@/lib/format';
 import { useBusiness, type VendorOrder } from '@/store/business';
+import { runnerProfile as runner, runnerTier } from '@/store/runner';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
+
+/** Prototype: the next numbered seal from the vendor's roll (C3 supplies the tamper-evident stickers). */
+function sealFor(id: string) {
+  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const n = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1_000_003, 7);
+  return `${L[n % 24]}${L[Math.floor(n / 24) % 24]}${L[Math.floor(n / 576) % 24]}-${String(n % 1000).padStart(3, '0')}`;
+}
 
 function ago(now: number, at: number) {
   const m = Math.max(0, Math.round((now - at) / 60_000));
@@ -134,7 +143,7 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
             icon="bag-check"
             onPress={() => {
               setStatus(order.id, 'ready');
-              toast(order.fulfillment === 'delivery' ? `${order.id} ready — Campus Runner notified 🛵` : `${order.id} ready — student notified to pick up`, '🔔');
+              toast(order.fulfillment === 'delivery' ? `${order.id} ready — seal the bag, a runner is on the way 🛵` : `${order.id} ready — student notified to pick up`, '🔔');
             }}
           />
         )}
@@ -143,7 +152,7 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
             title={order.fulfillment === 'delivery' ? 'Hand to runner' : 'Hand over'}
             size="sm"
             variant="inverse"
-            icon="keypad"
+            icon={order.fulfillment === 'delivery' ? 'shield-checkmark' : 'keypad'}
             onPress={() => onHandover(order)}
           />
         )}
@@ -157,7 +166,8 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
 
 /**
  * Pickups: confirm the student's 4-digit code, which releases the money.
- * Deliveries: just hand the sealed bag to the runner — the student's code at the door pays you both.
+ * Deliveries: seal the bag with a numbered seal and hand it over. The runner scans it, and the
+ * student's scan of the intact seal at the door pays you both.
  */
 export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose: () => void }) {
   const t = useTheme();
@@ -166,6 +176,8 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
   const net = naira(order.total * (1 - COMMISSION_RATE));
+  const seal = sealFor(order.id);
+  const first = runner.name.split(' ')[0];
 
   const confirm = () => {
     if (code !== order.code) {
@@ -184,30 +196,43 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
         <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.sheet, { backgroundColor: t.surface }]}>
           <Text variant="h2">Hand to runner</Text>
           <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
-            <Avatar initials={rider.initials} size={44} gradient="coral" />
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">{rider.name}</Text>
+            <RunnerAvatar runner={runner} size={44} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.row}>
+                <Text variant="bodyStrong">{runner.name}</Text>
+                <RunnerBadge tier={runnerTier} />
+              </View>
+              <RunnerStats runner={runner} />
+            </View>
+          </View>
+          <View style={[styles.seal, { borderColor: t.border }]}>
+            <View style={styles.sticker}>
+              <QrCode value={seal} size={72} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text variant="caption" color="primary">
+                Seal {seal}
+              </Text>
               <Text variant="small" color="textMuted">
-                {rider.detail} · ★ {rider.rating}
+                Close the food container, then stick this seal across the bag’s opening so it can’t be opened without tearing it.
               </Text>
             </View>
-            <Badge label="Verified" tone="success" icon="shield-checkmark" />
           </View>
           <Text color="textMuted">
-            Seal the bag and give it to {rider.name.split(' ')[0]} — no code needed from you. When {order.customer.name.split(' ')[0]} gives the runner their code at the door,
-            you get {net} and the runner gets the delivery fee, at the same moment.
+            {first} scans the seal before leaving — no code needed from you. When {order.customer.name.split(' ')[0]} finds it unbroken and scans it, you get {net} and
+            the runner is paid, at the same moment.
           </Text>
           <View style={styles.row}>
             <Button title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} full />
             <Button
-              title="Bag handed over"
+              title="Sealed & handed over"
               variant="brand"
               icon="bicycle"
-              style={{ flex: 1.4 }}
+              style={{ flex: 2 }}
               full
               onPress={() => {
-                handToRunner(order.id, (o) => toast(`${o.customer.name.split(' ')[0]} confirmed delivery — ${net} released to your balance`, '💰'));
-                toast(`${order.id} is with ${rider.name.split(' ')[0]} — you’re paid when the student confirms`, '🛵');
+                handToRunner(order.id, (o) => toast(`${o.customer.name.split(' ')[0]} confirmed the seal — ${net} released to your balance`, '💰'));
+                toast(`${order.id} is with ${first} — you’re paid when the student scans the seal`, '🛵');
                 onClose();
               }}
             />
@@ -263,6 +288,8 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, borderWidth: 1, padding: 14, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   runner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg },
+  seal: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed' },
+  sticker: { padding: 6, borderRadius: 10, backgroundColor: '#fff' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.md },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   overlay: { alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 50 },

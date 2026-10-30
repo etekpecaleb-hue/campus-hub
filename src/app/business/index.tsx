@@ -157,7 +157,7 @@ export default function BusinessOverview() {
         <Panel title="Next payout">
           <Text style={{ fontFamily: fonts.display, fontSize: 30, color: t.text }}>{naira(Math.round(today.sales * (1 - COMMISSION_RATE)))}</Text>
           <Text variant="small" color="textMuted">
-            Tomorrow, 9:00 AM → {bank.name} {bank.account}. Only orders confirmed with a pickup code are paid out.
+            Tomorrow, 9:00 AM → {bank.name} {bank.account}. Only orders the student confirmed (pickup code or seal scan) are paid out.
           </Text>
           <Button title="See payouts" size="sm" variant="secondary" iconRight="arrow-forward" onPress={() => router.navigate('/business/payouts')} />
         </Panel>

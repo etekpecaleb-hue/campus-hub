@@ -19,7 +19,7 @@ type Column = { key: VendorOrderStatus; title: string; hint: string };
 const COLUMNS: Column[] = [
   { key: 'new', title: 'New', hint: 'Accept within 3 min' },
   { key: 'preparing', title: 'Preparing', hint: 'Mark ready when packed' },
-  { key: 'ready', title: 'Ready', hint: 'Pickup: check the student’s code · Delivery: hand the bag to the runner' },
+  { key: 'ready', title: 'Ready', hint: 'Pickup: check the student’s code · Delivery: seal the bag for the runner' },
   { key: 'completed', title: 'Done today', hint: 'Paid into your balance' },
 ];
 

@@ -29,8 +29,12 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const HOW_PAY: { icon: IconName; title: string; body: string }[] = [
   { icon: 'cash', title: 'The student pays the delivery fee upfront', body: 'It sits in Campus Hub’s escrow with the food money — nobody pays you in cash.' },
-  { icon: 'keypad', title: 'You take their code at the door', body: 'Only when the order is in their hands. Enter it in the runner app.' },
-  { icon: 'flash', title: 'You’re paid that second', body: `Your ${Math.round(RUNNER_SHARE * 100)}% of the fee lands in your wallet — the vendor is paid at the same moment. Withdraw any time.` },
+  { icon: 'scan', title: 'You scan the seal at pickup', body: 'Every bag is closed with a numbered seal. Scanning it logs the bag to you — never take one with a broken seal.' },
+  {
+    icon: 'flash',
+    title: 'The student scans it — you’re paid',
+    body: `Your ${Math.round(RUNNER_SHARE * 100)}% of the fee lands in your wallet the second they confirm the seal is intact, and the vendor is paid too. Withdraw any time.`,
+  },
 ];
 
 export default function RunnerApplication() {
@@ -58,7 +62,8 @@ export default function RunnerApplication() {
           {naira(runnerPay(AVG_DELIVERY_FEE))} a drop, on average
         </Text>
         <Text variant="small" style={{ color: t.success }}>
-          {Math.round(RUNNER_SHARE * 100)}% of every delivery fee ({naira(300)}–{naira(500)}), 100% of tips, and {naira(RUNNER_NO_SHOW_FEE)} if a student doesn’t show after 10 minutes.
+          {Math.round(RUNNER_SHARE * 100)}% of every delivery fee ({naira(300)}–{naira(500)}), rising to 88% at Gold and 90% as a Campus Legend. 100% of tips, and{' '}
+          {naira(RUNNER_NO_SHOW_FEE)} if a student doesn’t show after 10 minutes.
         </Text>
       </View>
       <Text variant="h3">How you get paid</Text>
@@ -159,10 +164,10 @@ export default function RunnerApplication() {
 
           <View style={{ gap: 12 }}>
             <Agree value={codeRule} onChange={setCodeRule}>
-              I’ll only take the student’s code once the order is in their hands.
+              I’ll scan the seal at pickup and only hand over a bag whose seal is intact.
             </Agree>
             <Agree value={care} onChange={setCare}>
-              I’ll keep food sealed and upright, and never open a package.
+              I’ll keep bags upright and never open one. I understand a broken seal pauses my account.
             </Agree>
           </View>
 

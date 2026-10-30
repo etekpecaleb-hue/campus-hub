@@ -69,7 +69,10 @@ function OrderCard({ order: o }: { order: Order }) {
           {o.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')}
         </Text>
         <View style={styles.row}>
-          <Badge label={live ? STATUS_COPY[o.status].title : o.fulfillment === 'delivery' ? 'Delivered' : 'Collected'} tone={live ? 'primary' : 'success'} />
+          <Badge
+            label={live ? STATUS_COPY[o.status].title : o.status === 'refunded' ? 'Refunded · seal broken' : o.fulfillment === 'delivery' ? 'Delivered' : 'Collected'}
+            tone={live ? 'primary' : o.status === 'refunded' ? 'warning' : 'success'}
+          />
           <Text variant="small" color="textFaint">
             {o.id} · {clockTime(o.createdAt)}
           </Text>

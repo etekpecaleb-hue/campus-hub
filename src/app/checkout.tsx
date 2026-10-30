@@ -18,14 +18,15 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { dropSpots } from '@/data/campus';
+import { isEdible } from '@/data/runners';
 import { me } from '@/data/user';
 import { prepLabel, type Fulfillment } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
-import { quote } from '@/lib/pricing';
+import { MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, quote } from '@/lib/pricing';
 import { useCart, useCartDetails } from '@/store/cart';
-import { useOrders, type PaymentMethod } from '@/store/orders';
+import { useOrders, type PaymentMethod, type RunnerChoice } from '@/store/orders';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -41,6 +42,7 @@ export default function CheckoutScreen() {
   const clear = useCart((s) => s.clear);
   const place = useOrders((s) => s.place);
   const plan = useSettings((s) => s.plan);
+  const maxUsed = useSettings((s) => s.maxDeliveriesUsed);
   const statusOf = useOpenNow();
   const live = vendor ? statusOf(vendor) : undefined;
 
@@ -49,6 +51,7 @@ export default function CheckoutScreen() {
   const [dropSpot, setDropSpot] = useState(me.defaultDropSpot);
   const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : live && !live.open ? `When they open · ${live.opensAt}` : 'ASAP');
   const [payment, setPayment] = useState<PaymentMethod>('card');
+  const [runnerChoice, setRunnerChoice] = useState<RunnerChoice>('auto');
   const [note, setNote] = useState('');
   const [stage, setStage] = useState<PayStage>('idle');
 
@@ -73,7 +76,8 @@ export default function CheckoutScreen() {
     );
   }
 
-  const q = quote(vendor, subtotal, fulfillment, plan);
+  const maxFreeLeft = Math.max(0, MAX_FREE_DELIVERIES - maxUsed);
+  const q = quote(vendor, subtotal, fulfillment, plan, maxFreeLeft);
   const plusQuote = quote(vendor, subtotal, fulfillment, 'plus');
   const plusSaving = q.total - plusQuote.total;
   const slots = live?.open ? ['ASAP', smartSlot, '2:30 PM', '4:00 PM'] : [`When they open · ${live?.opensAt}`, smartSlot, '6:00 PM'];
@@ -89,7 +93,9 @@ export default function CheckoutScreen() {
         scheduleLabel: slot,
         payment,
         quote: q,
+        runnerChoice: fulfillment === 'delivery' ? runnerChoice : undefined,
       });
+      if (q.maxFreeDelivery) useSettings.getState().spendMaxDelivery();
       setStage('success');
       setTimeout(() => {
         clear();
@@ -158,10 +164,26 @@ export default function CheckoutScreen() {
               <Chip key={d.id} label={d.label} icon="location-outline" selected={dropSpot === d.id} onPress={() => setDropSpot(d.id)} />
             )),
           )}
+          <Text variant="smallStrong" color="textMuted" style={{ marginTop: 6 }}>
+            Your runner
+          </Text>
+          <Segmented<RunnerChoice>
+            value={runnerChoice}
+            onChange={setRunnerChoice}
+            options={[
+              { key: 'auto', label: 'Pick for me', sub: 'Best-rated nearby', icon: 'sparkles-outline' },
+              { key: 'choose', label: 'Let me choose', sub: 'See photos & ratings', icon: 'people-outline' },
+            ]}
+          />
           <InfoRow
             icon="bicycle"
             tone="violet"
-            text={`A Campus Runner drops it at ${dropSpots.find((d) => d.id === dropSpot)?.detail}. Give them your 4-digit code.`}
+            text={
+              (runnerChoice === 'auto'
+                ? `We send the best-rated student runner near ${vendor.name} — your favourites first — to ${dropSpots.find((d) => d.id === dropSpot)?.detail}.`
+                : 'Nearby runners offer to take it. You’ll see each one’s photo, rating and badge, and pick — or we choose after a minute.') +
+              (isEdible(vendor.category) ? ' Food and drinks only go with Trusted runners and above.' : '')
+            }
           />
         </Animated.View>
       ) : (
@@ -237,8 +259,21 @@ export default function CheckoutScreen() {
           label="Delivery"
           value={q.delivery === 0 ? 'Free' : naira(q.delivery)}
           struck={q.delivery < q.deliveryBase ? naira(q.deliveryBase) : undefined}
-          hint={q.promoFreeDelivery ? 'Vendor promo' : q.delivery < q.deliveryBase ? PLAN_LABEL[plan] : undefined}
+          hint={
+            q.promoFreeDelivery
+              ? 'Vendor promo'
+              : q.maxFreeDelivery
+                ? `Max · free ${maxUsed + 1} of ${MAX_FREE_DELIVERIES}`
+                : q.delivery < q.deliveryBase
+                  ? PLAN_LABEL[plan]
+                  : undefined
+          }
         />
+      )}
+      {fulfillment === 'delivery' && plan === 'max' && !q.promoFreeDelivery && !q.maxFreeDelivery && (
+        <Text variant="small" color="textMuted">
+          You’ve used all {MAX_FREE_DELIVERIES} free deliveries this month, so you get {naira(PLUS_DELIVERY_DISCOUNT)} off instead. They reset on the 1st.
+        </Text>
       )}
       <SummaryRow
         label="Service fee"
@@ -261,7 +296,7 @@ export default function CheckoutScreen() {
       tone="success"
       text={
         fulfillment === 'delivery'
-          ? 'Your money is held safely. When the order is in your hands, your code pays the vendor and your runner together.'
+          ? 'Your money is held safely. The vendor seals your bag — when it arrives, check the seal is unbroken and scan it. That pays the vendor and your runner together.'
           : 'Your money is held safely and only released to the vendor when you show your code at pickup.'
       }
     />

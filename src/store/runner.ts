@@ -1,9 +1,16 @@
 import { create } from 'zustand';
 
+import { BADGES, isEdible, runnerById, tierOf } from '@/data/runners';
 import { vendorById } from '@/data/vendors';
 import { RUNNER_NO_SHOW_FEE, runnerPay } from '@/lib/pricing';
 
-/** A delivery waiting for a runner. The code is the student's — shown here only for the prototype. */
+/** The signed-in runner in the prototype. Their badge sets the share of each fee they keep. */
+export const RUNNER_ID = 'emeka';
+export const runnerProfile = runnerById(RUNNER_ID)!;
+export const runnerTier = tierOf(runnerProfile);
+export const myPay = (fee: number) => runnerPay(fee, BADGES[runnerTier].share);
+
+/** A delivery waiting for a runner. The seal and code are the student's — shown here only for the prototype. */
 export type RunnerJob = {
   id: string;
   vendorId: string;
@@ -11,10 +18,14 @@ export type RunnerJob = {
   drop: string;
   dropDetail: string;
   items: number;
-  /** Delivery fee the student paid upfront; the runner gets runnerPay(fee). */
+  /** Delivery fee the student paid upfront; the runner gets their badge's share of it (myPay). */
   fee: number;
   distanceM: number;
   code: string;
+  /** Number on the tamper-evident seal the vendor puts on the bag. */
+  seal: string;
+  /** Food or drinks — only Trusted runners and above can take these. */
+  food: boolean;
 };
 
 export type JobStage = 'to_pickup' | 'to_drop';
@@ -28,11 +39,17 @@ type RunnerState = {
   wallet: number;
   available: RunnerJob[];
   active?: ActiveJob;
+  /** A job this runner offered to take, while the student chooses. */
+  offered?: string;
   history: RunnerEntry[];
   setOnline: (online: boolean) => void;
-  accept: (id: string) => void;
+  /** Offer to take a job. The student picks from the runners who offer (or we pick for them). */
+  offer: (id: string) => void;
+  /** The runner scanned the seal at the counter: the trip starts and the bag is logged to them. */
   pickedUp: () => void;
-  /** True when the student's code matches — that one code pays the runner and the vendor. */
+  /** The student scanned the seal and confirmed it intact — that pays the runner and the vendor. */
+  sealConfirmed: () => void;
+  /** Fallback when the student's phone can't scan: true when their code matches. */
   deliver: (code: string) => boolean;
   startWaiting: () => void;
   noShow: () => void;
@@ -40,6 +57,8 @@ type RunnerState = {
 };
 
 const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
+const SEAL_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const sealNumber = () => `${Array.from({ length: 3 }, () => SEAL_LETTERS[Math.floor(Math.random() * SEAL_LETTERS.length)]).join('')}-${digits(3)}`;
 const min = 60_000;
 
 const DROPS = [
@@ -57,25 +76,28 @@ function newJob(): RunnerJob {
   counter += 1;
   const vendorId = PICKUP_VENDORS[counter % PICKUP_VENDORS.length];
   const where = DROPS[(counter * 3) % DROPS.length];
+  const vendor = vendorById(vendorId);
   return {
     id: `CH-${5100 + counter * 7}`,
     vendorId,
     student: STUDENTS[(counter * 5) % STUDENTS.length],
     ...where,
     items: 1 + (counter % 3),
-    fee: vendorById(vendorId)?.deliveryFee || 400,
+    fee: vendor?.deliveryFee || 400,
     distanceM: 350 + ((counter * 170) % 650),
     code: digits(4),
+    seal: sealNumber(),
+    food: !!vendor && isEdible(vendor.category),
   };
 }
 
 const now = Date.now();
 const seedHistory: RunnerEntry[] = [
-  { id: 'h1', kind: 'drop', title: 'Iya Basira’s Kitchen → Amina Hall', amount: runnerPay(500), at: now - 38 * min },
-  { id: 'h2', kind: 'drop', title: 'Campus Brew → Library', amount: runnerPay(400), at: now - 74 * min },
+  { id: 'h1', kind: 'drop', title: 'Iya Basira’s Kitchen → Amina Hall', amount: myPay(500), at: now - 38 * min },
+  { id: 'h2', kind: 'drop', title: 'Campus Brew → Library', amount: myPay(400), at: now - 74 * min },
   { id: 'h3', kind: 'no_show', title: 'Mama T Snacks → Kuti Hall (no-show)', amount: RUNNER_NO_SHOW_FEE, at: now - 110 * min },
-  { id: 'h4', kind: 'drop', title: 'Grill Masters Suya → Bello Hall', amount: runnerPay(500), at: now - 150 * min },
-  { id: 'h5', kind: 'drop', title: 'PrintPro Hub → Faculty of Science', amount: runnerPay(300), at: now - 190 * min },
+  { id: 'h4', kind: 'drop', title: 'Grill Masters Suya → Bello Hall', amount: myPay(500), at: now - 150 * min },
+  { id: 'h5', kind: 'drop', title: 'PrintPro Hub → Faculty of Science', amount: myPay(300), at: now - 190 * min },
 ];
 
 export const useRunner = create<RunnerState>((set, get) => ({
@@ -85,19 +107,27 @@ export const useRunner = create<RunnerState>((set, get) => ({
   active: undefined,
   history: seedHistory,
 
-  setOnline: (online) => set({ online }),
-  accept: (id) =>
-    set((s) => {
-      const job = s.available.find((j) => j.id === id);
-      if (!job || s.active || !s.online) return s;
-      return { active: { job, stage: 'to_pickup' }, available: s.available.filter((j) => j.id !== id) };
-    }),
+  // Going offline withdraws a pending offer.
+  setOnline: (online) => set(online ? { online } : { online, offered: undefined }),
+  offer: (id) => {
+    const s = get();
+    if (s.active || s.offered || !s.online) return;
+    set({ offered: id });
+    // Prototype: the student (or "Pick for me") chooses this runner a moment later.
+    setTimeout(() => {
+      set((now) => {
+        const job = now.available.find((j) => j.id === id);
+        if (now.offered !== id || !job || now.active || !now.online) return { offered: undefined };
+        return { offered: undefined, active: { job, stage: 'to_pickup' }, available: now.available.filter((j) => j.id !== id) };
+      });
+    }, 2200);
+  },
   pickedUp: () => set((s) => (s.active ? { active: { ...s.active, stage: 'to_drop' } } : s)),
-  deliver: (code) => {
+  sealConfirmed: () => {
     const active = get().active;
-    if (!active || code !== active.job.code) return false;
+    if (!active || active.stage !== 'to_drop') return;
     const vendor = vendorById(active.job.vendorId);
-    const pay = runnerPay(active.job.fee);
+    const pay = myPay(active.job.fee);
     set((s) => ({
       active: undefined,
       wallet: s.wallet + pay,
@@ -105,6 +135,11 @@ export const useRunner = create<RunnerState>((set, get) => ({
       // Keep the queue alive in the prototype.
       available: [...s.available, newJob()],
     }));
+  },
+  deliver: (code) => {
+    const active = get().active;
+    if (!active || active.stage !== 'to_drop' || code !== active.job.code) return false;
+    get().sealConfirmed();
     return true;
   },
   startWaiting: () => set((s) => (s.active ? { active: { ...s.active, waitingSince: Date.now() } } : s)),

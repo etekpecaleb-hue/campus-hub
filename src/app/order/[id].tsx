@@ -1,66 +1,91 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeInDown,
-  LinearTransition,
-  useSharedValue,
-  withTiming,
-  ZoomIn,
-} from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { CampusMap } from '@/components/campus-map';
+import { RunnerAvatar, RunnerBadge, RunnerOffers, RunnerStats } from '@/components/runners/runner-ui';
+import { ScanSheet } from '@/components/scan/scan-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
-import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { CircleButton, Divider, Header, Screen } from '@/components/ui/layout';
 import { PulseDot } from '@/components/ui/pulse-dot';
+import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { dropSpots, placeById, routeBetween } from '@/data/campus';
-import { me, rider } from '@/data/user';
+import { isEdible, rankRunners, runnerById, tierOf, type RunnerProfile } from '@/data/runners';
+import { me } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
 import { useChats } from '@/store/chats';
 import { FLOW, STATUS_COPY, useOrders, type Order } from '@/store/orders';
-import { fonts, radius } from '@/theme/tokens';
+import { useSettings } from '@/store/settings';
+import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const RIDE_MS = 14000;
+const RUNNER_TAGS = ['On time', 'Seal intact', 'Polite', 'Careful with food', 'Found me fast'];
+
+const isFood = (order: Order) => {
+  const vendor = vendorById(order.vendorId);
+  return !!vendor && isEdible(vendor.category);
+};
 
 export default function OrderScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const order = useOrders((s) => s.orders.find((o) => o.id === id));
   const advance = useOrders((s) => s.advance);
-  // The runner is a real person in Chats (Emeka), so "Message runner" opens that DM.
-  const openDm = useChats((s) => s.openDm);
+  const assignRunner = useOrders((s) => s.assignRunner);
+  const arrive = useOrders((s) => s.arrive);
+  const favourites = useSettings((s) => s.favouriteRunners);
   const t = useTheme();
   const { isDesktop } = useLayout();
-  const progress = useSharedValue(order && (order.status === 'delivered' || order.status === 'collected') ? 1 : 0);
+  // The map marker starts at the end once the runner has arrived or the order is finished.
+  const progress = useSharedValue(order && (order.arrivedAt || !['placed', 'accepted', 'preparing', 'on_the_way'].includes(order.status)) ? 1 : 0);
 
   const status = order?.status;
   const orderId = order?.id;
+  const delivery = order?.fulfillment === 'delivery';
+  const runnerId = order?.runnerId;
+  const choice = order?.runnerChoice ?? 'auto';
+  const arrived = !!order?.arrivedAt;
+  const food = order ? isFood(order) : false;
+  const bestRunner = rankRunners(food, favourites)[0]?.id;
 
-  // Prototype simulation: the vendor and runner "act" on their own.
+  // "Pick for me": the best runner is routed as soon as the vendor accepts.
+  useEffect(() => {
+    if (!orderId || !delivery || runnerId || choice !== 'auto' || status === 'placed' || !bestRunner) return;
+    assignRunner(orderId, bestRunner);
+    const r = runnerById(bestRunner);
+    if (r) toast(`${r.name} is your runner — ${tierOf(r) === 'legend' ? 'a Campus Legend' : `★ ${r.rating.toFixed(1)}`}`, '🛵');
+  }, [orderId, delivery, runnerId, choice, status, bestRunner, assignRunner]);
+
+  // Prototype simulation: the vendor and runner "act" on their own. The bag only leaves with a runner,
+  // and only the student can finish a delivery (seal scan), so nothing auto-completes at the door.
   useEffect(() => {
     if (!orderId) return;
-    if (status === 'placed' || status === 'accepted' || status === 'preparing') {
-      const timer = setTimeout(() => advance(orderId), status === 'preparing' ? 6000 : 3500);
+    if (status === 'placed' || status === 'accepted') {
+      const timer = setTimeout(() => advance(orderId), 3500);
       return () => clearTimeout(timer);
     }
-    if (status === 'on_the_way') {
+    if (status === 'preparing') {
+      if (delivery && !runnerId) return;
+      const timer = setTimeout(() => advance(orderId), 6000);
+      return () => clearTimeout(timer);
+    }
+    if (status === 'on_the_way' && !arrived) {
       progress.set(withTiming(1, { duration: RIDE_MS, easing: Easing.inOut(Easing.quad) }));
-      const timer = setTimeout(() => advance(orderId), RIDE_MS + 300);
+      const timer = setTimeout(() => arrive(orderId), RIDE_MS + 300);
       return () => clearTimeout(timer);
     }
-  }, [status, orderId, advance, progress]);
+  }, [status, orderId, delivery, runnerId, arrived, advance, arrive, progress]);
 
   if (!order) {
     return (
@@ -71,22 +96,28 @@ export default function OrderScreen() {
   }
 
   const vendor = vendorById(order.vendorId)!;
-  const delivery = order.fulfillment === 'delivery';
   const spot = dropSpots.find((d) => d.id === order.dropSpotId);
   const vendorPlace = placeById(vendor.placeId);
   const otherPlace = placeById(delivery ? (spot?.placeId ?? me.hostelPlaceId) : me.hostelPlaceId);
   const route = delivery ? routeBetween(vendorPlace.id, otherPlace.id) : routeBetween(otherPlace.id, vendorPlace.id);
   const done = order.status === 'delivered' || order.status === 'collected';
+  const refunded = order.status === 'refunded';
+  const runner = runnerById(order.runnerId);
 
   const skip = () => {
-    if (order.status === 'on_the_way') progress.set(1);
+    if (delivery && order.status === 'preparing' && !runnerId && bestRunner) assignRunner(order.id, bestRunner);
+    if (order.status === 'on_the_way') {
+      progress.set(1);
+      arrive(order.id);
+      return;
+    }
     advance(order.id);
   };
 
   const goBack = () => (fresh ? router.replace('/') : router.canGoBack() ? router.back() : router.replace('/'));
 
   const successBanner =
-    fresh === '1' && !done ? (
+    fresh === '1' && !done && !refunded ? (
       <Animated.View entering={FadeInDown.springify().damping(14)} style={[styles.success, { backgroundColor: t.successSoft }]}>
         <Animated.Text entering={ZoomIn.delay(150).springify().damping(8)} style={{ fontSize: 26 }}>
           🎉
@@ -94,7 +125,7 @@ export default function OrderScreen() {
         <View style={{ flex: 1 }}>
           <Text variant="bodyStrong">Payment successful</Text>
           <Text variant="small" color="textMuted">
-            {naira(order.quote.total)} is held safely until you confirm with your code.
+            {naira(order.quote.total)} is held safely until {delivery ? 'you check and scan the seal on your bag' : 'you show your code at pickup'}.
           </Text>
         </View>
       </Animated.View>
@@ -111,50 +142,44 @@ export default function OrderScreen() {
         showMarker={delivery || order.status === 'ready'}
       />
       <View style={[styles.eta, { backgroundColor: t.surface }]}>
-        {!done && <PulseDot color={t.success} size={8} />}
+        {!done && !refunded && <PulseDot color={t.success} size={8} />}
         <Text variant="smallStrong">{etaLabel(order)}</Text>
       </View>
     </Card>
   );
 
   const headline = (
-    <Animated.View key={order.status} entering={FadeIn.duration(350)} style={{ gap: 4 }}>
-      <Text variant={isDesktop ? 'display' : 'h1'}>{STATUS_COPY[order.status].title}</Text>
+    <Animated.View key={`${order.status}-${arrived}`} entering={FadeIn.duration(350)} style={{ gap: 4 }}>
+      <Text variant={isDesktop ? 'display' : 'h1'}>{arrived && order.status === 'on_the_way' ? 'Your runner is here' : STATUS_COPY[order.status].title}</Text>
       <Text color="textMuted">
         {order.status === 'on_the_way'
-          ? `${rider.name} is bringing it to ${spot?.label}, ${spot?.detail}.`
+          ? arrived
+            ? `${runner?.name ?? 'Your runner'} is at ${spot?.label}, ${spot?.detail}. Check the seal, then scan it.`
+            : `${runner?.name ?? 'Your runner'} scanned the seal at pickup and is bringing it to ${spot?.label}.`
           : order.status === 'ready'
             ? `Head to ${vendor.location} and show your code.`
-            : STATUS_COPY[order.status].detail}
+            : delivery && order.status === 'preparing' && !runner
+              ? 'Choose a runner below — the bag leaves as soon as one has it.'
+              : STATUS_COPY[order.status].detail}
       </Text>
     </Animated.View>
   );
 
-  const riderCard =
-    delivery && order.status !== 'placed' ? (
-      <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition}>
-        <Card style={styles.riderCard}>
-          <Avatar initials={rider.initials} gradient="coral" size={48} />
-          <View style={{ flex: 1 }}>
-            <Text variant="title">{rider.name}</Text>
-            <Text variant="small" color="textMuted">
-              {rider.detail}
-            </Text>
-            <View style={styles.inline}>
-              <Icon name="star" size={12} tint={t.warning} />
-              <Text variant="smallStrong">{rider.rating}</Text>
-              <Text variant="small" color="textMuted">
-                · {rider.trips} trips · paid when you give your code
-              </Text>
-            </View>
-          </View>
-          <CircleButton icon="chatbubble-ellipses-outline" label="Message runner" onPress={() => router.push(`/chat/${openDm('emeka')}`)} />
-          <CircleButton icon="call-outline" label="Call runner" onPress={() => toast('Calling through a masked number', '📞')} />
-        </Card>
-      </Animated.View>
+  const offers =
+    delivery && !runner && choice === 'choose' && (order.status === 'accepted' || order.status === 'preparing') ? (
+      <RunnerOffers
+        food={food}
+        onChoose={(rid, auto) => {
+          assignRunner(order.id, rid);
+          const r = runnerById(rid);
+          toast(auto ? `We picked ${r?.name} for you` : `${r?.name} is your runner`, '🛵');
+        }}
+      />
     ) : null;
 
-  const timeline = (
+  const riderCard = delivery && runner && !refunded ? <RunnerCard runner={runner} /> : null;
+
+  const timeline = refunded ? null : (
     <Card style={{ gap: 0 }}>
       {FLOW[order.fulfillment].map((s, i, flow) => (
         <TimelineStep key={s} order={order} step={s} index={i} last={i === flow.length - 1} />
@@ -173,6 +198,15 @@ export default function OrderScreen() {
           </Text>
         </View>
       </View>
+      {order.seal && (
+        <View style={[styles.sealRow, { backgroundColor: t.surfaceAlt }]}>
+          <Icon name="shield-checkmark" size={16} color="success" />
+          <Text variant="small" style={{ flex: 1 }}>
+            Tamper-evident seal <Text variant="smallStrong">{order.seal}</Text>
+            {order.status === 'on_the_way' ? ' · scanned at pickup' : order.status === 'delivered' ? ' · scanned at pickup, checked by you' : ''}
+          </Text>
+        </View>
+      )}
       <Divider />
       {order.lines.map((l) => (
         <View key={l.itemId} style={styles.lineRow}>
@@ -184,13 +218,24 @@ export default function OrderScreen() {
       ))}
       <Divider />
       <View style={styles.lineRow}>
-        <Text variant="bodyStrong">Total paid</Text>
-        <Text style={{ fontFamily: fonts.extrabold, fontSize: 17, color: t.text }}>{naira(order.quote.total)}</Text>
+        <Text variant="bodyStrong">{refunded ? 'Refunded' : 'Total paid'}</Text>
+        <Text style={{ fontFamily: fonts.extrabold, fontSize: 17, color: refunded ? t.success : t.text }}>{naira(order.quote.total)}</Text>
       </View>
     </Card>
   );
 
-  const demo = !done ? (
+  const action = refunded ? (
+    <RefundCard order={order} />
+  ) : done ? (
+    <RateCard order={order} />
+  ) : delivery ? (
+    <DoorCard order={order} />
+  ) : (
+    <CodeCard order={order} />
+  );
+
+  const showDemo = !done && !refunded && !(order.status === 'on_the_way' && arrived) && !offers;
+  const demo = showDemo ? (
     <View style={[styles.demo, { borderColor: t.border }]}>
       <Text variant="caption" color="textMuted">
         Prototype
@@ -199,7 +244,7 @@ export default function OrderScreen() {
         Steps advance on their own. In a hurry?
       </Text>
       <Button
-        title={order.status === 'ready' ? 'Simulate vendor scanning your code' : 'Skip to next step'}
+        title={order.status === 'ready' ? 'Simulate vendor scanning your code' : order.status === 'on_the_way' ? 'Skip to the runner arriving' : 'Skip to next step'}
         icon="play-skip-forward"
         variant="secondary"
         size="sm"
@@ -233,9 +278,9 @@ export default function OrderScreen() {
                   {headline}
                 </View>
                 {successBanner}
+                {offers}
+                {action}
                 {mapCard}
-                {!done && <CodeCard order={order} />}
-                {done && <RateCard order={order} />}
               </View>
               <View style={{ flex: 1, gap: 16, minWidth: 320, maxWidth: 440 }}>
                 {riderCard}
@@ -260,12 +305,12 @@ export default function OrderScreen() {
       />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         {successBanner}
-        {mapCard}
         {headline}
-        {!done && <CodeCard order={order} />}
+        {offers}
+        {action}
+        {mapCard}
         {riderCard}
         {timeline}
-        {done && <RateCard order={order} />}
         {details}
         {demo}
       </ScrollView>
@@ -282,12 +327,196 @@ function etaLabel(order: Order) {
     case 'preparing':
       return order.fulfillment === 'delivery' ? `Arriving in ~${vendor.deliveryMins} min` : `Ready in ~${vendor.prepMins[1]} min`;
     case 'on_the_way':
-      return 'Arriving in ~5 min';
+      return order.arrivedAt ? 'Your runner is here' : 'Arriving in ~5 min';
     case 'ready':
       return 'Ready for pickup now';
+    case 'refunded':
+      return 'Refunded';
     default:
       return `Done at ${clockTime(order.history[order.status] ?? Date.now())}`;
   }
+}
+
+function RunnerCard({ runner }: { runner: RunnerProfile }) {
+  const openDm = useChats((s) => s.openDm);
+  return (
+    <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition}>
+      <Card style={styles.riderCard}>
+        <RunnerAvatar runner={runner} size={50} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <View style={styles.inline}>
+            <Text variant="title">{runner.name}</Text>
+            <RunnerBadge tier={tierOf(runner)} />
+          </View>
+          <RunnerStats runner={runner} />
+          <Text variant="small" color="textFaint" style={{ fontSize: 12 }}>
+            Verified student · paid only when you confirm the seal
+          </Text>
+        </View>
+        <CircleButton
+          icon="chatbubble-ellipses-outline"
+          label="Message runner"
+          onPress={() => (runner.id === 'emeka' ? router.push(`/chat/${openDm('emeka')}`) : toast(`Chat with ${runner.name} opens here — numbers stay masked`, '💬'))}
+        />
+        <CircleButton icon="call-outline" label="Call runner" onPress={() => toast('Calling through a masked number', '📞')} />
+      </Card>
+    </Animated.View>
+  );
+}
+
+/**
+ * Delivery hand-over. Before the runner arrives it explains the seal; once they're at the drop spot
+ * the student scans the seal and confirms it's unbroken — that releases the vendor's and runner's pay.
+ * A broken seal means: don't accept, full refund, runner suspended pending review.
+ */
+function DoorCard({ order }: { order: Order }) {
+  const t = useTheme();
+  const confirmDelivery = useOrders((s) => s.confirmDelivery);
+  const refuseDelivery = useOrders((s) => s.refuseDelivery);
+  const [scanning, setScanning] = useState(false);
+  /** How the student is confirming: they scanned the seal, or their phone can't scan and they'll give the code. */
+  const [checking, setChecking] = useState<false | 'scan' | 'code'>(false);
+  const runner = runnerById(order.runnerId);
+  const arrived = !!order.arrivedAt && order.status === 'on_the_way';
+
+  if (!arrived) {
+    return (
+      <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
+        <Card style={styles.sealCard}>
+          <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
+            <Icon name="shield-checkmark" size={24} color="success" />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text variant="caption" color="success">
+              How you’ll receive it
+            </Text>
+            <Text variant="small" color="textMuted">
+              Your bag is closed with a numbered seal. When the runner arrives, check it’s unbroken and scan it — that’s what pays them. Backup code if your phone dies:{' '}
+              <Text variant="smallStrong">{order.code}</Text>
+            </Text>
+          </View>
+        </Card>
+      </Animated.View>
+    );
+  }
+
+  return (
+    <Animated.View entering={ZoomIn.springify().damping(16)}>
+      <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.door}>
+        <Stripes color="rgba(255,255,255,0.08)" />
+        {checking ? (
+          <View style={{ gap: 12 }}>
+            <View style={styles.inline}>
+              <Icon name={checking === 'scan' ? 'checkmark-circle' : 'keypad'} size={22} tint="#fff" />
+              <Text variant="bodyStrong" style={{ color: '#fff', flex: 1 }}>
+                {checking === 'scan' ? `Seal ${order.seal} matches your order` : `Only give code ${order.code} if seal ${order.seal} is on the bag`}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>Is the seal unbroken?</Text>
+            <Text variant="small" style={{ color: 'rgba(255,255,255,0.9)' }}>
+              No tears, no lifted edges, no “VOID” showing. If anything looks wrong, don’t accept the bag.
+            </Text>
+            <Button
+              title={checking === 'scan' ? 'Yes, it’s intact — release payment' : 'It’s intact — I gave the code'}
+              variant="inverse"
+              size="lg"
+              full
+              icon="lock-open"
+              onPress={() => {
+                confirmDelivery(order.id);
+                toast(`Enjoy! ${runner?.name ?? 'Your runner'} and the vendor have been paid`, '🎉');
+              }}
+            />
+            <Button
+              title="It’s broken or missing — don’t accept"
+              variant="secondary"
+              full
+              icon="close-circle"
+              onPress={() => {
+                refuseDelivery(order.id);
+                toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
+              }}
+            />
+          </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>{runner?.name ?? 'Your runner'} is at your drop spot</Text>
+            <View style={{ gap: 6 }}>
+              {['Take the bag and look at the seal', 'Scan the seal with your phone', 'Confirm it’s unbroken — that pays the runner'].map((s, i) => (
+                <View key={s} style={styles.inline}>
+                  <View style={styles.stepNum}>
+                    <Text variant="smallStrong" style={{ color: '#fff' }}>
+                      {i + 1}
+                    </Text>
+                  </View>
+                  <Text variant="bodyStrong" style={{ color: '#fff' }}>
+                    {s}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Button title="Scan the seal" variant="inverse" size="lg" full icon="scan" onPress={() => setScanning(true)} />
+            <Tap onPress={() => setChecking('code')} style={{ alignSelf: 'center' }}>
+              <Text variant="smallStrong" center style={{ color: '#fff' }}>
+                Phone can’t scan? Read code {order.code} to the runner instead
+              </Text>
+            </Tap>
+          </View>
+        )}
+      </LinearGradient>
+      {scanning && order.seal && (
+        <ScanSheet
+          title="Scan the seal"
+          hint={`Point your camera at the QR on the seal sticker. It should read ${order.seal}.`}
+          expected={order.seal}
+          onClose={() => setScanning(false)}
+          onScanned={() => {
+            setScanning(false);
+            setChecking('scan');
+          }}
+        />
+      )}
+    </Animated.View>
+  );
+}
+
+function RefundCard({ order }: { order: Order }) {
+  const t = useTheme();
+  const vendor = vendorById(order.vendorId)!;
+  return (
+    <Animated.View entering={FadeInDown.springify().damping(16)}>
+      <Card style={{ gap: 12, borderColor: t.success, borderWidth: 1.5 }}>
+        <View style={styles.inline}>
+          <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
+            <Icon name="shield-checkmark" size={24} color="success" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="h3">You did the right thing</Text>
+            <Text variant="small" color="textMuted">
+              {naira(order.quote.total)} is on its way back to you. Nobody was paid for this order.
+            </Text>
+          </View>
+        </View>
+        {[
+          'The runner is suspended while our safety team reviews the seal and their GPS trail',
+          `${vendor.name} has been asked to check how the bag was sealed`,
+          'Don’t eat anything from a bag with a broken seal — if you already did and feel unwell, tap below',
+        ].map((s) => (
+          <View key={s} style={[styles.inline, { alignItems: 'flex-start' }]}>
+            <Icon name="checkmark-circle" size={16} color="success" />
+            <Text variant="small" style={{ flex: 1 }}>
+              {s}
+            </Text>
+          </View>
+        ))}
+        <View style={[styles.inline, { flexWrap: 'wrap', gap: 8 }]}>
+          <Button title="Add a photo of the seal" icon="camera" size="sm" variant="secondary" onPress={() => toast('Photo added to your report', '📸')} />
+          <Button title="I feel unwell" icon="medkit" size="sm" variant="inverse" onPress={() => toast('Connecting you to the campus clinic now', '🏥')} />
+          <Button title="Order again" icon="refresh" size="sm" variant="ghost" onPress={() => router.replace(`/vendor/${vendor.id}`)} />
+        </View>
+      </Card>
+    </Animated.View>
+  );
 }
 
 function CodeCard({ order }: { order: Order }) {
@@ -297,20 +526,15 @@ function CodeCard({ order }: { order: Order }) {
       <View style={[styles.code, { backgroundColor: t.inverse }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="caption" style={{ color: t.accent }}>
-            Your {order.fulfillment === 'delivery' ? 'delivery' : 'pickup'} code
+            Your pickup code
           </Text>
           <Text variant="small" style={{ color: t.onInverse, opacity: 0.75 }}>
-            {order.fulfillment === 'delivery'
-              ? 'Give it to your runner only when the order is in your hands — it pays the vendor and the runner.'
-              : 'Show it at the counter when you collect — that’s what releases payment to the vendor.'}
+            Show it at the counter when you collect — that’s what releases payment to the vendor.
           </Text>
         </View>
         <View style={styles.digits}>
           {order.code.split('').map((d, i) => (
-            <Animated.View
-              key={i}
-              entering={ZoomIn.delay(200 + i * 90).springify().damping(10)}
-              style={[styles.digit, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
+            <Animated.View key={i} entering={ZoomIn.delay(200 + i * 90).springify().damping(10)} style={[styles.digit, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
               <Text style={{ fontFamily: fonts.display, fontSize: 24, color: t.onInverse }}>{d}</Text>
             </Animated.View>
           ))}
@@ -372,38 +596,77 @@ function TimelineStep({ order, step, index, last }: { order: Order; step: Order[
   );
 }
 
-function RateCard({ order }: { order: Order }) {
+function Stars({ value, onRate, size = 32 }: { value: number; onRate: (n: number) => void; size?: number }) {
   const t = useTheme();
-  const rate = useOrders((s) => s.rate);
-  const vendor = vendorById(order.vendorId)!;
   return (
-    <Animated.View entering={FadeInDown.springify().damping(16)}>
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Tap key={n} haptic scaleTo={0.8} accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} onPress={() => onRate(n)}>
+          <Icon name={value >= n ? 'star' : 'star-outline'} size={size} tint={t.warning} />
+        </Tap>
+      ))}
+    </View>
+  );
+}
+
+function RateCard({ order }: { order: Order }) {
+  const rate = useOrders((s) => s.rate);
+  const rateRunner = useOrders((s) => s.rateRunner);
+  const vendor = vendorById(order.vendorId)!;
+  const runner = runnerById(order.runnerId);
+  const [tags, setTags] = useState<string[]>(order.runnerTags ?? []);
+
+  return (
+    <Animated.View entering={FadeInDown.springify().damping(16)} style={{ gap: 12 }}>
       <Card style={{ alignItems: 'center', gap: 10 }}>
         <Text variant="h3">{order.rating ? 'Thanks for rating!' : `How was ${vendor.name}?`}</Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <Tap
-              key={n}
-              haptic
-              scaleTo={0.8}
-              accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
-              onPress={() => {
-                rate(order.id, n);
-                toast(n >= 4 ? 'Glad you loved it!' : 'Thanks — we’ll let them know', n >= 4 ? '🤩' : '🙏');
-              }}>
-              <Icon name={(order.rating ?? 0) >= n ? 'star' : 'star-outline'} size={34} tint={t.warning} />
-            </Tap>
-          ))}
-        </View>
-        {order.rating ? (
-          <Badge label="Rating helps vendors keep their ad privileges" tone="neutral" icon="information-circle-outline" />
-        ) : (
-          <Text variant="small" color="textMuted">
-            Ratings keep campus vendors honest.
-          </Text>
-        )}
+        <Stars
+          value={order.rating ?? 0}
+          onRate={(n) => {
+            rate(order.id, n);
+            toast(n >= 4 ? 'Glad you loved it!' : 'Thanks — we’ll let them know', n >= 4 ? '🤩' : '🙏');
+          }}
+        />
+        <Text variant="small" color="textMuted">
+          Ratings keep campus vendors honest.
+        </Text>
         <Button title="Order again" icon="refresh" variant="secondary" size="sm" onPress={() => router.replace(`/vendor/${vendor.id}`)} />
       </Card>
+      {order.fulfillment === 'delivery' && runner && (
+        <Card style={{ gap: 12 }}>
+          <View style={[styles.inline, { gap: 12 }]}>
+            <RunnerAvatar runner={runner} size={44} />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{order.runnerRating ? `Thanks — ${runner.name} will see this` : `Rate ${runner.name}`}</Text>
+              <Text variant="small" color="textMuted">
+                Ratings decide who earns Trusted, Gold and Campus Legend.
+              </Text>
+            </View>
+          </View>
+          <Stars
+            size={28}
+            value={order.runnerRating ?? 0}
+            onRate={(n) => {
+              rateRunner(order.id, n, tags);
+              toast(n >= 4 ? `${runner.name.split(' ')[0]} gets closer to their next badge` : 'Thanks — our safety team reads every low rating', n >= 4 ? '🏅' : '🙏');
+            }}
+          />
+          <View style={[styles.inline, { flexWrap: 'wrap', gap: 8 }]}>
+            {RUNNER_TAGS.map((tag) => (
+              <Chip
+                key={tag}
+                label={tag}
+                selected={tags.includes(tag)}
+                onPress={() => {
+                  const next = tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag];
+                  setTags(next);
+                  if (order.runnerRating) rateRunner(order.id, order.runnerRating, next);
+                }}
+              />
+            ))}
+          </View>
+        </Card>
+      )}
     </Animated.View>
   );
 }
@@ -429,6 +692,11 @@ const styles = StyleSheet.create({
   riderCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   code: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.xl },
+  sealIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  sealCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  sealRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md },
+  door: { borderRadius: radius.xxl, padding: 20, overflow: 'hidden' },
+  stepNum: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
   digits: { flexDirection: 'row', gap: 6 },
   digit: { width: 38, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   step: { flexDirection: 'row', gap: 12 },

@@ -27,12 +27,12 @@ npx expo start       # phones via Expo Go (scan the QR code)
 | --- | --- | --- |
 | Website | `/welcome` | The landing page. On the web, opening the site (`/`) shows it until a student logs in. Has log-in buttons for all three portals, how payment works, runner earnings and vendor pricing. |
 | Portal log-in | `/login?portal=student\|vendor\|runner` | One page for all three portals: pick a portal, phone + code. The session is kept per portal in the browser, and each portal's Log out returns to the website. |
-| Runner portal | `/runner` | Go online, accept jobs, pick up the sealed bag, take the student's code at the door (pays runner and vendor together), no-show after 10 min, wallet and withdraw. |
+| Runner portal | `/runner` | Go online, offer to take jobs (the student picks), scan the bag's seal at pickup, get paid when the student scans it at the door (code as a fallback), no-show after 10 min, badge level and share, wallet and withdraw. |
 | Join as a runner or vendor | `/join/runner`, `/join/vendor` | Applications with next steps; payout accounts are added after verification. |
 | Sign-up & verification | `/onboarding/*` | Phone + code (SMS or WhatsApp), school email or matric + ID review, profile, interests, auto-joined spaces. Profile → Sign out replays it. |
 | Home | `/` | Smart pre-order around your timetable, trending, events, deals. Desktop has a bento layout and side rail. |
 | Feed | `/feed` | Stories, posts, polls, events, listings, trending; `?tag=` filters. |
-| Market | `/market`, `/vendor/[id]`, `/checkout`, `/order/[id]`, `/orders` | **Vendors** and **From students** tabs (`?tab=students`). Orders track live; payment is held until the buyer gives the vendor a 4-digit code. |
+| Market | `/market`, `/vendor/[id]`, `/checkout`, `/order/[id]`, `/orders` | **Vendors** and **From students** tabs (`?tab=students`). Orders track live; payment is held until the student confirms. Deliveries: choose your runner or "Pick for me", scan the seal at the door (or refuse a broken seal for a full refund), rate the runner. Pickups: show a 4-digit code. |
 | Student selling | `/sell`, `/listing/[id]` | Verified students list items; "Buy safely" holds the money until the meet-up code. |
 | Chats | `/chats`, `/chat/[id]`, `/chat-info/[id]`, `/community/[id]` | WhatsApp-style DMs, groups, communities, contacts, contact & group info. |
 | Events | `/events`, `/event/[id]`, `/tickets`, `/ticket/[id]` | Tiers, quantity, e-tickets with a QR-style code that open offline. |
@@ -47,10 +47,12 @@ npx expo start       # phones via Expo Go (scan the QR code)
 ## How the money works (encoded in `src/lib/pricing.ts` and `src/data/plans.ts`)
 
 - **Buyers** pay a small service fee per order: ₦50 under ₦2k, ₦100 under ₦5k, ₦150 above. The same fee applies to paid event tickets and student listings.
-- **Plus** waives it from ₦3k and takes ₦100 off delivery; **Max** waives it always and makes delivery free.
+- **Plus** waives it from ₦3k and takes ₦100 off delivery; **Max** waives it always and includes 8 free deliveries a month, then ₦100 off like Plus (`MAX_FREE_DELIVERIES`).
 - **Vendors and organisers** pay a 6% commission from their payout; students never pay more because of their plan.
-- **Campus Runners are paid by Campus Hub, never by vendors.** The delivery fee is part of what the student pays up front; runners get 85% of it (plus all tips, and ₦150 if a student doesn't show after 10 minutes).
-- **Escrow**: orders, listings and tickets are paid up front and released only when the buyer hands over a 4-digit code (or the event happens). For deliveries the vendor gives the sealed bag to the runner with no code; the student's code at the door pays the vendor and the runner in the same moment. Notifications never show that code.
+- **Campus Runners are paid by Campus Hub, never by vendors.** The delivery fee is part of what the student pays up front; runners keep 85% of it, 88% at Gold and 90% as a Campus Legend (`BADGES` in `src/data/runners.ts`), plus all tips and ₦150 if a student doesn't show after 10 minutes. On a Max free delivery Campus Hub pays the runner in full.
+- **Escrow**: orders, listings and tickets are paid up front and released only when the buyer confirms: a 4-digit code at pickup or a meet-up, or the event happening. Notifications never show that code.
+- **Delivery safety (the seal)**: the vendor closes every delivery bag with a numbered, tamper-evident seal (QR + number). The runner scans it at pickup, which logs the bag to them; the student checks it is unbroken and scans it at the door, which pays the vendor and the runner in the same moment. A broken or missing seal means the student refuses the bag, gets a full refund, and the runner is paused while the trip is reviewed. Food and drinks only go with Trusted runners or above.
+- **Runner choice**: nearby runners are notified and offer to take a job; the student sees the best five (photo, rating, badge) and picks one, or leaves "Pick for me" on (favourites first, then badge, rating, distance). No pick in 60 seconds and we choose. Badges need drops, rating and a clean record; a confirmed seal incident drops a runner back to New.
 - **Vendor ads** are monthly plans plus optional boosts (see `/business/ads`).
 
 ## Project layout
@@ -79,7 +81,6 @@ The code lives in a private GitHub repository (`etekpecaleb-hue/campus-hub`). `v
 
 ## Open product decisions
 
-- **Max's free delivery is uncapped.** A student with two deliveries a week saves about ₦3,900/month in delivery fees against a ₦2,000 plan, so C3 would be paying runners the difference. Consider capping free deliveries (e.g. 8 a month) or pricing Max nearer ₦3,000.
 - **Student listings:** buyers pay the normal service fee and sellers pay nothing. Decide whether sellers should pay a small commission once listings take off.
 - **Dues:** the association absorbs Campus Hub's fee so students pay the exact amount. Confirm with a pilot department.
 

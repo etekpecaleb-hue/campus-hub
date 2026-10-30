@@ -7,6 +7,12 @@ export type SidebarPref = 'auto' | 'expanded' | 'collapsed';
 
 type SettingsState = {
   plan: Plan;
+  /** Max free deliveries used this month (resets monthly on the server). */
+  maxDeliveriesUsed: number;
+  spendMaxDelivery: () => void;
+  /** Runners the student has starred — they get first offer on the student's deliveries. */
+  favouriteRunners: string[];
+  toggleFavouriteRunner: (id: string) => void;
   themePref: ThemePref;
   dataSaver: boolean;
   sidebar: SidebarPref;
@@ -21,6 +27,11 @@ type SettingsState = {
 
 export const useSettings = create<SettingsState>((set) => ({
   plan: 'free',
+  maxDeliveriesUsed: 3,
+  spendMaxDelivery: () => set((s) => ({ maxDeliveriesUsed: s.maxDeliveriesUsed + 1 })),
+  favouriteRunners: ['emeka'],
+  toggleFavouriteRunner: (id) =>
+    set((s) => ({ favouriteRunners: s.favouriteRunners.includes(id) ? s.favouriteRunners.filter((r) => r !== id) : [...s.favouriteRunners, id] })),
   themePref: 'system',
   dataSaver: false,
   sidebar: 'auto',

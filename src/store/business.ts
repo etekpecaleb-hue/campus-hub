@@ -6,8 +6,8 @@ import { DEFAULT_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/l
 
 /**
  * Pickups: ready → completed when the vendor enters the student's code.
- * Deliveries: ready → with_runner (sealed bag handed over, no code) → completed when the student
- * gives the runner their code — that one confirmation pays the vendor and the runner together.
+ * Deliveries: ready → with_runner (bag sealed and handed over, no code) → completed when the student
+ * scans the intact seal (or gives their code) — that one confirmation pays the vendor and the runner together.
  */
 export type VendorOrderStatus = 'new' | 'preparing' | 'ready' | 'with_runner' | 'completed' | 'declined';
 

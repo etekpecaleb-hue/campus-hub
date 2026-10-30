@@ -7,11 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/business/ui';
 import { CodeInput } from '@/components/onboarding/code-input';
+import { RunnerBadge } from '@/components/runners/runner-ui';
+import { ScanSheet } from '@/components/scan/scan-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { CircleButton } from '@/components/ui/layout';
 import { Photo } from '@/components/ui/photo';
 import { PulseDot } from '@/components/ui/pulse-dot';
 import { Stripes } from '@/components/ui/stripes';
@@ -19,12 +22,13 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { Toggle } from '@/components/ui/toggle';
+import { BADGES, TIER_ORDER } from '@/data/runners';
 import { rider } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
-import { RUNNER_NO_SHOW_FEE, runnerPay } from '@/lib/pricing';
-import { useRunner, type RunnerJob } from '@/store/runner';
+import { RUNNER_NO_SHOW_FEE } from '@/lib/pricing';
+import { myPay, runnerProfile, runnerTier, useRunner, type RunnerJob } from '@/store/runner';
 import { useSession } from '@/store/session';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -47,47 +51,59 @@ function RunnerHome() {
   const active = useRunner((s) => s.active);
   const signOut = useSession((s) => s.signOut);
 
-  const header = (
-    <View style={[styles.header, { paddingTop: isDesktop ? 14 : insets.top + 10, borderBottomColor: t.border, backgroundColor: t.surface }]}>
-      <View style={[styles.inline, { flex: 1 }]}>
-        <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
-          <Icon name="bicycle" size={18} tint="#fff" />
-        </LinearGradient>
-        <View>
-          <Text variant="caption" color="primary">
-            Campus Runner
-          </Text>
-          <Text variant="h3">{rider.name}</Text>
-        </View>
-      </View>
-      <View style={[styles.onlinePill, { backgroundColor: online ? t.successSoft : t.surfaceAlt }]}>
-        {online ? <PulseDot color={t.success} size={8} /> : <View style={[styles.dot, { backgroundColor: t.textFaint }]} />}
-        <Text variant="smallStrong" style={{ color: online ? t.success : t.textMuted }}>
-          {online ? 'Online' : 'Offline'}
-        </Text>
-        <Toggle
-          value={online}
-          onColor={t.success}
-          onValueChange={(next) => {
-            if (!next && active) {
-              toast('Finish your current drop before going offline', '🛵');
-              return;
-            }
-            setOnline(next);
-            toast(next ? 'You’re online — jobs near you will ring' : 'You’re offline — no new jobs will come in', next ? '🟢' : '🌙');
-          }}
-        />
-      </View>
-      <Button
-        title="Log out"
-        icon="log-out-outline"
-        size="sm"
-        variant="ghost"
-        onPress={() => {
-          signOut('runner');
-          router.replace('/welcome');
+  const onlineSwitch = (
+    <View style={[styles.onlinePill, { backgroundColor: online ? t.successSoft : t.surfaceAlt }, !isDesktop && styles.onlineRow]}>
+      {online ? <PulseDot color={t.success} size={8} /> : <View style={[styles.dot, { backgroundColor: t.textFaint }]} />}
+      <Text variant="smallStrong" style={[{ color: online ? t.success : t.textMuted }, !isDesktop && { flex: 1 }]}>
+        {online ? (isDesktop ? 'Online' : 'Online — jobs near you will ring') : isDesktop ? 'Offline' : 'Offline — go online to get jobs'}
+      </Text>
+      <Toggle
+        value={online}
+        onColor={t.success}
+        onValueChange={(next) => {
+          if (!next && active) {
+            toast('Finish your current drop before going offline', '🛵');
+            return;
+          }
+          setOnline(next);
+          toast(next ? 'You’re online — jobs near you will ring' : 'You’re offline — no new jobs will come in', next ? '🟢' : '🌙');
         }}
       />
+    </View>
+  );
+  const logOut = () => {
+    signOut('runner');
+    router.replace('/welcome');
+  };
+
+  // Phones: name and log-out on one row, the online switch full width underneath.
+  const header = (
+    <View style={[styles.header, { paddingTop: isDesktop ? 14 : insets.top + 10, borderBottomColor: t.border, backgroundColor: t.surface }]}>
+      <View style={styles.inline}>
+        <View style={[styles.inline, { flex: 1, minWidth: 0 }]}>
+          <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
+            <Icon name="bicycle" size={18} tint="#fff" />
+          </LinearGradient>
+          <View style={{ flexShrink: 1 }}>
+            <Text variant="caption" color="primary">
+              Campus Runner
+            </Text>
+            <View style={[styles.inline, { gap: 8 }]}>
+              <Text variant="h3" numberOfLines={1}>
+                {rider.name}
+              </Text>
+              <RunnerBadge tier={runnerTier} />
+            </View>
+          </View>
+        </View>
+        {isDesktop && onlineSwitch}
+        {isDesktop ? (
+          <Button title="Log out" icon="log-out-outline" size="sm" variant="ghost" onPress={logOut} />
+        ) : (
+          <CircleButton icon="log-out-outline" label="Log out" onPress={logOut} />
+        )}
+      </View>
+      {!isDesktop && onlineSwitch}
     </View>
   );
 
@@ -100,6 +116,7 @@ function RunnerHome() {
   const side = (
     <View style={{ gap: 18 }}>
       <Wallet />
+      <Level />
       <History />
     </View>
   );
@@ -117,6 +134,7 @@ function RunnerHome() {
           <View style={{ gap: 18 }}>
             <Wallet compact />
             {main}
+            <Level />
             <History />
           </View>
         )}
@@ -129,13 +147,24 @@ function ActiveJob() {
   const t = useTheme();
   const active = useRunner((s) => s.active);
   const pickedUp = useRunner((s) => s.pickedUp);
+  const sealConfirmed = useRunner((s) => s.sealConfirmed);
   const deliver = useRunner((s) => s.deliver);
   const startWaiting = useRunner((s) => s.startWaiting);
   const noShow = useRunner((s) => s.noShow);
+  const [scanning, setScanning] = useState(false);
+  const [byCode, setByCode] = useState(false);
   const [code, setCode] = useState('');
   const [wrong, setWrong] = useState(false);
   const [tick, setTick] = useState(0);
   const waitingSince = active?.waitingSince;
+  const jobId = active?.job.id;
+
+  // The student (or "Pick for me") just chose this runner.
+  useEffect(() => {
+    const job = useRunner.getState().active?.job;
+    if (!job) return;
+    toast(`${job.student.split(' ')[0]} chose you — pick it up at ${vendorById(job.vendorId)?.name ?? 'the vendor'}`, '🙌🏾');
+  }, [jobId]);
 
   // Count the no-show wait (sped up: a second per minute).
   useEffect(() => {
@@ -144,19 +173,21 @@ function ActiveJob() {
     return () => clearInterval(id);
   }, [waitingSince]);
 
-  // The job can finish (code accepted, no-show) a moment before the parent removes this card.
+  // The job can finish (seal confirmed, no-show) a moment before the parent removes this card.
   if (!active) return null;
   const { job, stage } = active;
   const vendor = vendorById(job.vendorId);
-  const pay = runnerPay(job.fee);
+  const pay = myPay(job.fee);
   const waited = waitingSince ? Math.min(NO_SHOW_MINUTES, tick) : 0;
+  const first = job.student.split(' ')[0];
+  const paid = (how: string) => toast(`${how} — ${naira(pay)} is in your wallet. ${vendor?.name ?? 'The vendor'} was paid too.`, '💸');
 
   const enter = (value: string) => {
     setWrong(false);
     setCode(value);
     if (value.length < 4) return;
     if (deliver(value)) {
-      toast(`Code confirmed — ${naira(pay)} is in your wallet. ${vendor?.name ?? 'The vendor'} was paid too.`, '💸');
+      paid('Code confirmed');
     } else {
       setWrong(true);
       setCode('');
@@ -188,19 +219,18 @@ function ActiveJob() {
           <View style={[styles.note, { backgroundColor: t.surfaceAlt }]}>
             <Icon name="receipt-outline" size={18} color="textMuted" />
             <Text variant="small" color="textMuted" style={{ flex: 1 }}>
-              Tell the counter it’s order <Text variant="smallStrong">{job.id}</Text>. Take the sealed bag — the vendor doesn’t need any code from you.
+              Tell the counter it’s order <Text variant="smallStrong">{job.id}</Text>. The bag must be closed with seal <Text variant="smallStrong">{job.seal}</Text> — scan it
+              before you leave. That logs the bag to you; the vendor doesn’t need any code.
             </Text>
           </View>
+          <Button title="Scan the seal" variant="brand" size="lg" full icon="scan" onPress={() => setScanning(true)} />
           <Button
-            title="I have the sealed bag"
-            variant="brand"
-            size="lg"
-            full
-            icon="bag-check"
-            onPress={() => {
-              pickedUp();
-              toast(`Head to ${job.drop}, ${job.dropDetail}`, '🛵');
-            }}
+            title="Seal missing or broken? Don’t take it"
+            icon="alert-circle-outline"
+            variant="ghost"
+            size="sm"
+            style={{ alignSelf: 'center' }}
+            onPress={() => toast(`We’ve asked ${vendor?.name ?? 'the vendor'} to re-seal it. Wait for a fresh seal`, '🛡️')}
           />
         </>
       ) : (
@@ -219,27 +249,55 @@ function ActiveJob() {
           <View style={[styles.note, { backgroundColor: t.successSoft }]}>
             <Icon name="shield-checkmark" size={18} color="success" />
             <Text variant="small" style={{ flex: 1, color: t.success }}>
-              Hand over the bag first, then ask {job.student.split(' ')[0]} for their 4-digit code. Entering it pays you and {vendor?.name ?? 'the vendor'} at the same moment.
+              Hand {first} the bag. They check seal {job.seal} is unbroken and scan it. That pays you and {vendor?.name ?? 'the vendor'} at the same moment.
             </Text>
           </View>
-          <CodeInput value={code} onChange={enter} length={4} error={wrong} />
-          {wrong && (
-            <Text variant="smallStrong" color="danger">
-              That’s not their code. Ask them to read it from their order screen.
-            </Text>
+          {byCode ? (
+            <>
+              <CodeInput value={code} onChange={enter} length={4} error={wrong} />
+              {wrong && (
+                <Text variant="smallStrong" color="danger">
+                  That’s not their code. Ask them to read it from their order screen.
+                </Text>
+              )}
+              <Tap onPress={() => enter(job.code)} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
+                <Text variant="small" color="primary">
+                  Prototype: {first}’s code is {job.code} — tap to fill
+                </Text>
+              </Tap>
+            </>
+          ) : (
+            <>
+              <View style={[styles.waitScan, { borderColor: t.border }]}>
+                <PulseDot color={t.primary} size={8} />
+                <Text variant="bodyStrong" style={{ flex: 1 }}>
+                  Waiting for {first} to scan the seal…
+                </Text>
+              </View>
+              <Button
+                title={`Prototype: ${first} scans the seal`}
+                icon="scan"
+                variant="secondary"
+                full
+                onPress={() => {
+                  sealConfirmed();
+                  paid(`${first} confirmed the seal`);
+                }}
+              />
+              <Tap onPress={() => setByCode(true)} style={{ alignSelf: 'center' }}>
+                <Text variant="smallStrong" color="primary">
+                  {first}’s phone can’t scan? Enter their 4-digit code
+                </Text>
+              </Tap>
+            </>
           )}
-          <Tap onPress={() => enter(job.code)} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
-            <Text variant="small" color="primary">
-              Prototype: {job.student.split(' ')[0]}’s code is {job.code} — tap to fill
-            </Text>
-          </Tap>
           {waitingSince ? (
             <View style={[styles.note, { backgroundColor: t.warningSoft }]}>
               <Icon name="time" size={18} color="warning" />
               <View style={{ flex: 1, gap: 8 }}>
                 <Text variant="small" style={{ color: t.warning }}>
                   {waited < NO_SHOW_MINUTES
-                    ? `We’ve messaged and called ${job.student.split(' ')[0]}. ${NO_SHOW_MINUTES - waited} min left before you can mark a no-show (sped up for the demo).`
+                    ? `We’ve messaged and called ${first}. ${NO_SHOW_MINUTES - waited} min left before you can mark a no-show (sped up for the demo).`
                     : `10 minutes are up. Mark the no-show, take the bag back to ${vendor?.name ?? 'the vendor'}, and you still get ${naira(RUNNER_NO_SHOW_FEE)}.`}
                 </Text>
                 <Button
@@ -259,6 +317,19 @@ function ActiveJob() {
           )}
         </>
       )}
+      {scanning && (
+        <ScanSheet
+          title="Scan the seal"
+          hint={`Scan the QR on the seal sticker before you leave ${vendor?.name ?? 'the counter'}. It should read ${job.seal}.`}
+          expected={job.seal}
+          onClose={() => setScanning(false)}
+          onScanned={() => {
+            setScanning(false);
+            pickedUp();
+            toast(`Seal ${job.seal} is logged to you. Head to ${job.drop}, ${job.dropDetail}`, '🛵');
+          }}
+        />
+      )}
     </Animated.View>
   );
 }
@@ -268,7 +339,8 @@ function Jobs() {
   const online = useRunner((s) => s.online);
   const available = useRunner((s) => s.available);
   const busy = useRunner((s) => !!s.active);
-  const accept = useRunner((s) => s.accept);
+  const offered = useRunner((s) => s.offered);
+  const offer = useRunner((s) => s.offer);
 
   return (
     <View style={{ gap: 10 }}>
@@ -276,6 +348,11 @@ function Jobs() {
         <Text variant="h2">Jobs near you</Text>
         {online && <Badge label={`${available.length} open`} tone="success" icon="radio-button-on" />}
       </View>
+      {online && (
+        <Text variant="small" color="textMuted">
+          Offer to take a job. The student picks from the runners who offer, or we pick the best match for them. Food and drinks need Trusted or above.
+        </Text>
+      )}
       {!online ? (
         <View style={[styles.empty, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Text style={{ fontSize: 34 }}>🌙</Text>
@@ -285,7 +362,9 @@ function Jobs() {
           </Text>
         </View>
       ) : (
-        available.map((job, i) => <JobRow key={job.id} job={job} index={i} disabled={busy} onAccept={() => accept(job.id)} />)
+        available.map((job, i) => (
+          <JobRow key={job.id} job={job} index={i} offered={offered === job.id} disabled={busy || (!!offered && offered !== job.id)} onOffer={() => offer(job.id)} />
+        ))
       )}
       {online && busy && (
         <Text variant="small" color="textFaint">
@@ -296,11 +375,16 @@ function Jobs() {
   );
 }
 
-function JobRow({ job, index, disabled, onAccept }: { job: RunnerJob; index: number; disabled: boolean; onAccept: () => void }) {
+function JobRow({ job, index, offered, disabled, onOffer }: { job: RunnerJob; index: number; offered: boolean; disabled: boolean; onOffer: () => void }) {
   const t = useTheme();
+  const { isDesktop } = useLayout();
   const vendor = vendorById(job.vendorId);
+  const first = job.student.split(' ')[0];
   return (
-    <Animated.View entering={FadeInDown.delay(index * 50).springify().damping(18)} layout={LinearTransition} style={[styles.job, { backgroundColor: t.surface, borderColor: t.border }]}>
+    <Animated.View
+      entering={FadeInDown.delay(index * 50).springify().damping(18)}
+      layout={LinearTransition}
+      style={[styles.job, { backgroundColor: offered ? t.primarySoft : t.surface, borderColor: offered ? t.primary : t.border }]}>
       <ArtTile emoji={vendor?.emoji ?? '🛍️'} gradient={vendor?.gradient ?? 'ember'} size={48} radius={14} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="bodyStrong" numberOfLines={1}>
@@ -309,25 +393,96 @@ function JobRow({ job, index, disabled, onAccept }: { job: RunnerJob; index: num
         <Text variant="small" color="textMuted" numberOfLines={1}>
           {job.distanceM} m · {job.items} item{job.items > 1 ? 's' : ''} · {job.dropDetail}
         </Text>
+        {offered ? (
+          <View style={[styles.inline, { gap: 6 }]}>
+            <PulseDot color={t.primary} size={7} />
+            <Text variant="smallStrong" color="primary">
+              Offer sent — {first} is choosing a runner…
+            </Text>
+          </View>
+        ) : job.food ? (
+          <View style={[styles.inline, { gap: 4 }]}>
+            <Icon name="shield-checkmark" size={12} color="success" />
+            <Text variant="small" color="success" style={{ fontSize: 12 }}>
+              Food & drink · Trusted+ only
+            </Text>
+          </View>
+        ) : null}
       </View>
       <View style={{ alignItems: 'flex-end', gap: 6 }}>
         <Text variant="price" style={{ color: t.success }}>
-          {naira(runnerPay(job.fee))}
+          {naira(myPay(job.fee))}
         </Text>
         <Button
-          title="Accept"
+          title={offered ? 'Offered' : isDesktop ? 'Offer to deliver' : 'Offer'}
           size="sm"
-          variant="brand"
-          disabled={disabled}
+          variant={offered ? 'secondary' : 'brand'}
+          disabled={disabled || offered}
           onPress={() => {
-            onAccept();
-            toast(`Accepted ${job.id} — pick it up at ${vendor?.name}`, '🛵');
+            onOffer();
+            toast(`Offer sent for ${job.id} — ${first} sees your photo, rating and badge`, '🙋🏾');
           }}
         />
       </View>
     </Animated.View>
   );
 }
+
+/** Badge, the share it keeps, and what it takes to reach the next one. */
+function Level() {
+  const t = useTheme();
+  const badge = BADGES[runnerTier];
+  const next = TIER_ORDER[TIER_ORDER.indexOf(runnerTier) + 1];
+  const goal = next ? BADGES[next] : undefined;
+  const progress = goal ? Math.min(1, runnerProfile.drops / goal.minDrops) : 1;
+
+  return (
+    <View style={[styles.level, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <View style={styles.between}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="caption" color="textMuted">
+            Your level
+          </Text>
+          <View style={[styles.inline, { gap: 8 }]}>
+            <Text style={{ fontSize: 26 }}>{badge.emoji}</Text>
+            <Text variant="h2">{badge.label}</Text>
+          </View>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ fontFamily: fonts.display, fontSize: 26, color: t.success }}>{Math.round(badge.share * 100)}%</Text>
+          <Text variant="small" color="textMuted">
+            of each fee is yours
+          </Text>
+        </View>
+      </View>
+      {goal && next && (
+        <View style={{ gap: 6 }}>
+          <View style={styles.between}>
+            <Text variant="smallStrong">
+              Next: {goal.emoji} {goal.label}
+            </Text>
+            <Text variant="small" color="textMuted">
+              {runnerProfile.drops} / {goal.minDrops} drops
+            </Text>
+          </View>
+          <View style={[styles.track, { backgroundColor: t.surfaceAlt }]}>
+            <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} />
+          </View>
+          <Text variant="small" color="textMuted">
+            Keep ★ {goal.minRating.toFixed(1)}+ (you’re at {runnerProfile.rating.toFixed(2)}) and a clean record. {goal.perk}.
+          </Text>
+        </View>
+      )}
+      <View style={[styles.note, { backgroundColor: t.surfaceAlt, alignItems: 'center' }]}>
+        <Icon name="shield-checkmark" size={16} color="success" />
+        <Text variant="small" color="textMuted" style={{ flex: 1 }}>
+          A broken-seal report pauses your account while we check it. A confirmed one sends you back to New.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 
 function Wallet({ compact }: { compact?: boolean }) {
   const t = useTheme();
@@ -415,9 +570,10 @@ function History() {
 const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { gap: 10, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   logo: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   onlinePill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 6, height: 42, borderRadius: radius.pill },
+  onlineRow: { paddingLeft: 14 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   scroll: { padding: 16, paddingBottom: 48 },
   scrollDesk: { paddingHorizontal: 32, paddingTop: 28, width: '100%', maxWidth: 1180, alignSelf: 'center' },
@@ -425,6 +581,10 @@ const styles = StyleSheet.create({
   active: { borderRadius: radius.xxl, borderWidth: 2, padding: 18, gap: 14 },
   note: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.lg, alignItems: 'flex-start' },
   demo: { padding: 12, borderRadius: radius.lg },
+  waitScan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed' },
+  level: { borderRadius: radius.xxl, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 14 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
   empty: { alignItems: 'center', gap: 6, padding: 28, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
   job: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
   wallet: { borderRadius: radius.xxl, padding: 20, gap: 14, overflow: 'hidden' },

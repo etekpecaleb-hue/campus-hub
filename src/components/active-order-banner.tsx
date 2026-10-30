@@ -37,7 +37,11 @@ export function ActiveOrderBanner({ order }: { order: Order }) {
               </Text>
             </View>
             <Text variant="title" style={{ color: t.onInverse }} numberOfLines={1}>
-              {STATUS_COPY[order.status].title}
+              {order.status === 'on_the_way' && order.arrivedAt
+                ? 'Your runner is here — scan the seal'
+                : order.fulfillment === 'delivery' && order.runnerChoice === 'choose' && !order.runnerId && order.status !== 'placed'
+                  ? 'Choose your runner'
+                  : STATUS_COPY[order.status].title}
             </Text>
             <Text variant="small" style={{ color: t.onInverse, opacity: 0.7 }} numberOfLines={1}>
               {vendor?.name} · {order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}

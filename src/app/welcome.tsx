@@ -20,7 +20,7 @@ import { people } from '@/data/chat';
 import { photos } from '@/data/photos';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
-import { AVG_DELIVERY_FEE, RUNNER_NO_SHOW_FEE, runnerPay } from '@/lib/pricing';
+import { AVG_DELIVERY_FEE, RUNNER_NO_SHOW_FEE, RUNNER_SHARE, runnerPay } from '@/lib/pricing';
 import type { Portal } from '@/store/session';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -403,7 +403,7 @@ function Doors() {
   );
 }
 
-/** Worked example: one ₦5,500 delivery order, and exactly who gets what when the code is given. */
+/** Worked example: one ₦5,500 delivery order, and exactly who gets what when the seal is scanned. */
 function MoneyFlow() {
   const t = useTheme();
   const { isDesktop } = useLayout();
@@ -416,8 +416,8 @@ function MoneyFlow() {
   const total = food + delivery + service;
   const steps: { icon: IconName; title: string; body: string }[] = [
     { icon: 'card', title: 'You pay once', body: 'Card, bank transfer or USSD. Campus Hub holds the money — the vendor and runner can see it’s paid, but can’t touch it.' },
-    { icon: 'keypad', title: 'You get a 4-digit code', body: 'Give it to your runner at the door — or the vendor at pickup — only when the order is in your hands.' },
-    { icon: 'flash', title: 'Everyone’s paid instantly', body: 'That one code pays the vendor (minus 6%) and the runner (their delivery fee) at the same second. No cash, no “I’ve sent it” screenshots.' },
+    { icon: 'shield-checkmark', title: 'Your bag is sealed', body: 'The vendor closes it with a numbered, tamper-evident seal and the runner scans it at pickup. Picking up yourself? You get a 4-digit code.' },
+    { icon: 'scan', title: 'You scan it — everyone’s paid', body: 'Check the seal is unbroken and scan it. That pays the vendor (minus 6%) and the runner at the same second. Broken seal? Don’t accept it — you’re refunded in full.' },
   ];
   const split = [
     { label: 'Vendor', value: vendor, color: palette.ember, note: `food price − ${Math.round(COMMISSION_RATE * 100)}%` },
@@ -427,7 +427,7 @@ function MoneyFlow() {
   return (
     <View style={{ backgroundColor: t.surfaceSunken }}>
       <Wrap style={styles.section}>
-        <SectionTitle eyebrow="How payment works" title="Money moves only when the order is in your hands" subtitle="Vendors never pay runners and nobody chases anybody — one code settles everything." />
+        <SectionTitle eyebrow="How payment works" title="Money moves only when the order is in your hands" subtitle="Vendors never pay runners and nobody chases anybody — one scan settles everything." />
         <View style={[{ gap: 16 }, isDesktop && { flexDirection: 'row' }]}>
           {steps.map((s, i) => (
             <View key={s.title} style={[styles.step, { backgroundColor: t.surface, borderColor: t.border }, isDesktop && { flex: 1 }]}>
@@ -479,7 +479,8 @@ function Runners() {
   const each = runnerPay(AVG_DELIVERY_FEE);
   const week = perDay * Number(days) * each;
   const perks: { icon: IconName; text: string }[] = [
-    { icon: 'flash', text: 'Paid the second the student gives you their code — withdraw to any Nigerian bank, any time' },
+    { icon: 'flash', text: 'Paid the second the student scans the seal — withdraw to any Nigerian bank, any time' },
+    { icon: 'ribbon', text: 'Level up as you go: Trusted runners carry food, Gold keeps 88% of each fee, Campus Legends 90%' },
     { icon: 'shield-checkmark', text: 'Campus Hub pays you, not the vendor — nobody can owe you or “send it later”' },
     { icon: 'time', text: `Student not at the drop spot after 10 minutes? You still get ${naira(RUNNER_NO_SHOW_FEE)}` },
     { icon: 'map', text: 'Choose your zones and hours — switch off for exams with one tap' },
@@ -543,7 +544,8 @@ function Runners() {
               a week · roughly {naira(Math.round(week * 4.3))} a month, plus tips
             </Text>
             <Text variant="small" style={{ color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-              Based on {naira(each)} per drop — 85% of the average {naira(AVG_DELIVERY_FEE)} delivery fee. Tips are 100% yours.
+              Based on {naira(each)} per drop — {Math.round(RUNNER_SHARE * 100)}% of the average {naira(AVG_DELIVERY_FEE)} delivery fee, more as you level up. Tips are
+              100% yours.
             </Text>
           </View>
         </View>
@@ -640,8 +642,19 @@ function Networks() {
 
 const QUESTIONS: { q: string; a: string }[] = [
   { q: 'Is Campus Hub free for students?', a: 'Yes. Ordering, chats, communities, events and the library are free. Hub Plus and Max are optional plans that remove fees.' },
-  { q: 'How do runners get paid?', a: 'By Campus Hub, not the vendor. The delivery fee is part of what the student pays upfront, and the runner’s share is released the moment the student gives them their code.' },
-  { q: 'How do vendors get paid?', a: 'The same moment: the student’s code releases the order total minus 6% to the vendor’s balance, paid out to their bank daily.' },
+  {
+    q: 'How do I know nobody opened my food?',
+    a: 'Every delivery leaves the kitchen in a bag closed with a numbered, tamper-evident seal. Your runner scans it at pickup and you scan it at the door. If it’s torn or the number doesn’t match, don’t accept it: you’re refunded in full and the runner is paused while we check their trip. Food and drinks only go with Trusted runners — verified students with a track record.',
+  },
+  {
+    q: 'Can I choose my runner?',
+    a: 'Yes. Pick “Let me choose” at checkout to see the nearby runners who offer, with their photo, rating and badge — or leave it on “Pick for me” and we send the best one. Favourite a runner and they get your next delivery first.',
+  },
+  {
+    q: 'How do runners get paid?',
+    a: 'By Campus Hub, not the vendor. The delivery fee is part of what the student pays upfront, and the runner’s share is released the moment the student scans the intact seal. Runners keep 85% of the fee, rising to 88% at Gold and 90% as a Campus Legend.',
+  },
+  { q: 'How do vendors get paid?', a: 'The same moment: the student’s scan (or pickup code) releases the order total minus 6% to the vendor’s balance, paid out to their bank daily.' },
   { q: 'Who can join?', a: `Students verified with a school email or matric number and ID. Vendors and runners are checked before they go live. Now live at ${campus.name}.` },
 ];
 

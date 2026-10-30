@@ -1,5 +1,5 @@
 import { FREE_DOWNLOADS_PER_MONTH } from '@/data/library';
-import { AVG_DELIVERY_FEE, PLUS_DELIVERY_DISCOUNT, PLUS_SERVICE_WAIVER_FROM, serviceFeeFor } from '@/lib/pricing';
+import { AVG_DELIVERY_FEE, MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, PLUS_SERVICE_WAIVER_FROM, serviceFeeFor } from '@/lib/pricing';
 import type { Plan } from '@/store/settings';
 
 export type Billing = 'monthly' | 'semester';
@@ -38,7 +38,12 @@ export const PLANS: PlanInfo[] = [
     tagline: 'The full campus life',
     monthly: 2000,
     semester: 8000,
-    perks: ['Zero service fees, free delivery', 'No ads · priority runners at rush hour', 'Event presales, no booking fees', 'AI study help on every past question'],
+    perks: [
+      `Zero service fees · ${MAX_FREE_DELIVERIES} free deliveries a month`,
+      'No ads · priority runners at rush hour',
+      'Event presales, no booking fees',
+      'AI study help on every past question',
+    ],
   },
 ];
 
@@ -54,7 +59,7 @@ export const semesterMonthly = (p: PlanInfo) => Math.round(p.semester / 5);
 /** Feature × plan table. Short values so it still fits three columns on a phone. */
 export const COMPARISON: { feature: string; values: [string, string, string] }[] = [
   { feature: 'Service fee per order', values: ['₦50–₦150', `Free from ₦${PLUS_SERVICE_WAIVER_FROM / 1000}k`, 'Always free'] },
-  { feature: 'Delivery', values: ['Vendor price', `₦${PLUS_DELIVERY_DISCOUNT} off`, 'Free'] },
+  { feature: 'Delivery', values: ['Vendor price', `₦${PLUS_DELIVERY_DISCOUNT} off`, `${MAX_FREE_DELIVERIES} free a month`] },
   { feature: 'Event booking fee', values: ['₦50–₦150', `Free from ₦${PLUS_SERVICE_WAIVER_FROM / 1000}k`, 'Always free'] },
   { feature: 'Library downloads', values: [`${FREE_DOWNLOADS_PER_MONTH} a month`, 'Unlimited', 'Unlimited'] },
   { feature: 'AI study help', values: ['—', '—', '✓'] },
@@ -83,6 +88,10 @@ export const FAQ: { q: string; a: string }[] = [
     a: 'Yes — card, bank transfer and USSD all work. Semester plans are the easiest way to pay once and forget it.',
   },
   {
+    q: `Why does Max stop at ${MAX_FREE_DELIVERIES} free deliveries?`,
+    a: `Your runner is always paid in full — on a free delivery, Campus Hub pays them. ${MAX_FREE_DELIVERIES} a month covers two a week, and after that you still get ₦${PLUS_DELIVERY_DISCOUNT} off every delivery. The count resets on the 1st.`,
+  },
+  {
     q: 'Is there a way to get Plus free?',
     a: 'Invite friends: when three of them verify as students, you get a month of Plus on us.',
   },
@@ -96,8 +105,11 @@ export type MonthlyCost = { fees: number; subscription: number; total: number };
 export function monthlyCost(plan: Plan, ordersPerWeek: number, deliveriesPerWeek: number, basket: number): MonthlyCost {
   const service = serviceFeeFor(basket);
   const serviceWaived = plan === 'max' || (plan === 'plus' && basket >= PLUS_SERVICE_WAIVER_FROM);
-  const delivery = plan === 'max' ? 0 : plan === 'plus' ? AVG_DELIVERY_FEE - PLUS_DELIVERY_DISCOUNT : AVG_DELIVERY_FEE;
-  const fees = Math.round((ordersPerWeek * (serviceWaived ? 0 : service) + deliveriesPerWeek * delivery) * WEEKS_PER_MONTH);
+  const delivery = plan === 'free' ? AVG_DELIVERY_FEE : AVG_DELIVERY_FEE - PLUS_DELIVERY_DISCOUNT;
+  const deliveries = deliveriesPerWeek * WEEKS_PER_MONTH;
+  // Max's free deliveries run out after MAX_FREE_DELIVERIES; the rest get Plus's discount.
+  const paidDeliveries = plan === 'max' ? Math.max(0, deliveries - MAX_FREE_DELIVERIES) : deliveries;
+  const fees = Math.round(ordersPerWeek * WEEKS_PER_MONTH * (serviceWaived ? 0 : service) + paidDeliveries * delivery);
   const subscription = planInfo(plan).monthly;
   return { fees, subscription, total: fees + subscription };
 }
