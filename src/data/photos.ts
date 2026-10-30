@@ -80,6 +80,8 @@ export type PhotoId = (typeof photos)[keyof typeof photos];
  * let the CDN pick WebP/AVIF, and drop quality further in Data Saver mode.
  */
 export function photoUrl(id: string, opts: { width: number; height?: number; faces?: boolean; saver?: boolean }) {
+  // A photo the student just took or picked (file://, blob:, data: or a full URL) is used as it is.
+  if (/^(file|blob|data|content|ph|https?):/.test(id)) return id;
   const scale = opts.saver ? 1 : 2; // retina only when data allows
   const w = Math.round(opts.width * scale);
   const h = opts.height ? Math.round(opts.height * scale) : undefined;

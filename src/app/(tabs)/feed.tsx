@@ -7,6 +7,7 @@ import { Composer } from '@/components/feed/composer';
 import { PostCard } from '@/components/feed/post-card';
 import { StoriesRow, StoryViewer } from '@/components/feed/stories';
 import { FollowCard, HotNowCard, TrendingCard, TrendingChips } from '@/components/feed/trending';
+import type { Capture } from '@/components/camera/campus-camera';
 import { ProfileButton } from '@/components/profile-button';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
@@ -56,8 +57,12 @@ export default function FeedScreen() {
   }, [tab, tag, mine]);
 
   const onTag = (next: string) => setTag((prev) => (prev === next ? undefined : next));
-  const onPost = (text: string) => {
-    addPost({ text });
+  const onPost = (text: string, photo?: Capture) => {
+    const tags = photo?.stickers.map((s) => s.label).join('  ');
+    addPost({
+      text: [text, tags].filter(Boolean).join('\n') || '📸',
+      media: photo ? { kind: photo.kind === 'video' ? 'video' : 'photo', photos: [photo.uri], duration: photo.kind === 'video' ? '0:15' : undefined } : undefined,
+    });
     setTab('foryou');
     setTag(undefined);
     toast('Posted to the campus feed', '🎉');

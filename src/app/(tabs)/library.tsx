@@ -9,6 +9,7 @@ import { BookTile } from '@/components/library/book-tile';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
+import { CampusCamera } from '@/components/camera/campus-camera';
 import { ProfileButton } from '@/components/profile-button';
 import { CircleButton, Screen } from '@/components/ui/layout';
 import { Stripes } from '@/components/ui/stripes';
@@ -286,13 +287,28 @@ function Hero({ query, setQuery }: { query: string; setQuery: (q: string) => voi
 
 function UploadCard() {
   const t = useTheme();
+  const [scanning, setScanning] = useState(false);
   return (
     <View style={[styles.upload, { borderColor: t.primary, backgroundColor: t.primarySoft }]}>
       <Text variant="title">Share your notes, earn on Campus Hub 💸</Text>
       <Text variant="small" color="textMuted">
-        Upload clean notes or past questions. Once your class rep or department verifies them, you earn credit every time they’re downloaded.
+        Upload clean notes or past questions — or scan a handout with your camera. Once your class rep or department verifies them, you earn credit every time
+        they’re downloaded.
       </Text>
-      <Button title="Upload a document" icon="cloud-upload-outline" variant="brand" size="sm" onPress={() => toast('Uploads are compressed and checked before going live', '📤')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button title="Scan notes" icon="scan" variant="brand" size="sm" onPress={() => setScanning(true)} />
+        <Button title="Upload a document" icon="cloud-upload-outline" variant="secondary" size="sm" onPress={() => toast('Uploads are compressed and checked before going live', '📤')} />
+      </View>
+      <CampusCamera
+        visible={scanning}
+        purpose="scan"
+        onClose={() => setScanning(false)}
+        onDone={(capture) => {
+          setScanning(false);
+          const pages = capture.pages?.length ?? 1;
+          toast(`Saved ${pages} page${pages === 1 ? '' : 's'} as “${capture.caption || 'Scanned notes'}.pdf” — sent for your class rep to verify`, '📄');
+        }}
+      />
     </View>
   );
 }

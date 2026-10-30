@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { CampusCamera, type Capture } from '@/components/camera/campus-camera';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
 import { Photo } from '@/components/ui/photo';
@@ -19,18 +20,31 @@ const STORY_MS = 5000;
 /** Facebook-style story cards with Instagram-style gradient rings. */
 export function StoriesRow({ onOpen, inset = 16 }: { onOpen: (index: number) => void; inset?: number }) {
   const t = useTheme();
+  const [camera, setCamera] = useState(false);
+  // Your latest story this session (24 hours in the real app).
+  const [mine, setMine] = useState<Capture>();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: inset }}>
-      <Tap hoverLift scaleTo={0.96} onPress={() => toast('Camera opens here — photos are compressed before upload', '📸')} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Photo id={photos.tobi} requestWidth={110} requestHeight={120} faces style={{ height: 118 }} fallbackGradient="ember" />
+      <Tap hoverLift scaleTo={0.96} onPress={() => setCamera(true)} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel={mine ? 'Add to your story' : 'Add story'}>
+        <Photo id={mine?.uri ?? photos.tobi} requestWidth={110} requestHeight={120} faces style={{ height: 118 }} fallbackGradient="ember" />
         <View style={[styles.addBtn, { borderColor: t.surface }]}>
           <LinearGradient colors={brandGlow} style={StyleSheet.absoluteFill} />
           <Icon name="add" size={20} tint="#fff" />
         </View>
         <Text variant="smallStrong" center style={{ marginTop: 18, fontSize: 12 }}>
-          Add story
+          {mine ? 'Your story' : 'Add story'}
         </Text>
       </Tap>
+      <CampusCamera
+        visible={camera}
+        purpose="story"
+        onClose={() => setCamera(false)}
+        onDone={(capture) => {
+          setCamera(false);
+          setMine(capture);
+          toast('Your story is live for 24 hours', '✨');
+        }}
+      />
       {stories.map((s, i) => {
         const a = authors[s.authorId];
         return (

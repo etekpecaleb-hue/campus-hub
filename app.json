@@ -26,6 +26,20 @@
     "plugins": [
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Campus Hub uses your camera to take photos and videos for posts, stories and chats, to scan notes, and to scan delivery seals.",
+          "microphonePermission": "Campus Hub uses your microphone when you record a video.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Campus Hub lets you pick photos and videos from your gallery to post or send."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",

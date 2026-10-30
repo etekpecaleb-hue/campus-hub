@@ -9,6 +9,8 @@ import { CommunitiesList, CommunityView } from '@/components/chat/communities';
 import { ContactsView } from '@/components/chat/contacts';
 import { Conversation } from '@/components/chat/conversation';
 import { ProfileButton } from '@/components/profile-button';
+import { CampusCamera, type Capture } from '@/components/camera/campus-camera';
+import { ChatPicker } from '@/components/chat/chat-picker';
 import { Icon } from '@/components/ui/icon';
 import { CircleButton, Screen } from '@/components/ui/layout';
 import { Segmented } from '@/components/ui/segmented';
@@ -64,6 +66,39 @@ export default function ChatsScreen() {
       setInfoOpen(false);
     } else router.push(`/chat/${id}`);
   };
+
+  // Camera → pick a chat → the photo is sent there.
+  const [camera, setCamera] = useState(false);
+  const [toSend, setToSend] = useState<Capture>();
+  const send = useChats((s) => s.send);
+  const chatTitleOf = useChats((s) => s.chats);
+  const cameraFlow = (
+    <>
+      <CampusCamera
+        visible={camera}
+        purpose="chat"
+        onClose={() => setCamera(false)}
+        onDone={(capture) => {
+          setCamera(false);
+          setToSend(capture);
+        }}
+      />
+      {toSend && (
+        <ChatPicker
+          title={toSend.kind === 'video' ? 'Send video to…' : 'Send photo to…'}
+          onClose={() => setToSend(undefined)}
+          onPick={(chatId) => {
+            const stickers = toSend.stickers.map((s) => s.label).join('  ');
+            send(chatId, { kind: 'image', photo: toSend.uri, text: [toSend.caption, stickers].filter(Boolean).join('  ') || undefined });
+            setToSend(undefined);
+            toast(`Sent to ${chatTitleOf.find((c) => c.id === chatId)?.title ?? 'the chat'}`, '📨');
+            openChat(chatId);
+          }}
+        />
+      )}
+    </>
+  );
+
   const openCommunity = (id: string) => (isDesktop ? setSelected({ type: 'community', id }) : router.push(`/community/${id}`));
   const message = (personId: string) => openChat(openDm(personId));
 
@@ -73,7 +108,7 @@ export default function ChatsScreen() {
       <Text variant="h1" style={{ flex: 1 }}>
         Chats
       </Text>
-      <CircleButton icon="camera-outline" label="Camera" onPress={() => toast('Photos are compressed on your phone before sending', '📸')} />
+      <CircleButton icon="camera-outline" label="Camera" onPress={() => setCamera(true)} />
       <CircleButton icon="create-outline" label="New chat" onPress={() => setSection('contacts')} />
       {isDesktop && <RailToggle id="chats-list" side="left" label="chat list" />}
     </View>
@@ -158,6 +193,7 @@ export default function ChatsScreen() {
         <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         <Icon name="chatbubble-ellipses" size={24} tint="#fff" />
       </Tap>
+      {cameraFlow}
     </Screen>
   );
 }

@@ -2,9 +2,11 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { CampusCamera, type Capture } from '@/components/camera/campus-camera';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
@@ -14,21 +16,24 @@ import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const QUICK: { icon: IconName; label: string; hint?: string; href?: Href }[] = [
-  { icon: 'image', label: 'Photo', hint: 'Photos are compressed on your phone before upload' },
+  { icon: 'camera', label: 'Photo' },
   { icon: 'stats-chart', label: 'Poll', hint: 'Polls land with the full composer' },
   { icon: 'calendar', label: 'Event', href: '/events' },
   { icon: 'pricetag', label: 'Sell', href: '/sell' },
 ];
 
-export function Composer({ onPost }: { onPost: (text: string) => void }) {
+export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) => void }) {
   const t = useTheme();
   const [text, setText] = useState('');
+  const [camera, setCamera] = useState(false);
+  const [photo, setPhoto] = useState<Capture>();
 
   const post = () => {
     const value = text.trim();
-    if (!value) return;
-    onPost(value);
+    if (!value && !photo) return;
+    onPost(value, photo);
     setText('');
+    setPhoto(undefined);
   };
 
   return (
@@ -48,7 +53,7 @@ export function Composer({ onPost }: { onPost: (text: string) => void }) {
         {QUICK.map((q) => (
           <Tap
             key={q.label}
-            onPress={() => (q.href ? router.push(q.href) : toast(q.hint ?? q.label, '✨'))}
+            onPress={() => (q.label === 'Photo' ? setCamera(true) : q.href ? router.push(q.href) : toast(q.hint ?? q.label, '✨'))}
             style={[styles.quick, { backgroundColor: t.primarySoft }]}
             accessibilityLabel={q.label}>
             <Icon name={q.icon} size={16} color="primary" />
@@ -58,8 +63,29 @@ export function Composer({ onPost }: { onPost: (text: string) => void }) {
           </Tap>
         ))}
         <View style={{ flex: 1 }} />
-        <Button title="Post" variant="brand" size="sm" disabled={!text.trim()} onPress={post} />
+        <Button title="Post" variant="brand" size="sm" disabled={!text.trim() && !photo} onPress={post} />
       </View>
+      {photo && (
+        <View style={styles.attached}>
+          <Photo id={photo.uri} requestWidth={120} requestHeight={120} width={64} height={64} radius={14} fallbackGradient="ember" />
+          <Text variant="small" color="textMuted" style={{ flex: 1 }}>
+            {photo.kind === 'video' ? 'Video' : 'Photo'} attached{photo.stickers.length ? ` · ${photo.stickers.map((s) => s.label).join('  ')}` : ''}
+          </Text>
+          <Tap onPress={() => setPhoto(undefined)} accessibilityLabel="Remove photo" hitSlop={8}>
+            <Icon name="close-circle" size={20} color="textFaint" />
+          </Tap>
+        </View>
+      )}
+      <CampusCamera
+        visible={camera}
+        purpose="post"
+        onClose={() => setCamera(false)}
+        onDone={(capture) => {
+          setCamera(false);
+          setPhoto(capture);
+          if (capture.caption && !text.trim()) setText(capture.caption);
+        }}
+      />
     </View>
   );
 }
@@ -69,4 +95,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   input: { flex: 1, minHeight: 44, fontFamily: fonts.medium, fontSize: 16, paddingTop: 11, outlineWidth: 0 },
   quick: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 10, borderRadius: radius.pill },
+  attached: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
