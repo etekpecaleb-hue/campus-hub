@@ -50,7 +50,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const TRENDING_CARDS = [
   { tag: '#CultureNight', photo: photos.dance, posts: 760 },
   { tag: '#CampusMoments', photo: photos.sunset, posts: 980 },
-  { tag: '#CVUHackathon', photo: photos.hackathon, posts: 1200 },
+  { tag: '#RSUHackathon', photo: photos.hackathon, posts: 1200 },
   { tag: '#ScienceVsEngineering', photo: photos.football, posts: 2140 },
 ];
 

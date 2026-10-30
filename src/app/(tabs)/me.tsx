@@ -68,7 +68,7 @@ function ProfileHeader() {
         <LinearGradient colors={['rgba(255,90,31,0.25)', 'rgba(42,20,48,0.85)']} style={StyleSheet.absoluteFill} />
         <Stripes color="rgba(255,255,255,0.05)" />
         <View style={styles.coverBadge}>
-          <Badge label="Crestview University" tone="inverse" icon="school" />
+          <Badge label="Rivers State University" tone="inverse" icon="school" />
         </View>
       </Photo>
       <View style={[styles.profileBody, { paddingHorizontal: isDesktop ? 28 : 16 }]}>

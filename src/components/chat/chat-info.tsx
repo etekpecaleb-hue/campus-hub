@@ -119,8 +119,8 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
 
       {student && (
         <Section title="On campus">
-          <InfoLine icon="school-outline" text={person?.meta ?? 'Crestview University'} />
-          <InfoLine icon="shield-checkmark-outline" text="Identity verified with a Crestview student ID" />
+          <InfoLine icon="school-outline" text={person?.meta ?? 'Rivers State University'} />
+          <InfoLine icon="shield-checkmark-outline" text="Identity verified with an RSU student ID" />
         </Section>
       )}
 

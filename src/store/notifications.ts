@@ -116,7 +116,7 @@ const seed: Notif[] = [
     kind: 'account',
     icon: 'shield-checkmark',
     title: 'New sign-in on Chrome · Windows',
-    body: 'Near Crestview University. Not you? Sign out of all devices from Profile.',
+    body: 'Near Rivers State University. Not you? Sign out of all devices from Profile.',
     at: now - 2 * 24 * hr,
     href: '/me',
     read: true,

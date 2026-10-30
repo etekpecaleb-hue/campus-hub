@@ -22,7 +22,7 @@ import { useTheme } from '@/theme/use-theme';
 
 const DOMAIN = `student.${campus.short.toLowerCase()}.edu.ng`;
 const validLocalPart = (v: string) => /^[a-z0-9][a-z0-9._-]{2,}$/i.test(v);
-// Schools format matric numbers differently: CVU/2023/CSC/0142, 2023/CSC/142 or plain 190404012.
+// Schools format matric numbers differently: RSU/2023/CSC/0142, 2023/CSC/142 or plain 190404012.
 const validMatric = (v: string) => /^([A-Z0-9]+\/){2,}[A-Z0-9]+$/.test(v) || /^\d{8,12}$/.test(v);
 
 /** idle → sending → (email) sent → confirming; the matric path goes straight from sending to the next step. */

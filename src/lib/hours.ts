@@ -116,6 +116,8 @@ export const DEFAULT_HOURS: Record<string, WeeklyHours> = {
   'glow-studio': week(['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], h(9), h(19)),
   'gadget-corner': week(ALL_DAYS, h(10), h(20)),
   bookworm: week(WEEKDAYS, h(8), h(18)),
+  ampere: week(['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], h(9), h(20)),
+  'thrift-lane': week(ALL_DAYS, h(10), h(19)),
 };
 
 export const FALLBACK_HOURS = week(ALL_DAYS, h(8), h(21));

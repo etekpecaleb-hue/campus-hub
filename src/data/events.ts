@@ -86,7 +86,7 @@ export const events: CampusEvent[] = [
     capacity: 3000,
     friends: ['tunde', 'dayo', 'chidi'],
     about: 'Two seasons, one trophy. Science are chasing a first title in six years; Engineering have not lost at home since 2024. Wear your faculty colours.',
-    highlights: ['Live commentary on CVU Radio 94.1', 'Half-time penalty shoot-out for fans', 'Trophy presentation by the Dean of Students'],
+    highlights: ['Live commentary on campus radio', 'Half-time penalty shoot-out for fans', 'Trophy presentation by the Dean of Students'],
     tiers: [
       { id: 'open', name: 'Open stand', price: 0, perks: 'First come, first seated' },
       { id: 'covered', name: 'Covered stand', price: 500, perks: 'Shade, reserved seat & free water', left: 40 },
@@ -119,7 +119,7 @@ export const events: CampusEvent[] = [
   },
   {
     id: 'hackathon',
-    title: 'Crestview Hackathon 2026',
+    title: 'RSU Hackathon 2026',
     hostId: 'tech-society',
     communityId: 'tech-society',
     category: 'Tech',

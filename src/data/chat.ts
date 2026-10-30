@@ -6,7 +6,7 @@ export const people: Record<string, Author> = {
   ...authors,
   dayo: { id: 'dayo', name: 'Dayo Bankole', handle: '@dayo.b', initials: 'DB', meta: 'Roommate · CSC 300L' },
   emeka: { id: 'emeka', name: 'Emeka O.', handle: '@emeka.runs', initials: 'EO', meta: 'Campus Runner · Mech. Eng 300L' },
-  fos: { id: 'fos', name: 'Faculty of Science', handle: '@cvu.science', initials: 'FS', badge: 'official', meta: 'Faculty office' },
+  fos: { id: 'fos', name: 'Faculty of Science', handle: '@rsu.science', initials: 'FS', badge: 'official', meta: 'Faculty office' },
 };
 
 export const personName = (id: string) => (id === 'me' ? 'You' : (people[id]?.name ?? 'Someone'));
@@ -103,7 +103,7 @@ export const communities: Community[] = [
   },
   {
     id: 'tech-society',
-    name: 'Tech Society CVU',
+    name: 'Tech Society RSU',
     kind: 'Interest',
     photo: photos.hackathon,
     emoji: '🚀',
@@ -119,12 +119,12 @@ export const communities: Community[] = [
   },
   {
     id: 'nacoss',
-    name: 'NACOSS CVU',
+    name: 'NACOSS RSU',
     kind: 'Organization',
     photo: photos.celebration,
     emoji: '🎓',
     members: 860,
-    description: 'The Nigeria Association of Computing Students, Crestview chapter — events, dues and welfare.',
+    description: 'The Nigeria Association of Computing Students, RSU chapter — events, dues and welfare.',
     admins: ['femi'],
     groups: [
       { chatId: 'ann-nacoss', name: 'Announcements', members: 860, emoji: '📣', announcements: true },
@@ -134,7 +134,7 @@ export const communities: Community[] = [
   },
   {
     id: 'cvu-football',
-    name: 'CVU Football',
+    name: 'RSU Football',
     kind: 'Interest',
     photo: photos.football,
     emoji: '⚽',
@@ -163,7 +163,7 @@ export const communities: Community[] = [
   },
   {
     id: 'dance-crew',
-    name: 'CVU Dance Crew',
+    name: 'RSU Dance Crew',
     kind: 'Interest',
     photo: photos.dance,
     emoji: '💃🏾',
@@ -215,7 +215,7 @@ export const groupMembers: Record<string, GroupMember[]> = {
 export const groupDetails: Record<string, { description: string; createdBy: string; createdOn: string }> = {
   'grp-csc300l': { description: 'Official class group for CSC 300L. Tests, assignments and lecture changes. No adverts please 🙏🏾', createdBy: 'femi', createdOn: '2 Sept 2025' },
   'grp-block-c': { description: 'Amina Hall, Block C residents. Water, power and maintenance updates.', createdBy: 'amina-hall', createdOn: '28 Aug 2025' },
-  'grp-hackathon': { description: 'Team Jollof Stack 🍛 — Crestview Hackathon 2026. Build fast, sleep later.', createdBy: 'chidi', createdOn: 'Today' },
+  'grp-hackathon': { description: 'Team Jollof Stack 🍛 — RSU Hackathon 2026. Build fast, sleep later.', createdBy: 'chidi', createdOn: 'Today' },
   'grp-dinner': { description: 'Planning the NACOSS departmental dinner: venue, tickets, dress code (Black & Gold ✨).', createdBy: 'ada', createdOn: '10 Oct 2026' },
   'grp-csc-dept': { description: 'All Computer Science students. Department news, internships and opportunities.', createdBy: 'femi', createdOn: '1 Sept 2024' },
 };

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
 import { ListingCard, SellTile } from '@/components/listings/listing-card';
+import { ShopFilters, ShopResults, useShop } from '@/components/market/shop';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -16,7 +17,7 @@ import { VendorTile } from '@/components/vendor-tile';
 import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
 import { LISTING_CATEGORIES, type ListingCategory } from '@/data/listings';
-import { categories, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
+import { categories, products, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
@@ -68,7 +69,14 @@ function useMarket(extra?: (v: Vendor) => boolean) {
 }
 
 
-type MarketTab = 'vendors' | 'students';
+/** Shop: every store's products. Stores: the stores themselves. Students: student-to-student listings. */
+type MarketTab = 'shop' | 'stores' | 'students';
+const parseTab = (tab?: string): MarketTab => (tab === 'students' ? 'students' : tab === 'stores' || tab === 'vendors' ? 'stores' : 'shop');
+const PLACEHOLDER: Record<MarketTab, string> = {
+  shop: 'Search phones, fans, jollof, chargers…',
+  stores: 'Search stores, dishes, items…',
+  students: 'Search textbooks, gadgets, hostel stuff…',
+};
 type Sort = 'newest' | 'cheapest' | 'popular';
 
 const SORTS: { key: Sort; label: string }[] = [
@@ -95,11 +103,11 @@ function useStudentMarket(query: string) {
 export default function MarketScreen() {
   const { isDesktop } = useLayout();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTabState] = useState<MarketTab>(params.tab === 'students' ? 'students' : 'vendors');
+  const [tab, setTabState] = useState<MarketTab>(parseTab(params.tab));
 
   // Links like /market?tab=students (from Sell, listings and search) open the right tab.
   useOnChange(params.tab, (next) => {
-    if (next) setTabState(next === 'students' ? 'students' : 'vendors');
+    if (next) setTabState(parseTab(next));
   });
 
   const setTab = (next: MarketTab) => {
@@ -118,8 +126,9 @@ function MarketTabs({ tab, setTab, vendorCount, studentCount }: TabProps & { ven
       value={tab}
       onChange={setTab}
       options={[
-        { key: 'vendors', label: `Vendors · ${vendorCount}`, icon: 'storefront-outline' },
-        { key: 'students', label: `From students · ${studentCount}`, icon: 'people-outline' },
+        { key: 'shop', label: 'Shop', icon: 'bag-handle-outline' },
+        { key: 'stores', label: `Stores · ${vendorCount}`, icon: 'storefront-outline' },
+        { key: 'students', label: `Students · ${studentCount}`, icon: 'people-outline' },
       ]}
     />
   );
@@ -129,9 +138,14 @@ function MarketMobile({ tab, setTab }: TabProps) {
   const t = useTheme();
   const { bottomSpace } = useLayout();
   const { filter, setFilter, query, setQuery, results, openCount } = useMarket();
+  const shop = useShop(query);
   const students = useStudentMarket(query);
   const cart = useCartDetails();
-  const onVendors = tab === 'vendors';
+  const onStudents = tab === 'students';
+  const seeStores = (dept: CategoryId) => {
+    setFilter(dept);
+    setTab('stores');
+  };
 
   return (
     <Screen>
@@ -139,10 +153,16 @@ function MarketMobile({ tab, setTab }: TabProps) {
         <View style={{ flex: 1 }}>
           <Text variant="h1">Market</Text>
           <Text variant="small" color="textMuted">
-            {onVendors ? `${openCount} vendors open on campus right now` : `${students.total} items from verified students`}
+            {tab === 'shop'
+              ? `${products.length} items from ${vendors.length} campus stores`
+              : tab === 'stores'
+                ? `${openCount} stores open on campus right now`
+                : `${students.total} items from verified students`}
           </Text>
         </View>
-        {onVendors ? (
+        {onStudents ? (
+          <Button title="Sell" icon="add" variant="brand" size="sm" onPress={() => router.push('/sell')} />
+        ) : (
           <Tap
             haptic
             onPress={() => router.push('/checkout')}
@@ -156,35 +176,41 @@ function MarketMobile({ tab, setTab }: TabProps) {
               </Text>
             )}
           </Tap>
-        ) : (
-          <Button title="Sell" icon="add" variant="brand" size="sm" onPress={() => router.push('/sell')} />
         )}
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <MarketTabs tab={tab} setTab={setTab} vendorCount={results.total} studentCount={students.total} />
-        <SearchBox query={query} setQuery={setQuery} placeholder={onVendors ? 'Search vendors, dishes, items…' : 'Search textbooks, gadgets, hostel stuff…'} />
+        <SearchBox query={query} setQuery={setQuery} placeholder={PLACEHOLDER[tab]} />
       </View>
 
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {onVendors ? (
-            <CategoryChips filter={filter} setFilter={setFilter} />
-          ) : (
-            <>
-              <ListingChips category={students.category} setCategory={students.setCategory} />
-              <Chip
-                label={SORTS.find((s) => s.key === students.sort)?.label ?? 'Newest'}
-                icon="swap-vertical"
-                onPress={() => students.setSort(SORTS[(SORTS.findIndex((s) => s.key === students.sort) + 1) % SORTS.length].key)}
-              />
-            </>
-          )}
-        </ScrollView>
-      </View>
+      {tab === 'shop' ? (
+        <View style={{ paddingVertical: 7 }}>
+          <ShopFilters shop={shop} />
+        </View>
+      ) : (
+        <View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {tab === 'stores' ? (
+              <CategoryChips filter={filter} setFilter={setFilter} />
+            ) : (
+              <>
+                <ListingChips category={students.category} setCategory={students.setCategory} />
+                <Chip
+                  label={SORTS.find((s) => s.key === students.sort)?.label ?? 'Newest'}
+                  icon="swap-vertical"
+                  onPress={() => students.setSort(SORTS[(SORTS.findIndex((s) => s.key === students.sort) + 1) % SORTS.length].key)}
+                />
+              </>
+            )}
+          </ScrollView>
+        </View>
+      )}
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomSpace, gap: 12 }} showsVerticalScrollIndicator={false}>
-        {onVendors ? (
+        {tab === 'shop' ? (
+          <ShopResults shop={shop} query={query} onSeeStores={seeStores} />
+        ) : tab === 'stores' ? (
           <>
             {results.sponsored && (
               <Animated.View entering={FadeInDown.duration(220)} layout={LinearTransition}>
@@ -206,7 +232,7 @@ function MarketMobile({ tab, setTab }: TabProps) {
             ]}
           </Grid>
         ) : (
-          <Empty query={query} students other={results.total} otherLabel="from vendors" onOther={() => setTab('vendors')} />
+          <Empty query={query} students other={results.total} otherLabel="from stores" onOther={() => setTab('stores')} />
         )}
       </ScrollView>
     </Screen>
@@ -222,8 +248,12 @@ function MarketDesktop({ tab, setTab }: TabProps) {
     [openNow, mode, statusOf],
   );
   const { filter, setFilter, query, setQuery, results, openCount } = useMarket(extra);
+  const shop = useShop(query);
   const students = useStudentMarket(query);
-  const onVendors = tab === 'vendors';
+  const seeStores = (dept: CategoryId) => {
+    setFilter(dept);
+    setTab('stores');
+  };
 
   return (
     <Page>
@@ -231,25 +261,29 @@ function MarketDesktop({ tab, setTab }: TabProps) {
         eyebrow="Marketplace"
         title="Market"
         subtitle={
-          onVendors
-            ? `${openCount} vendors open on campus right now — food, printing, laundry, gadgets and more.`
-            : 'Textbooks, gadgets and hostel essentials from verified students — the money is held until you meet.'
+          tab === 'shop'
+            ? `${products.length} items from ${vendors.length} campus stores — phones, fans, food, books and more, delivered sealed.`
+            : tab === 'stores'
+              ? `${openCount} stores open on campus right now — food, printing, laundry, gadgets and more.`
+              : 'Textbooks, gadgets and hostel essentials from verified students — the money is held until you meet.'
         }
         right={
           <View style={{ width: 380 }}>
-            <SearchBox query={query} setQuery={setQuery} placeholder={onVendors ? 'Search vendors, dishes, items…' : 'Search textbooks, gadgets, hostel stuff…'} />
+            <SearchBox query={query} setQuery={setQuery} placeholder={PLACEHOLDER[tab]} />
           </View>
         }
       />
 
       <View style={{ gap: 14 }}>
         <View style={styles.filterRow}>
-          <View style={{ width: 440 }}>
+          <View style={{ width: 520 }}>
             <MarketTabs tab={tab} setTab={setTab} vendorCount={results.total} studentCount={students.total} />
           </View>
-          {!onVendors && <Button title="Sell something" icon="pricetag" variant="brand" onPress={() => router.push('/sell')} />}
+          {tab === 'students' && <Button title="Sell something" icon="pricetag" variant="brand" onPress={() => router.push('/sell')} />}
         </View>
-        {onVendors ? (
+        {tab === 'shop' ? (
+          <ShopFilters shop={shop} />
+        ) : tab === 'stores' ? (
           <>
             <View style={styles.wrapRow}>
               <CategoryChips filter={filter} setFilter={setFilter} />
@@ -261,7 +295,7 @@ function MarketDesktop({ tab, setTab }: TabProps) {
                 <Chip label="Pickup" icon="walk-outline" selected={mode === 'pickup'} onPress={() => setMode(mode === 'pickup' ? 'any' : 'pickup')} />
               </View>
               <Text variant="small" color="textMuted">
-                {results.total} {results.total === 1 ? 'vendor' : 'vendors'}
+                {results.total} {results.total === 1 ? 'store' : 'stores'}
                 {query ? ` matching “${query}”` : ''}
               </Text>
             </View>
@@ -286,7 +320,9 @@ function MarketDesktop({ tab, setTab }: TabProps) {
         )}
       </View>
 
-      {onVendors ? (
+      {tab === 'shop' ? (
+        <ShopResults shop={shop} query={query} onSeeStores={seeStores} />
+      ) : tab === 'stores' ? (
         results.total === 0 ? (
           <Empty query={query} other={students.total} otherLabel="from students" onOther={() => setTab('students')} />
         ) : (
@@ -302,11 +338,12 @@ function MarketDesktop({ tab, setTab }: TabProps) {
           {[...(!query && students.category === 'all' ? [<SellTile key="sell" />] : []), ...students.shown.map((l) => <ListingCard key={l.id} listing={l} />)]}
         </Grid>
       ) : (
-        <Empty query={query} students other={results.total} otherLabel="from vendors" onOther={() => setTab('vendors')} />
+        <Empty query={query} students other={results.total} otherLabel="from stores" onOther={() => setTab('stores')} />
       )}
     </Page>
   );
 }
+
 
 function ListingChips({ category, setCategory }: { category: ListingCategory | 'all'; setCategory: (c: ListingCategory | 'all') => void }) {
   return (

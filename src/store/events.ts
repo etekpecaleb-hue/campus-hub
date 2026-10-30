@@ -43,7 +43,7 @@ export const useEvents = create<EventsState>((set) => ({
       eventId: 'football-final',
       tierId: 'open',
       qty: 1,
-      code: 'CVU-7Q4M-K92X',
+      code: 'RSU-7Q4M-K92X',
       holder: 'Tobi Adeyemi',
       total: 0,
       boughtAt: yesterday,
@@ -54,7 +54,7 @@ export const useEvents = create<EventsState>((set) => ({
 
   buy: (input) => {
     const id = `TK-${chunk(4)}`;
-    const ticket: Ticket = { ...input, id, code: `CVU-${id.slice(3)}-${chunk(4)}`, boughtAt: Date.now() };
+    const ticket: Ticket = { ...input, id, code: `RSU-${id.slice(3)}-${chunk(4)}`, boughtAt: Date.now() };
     set((s) => ({ tickets: [ticket, ...s.tickets] }));
     const event = eventById(input.eventId);
     useNotifications.getState().push({

@@ -19,7 +19,7 @@ export function TrendingCard({ onTag }: { onTag: (tag: string) => void }) {
   const t = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
-      <Text variant="h3">Trending at Crestview</Text>
+      <Text variant="h3">Trending at RSU</Text>
       {trending.map((tr, i) => (
         <Tap key={tr.tag} scaleTo={0.98} onPress={() => onTag(tr.tag)} style={styles.trendRow}>
           <Text style={[styles.rank, { color: i < 3 ? t.primary : t.textFaint }]}>{i + 1}</Text>

@@ -122,7 +122,7 @@ export default function FeedScreen() {
             <View style={styles.titleRow}>
               <View style={{ gap: 2 }}>
                 <Text variant="caption" color="textMuted">
-                  What’s happening at Crestview
+                  What’s happening at RSU
                 </Text>
                 <Text variant="display">Campus feed</Text>
               </View>
@@ -137,7 +137,7 @@ export default function FeedScreen() {
           </View>
         </ScrollView>
         {isWide && (
-          <SideRail id="feed" title="Trending at Crestview" icon="flame">
+          <SideRail id="feed" title="Trending at RSU" icon="flame">
             <HotNowCard onPress={() => onTag('#CultureNight')} />
             <TrendingCard onTag={onTag} />
             <FollowCard />

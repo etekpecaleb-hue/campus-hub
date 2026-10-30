@@ -1,5 +1,5 @@
 /**
- * Mock campus. Coordinates live in the illustrated map's 360×300 space.
+ * Launch campus: Rivers State University, Port Harcourt. Places and hostels are placeholders until we map the real campus. Coordinates live in the illustrated map's 360×300 space.
  * The main road runs horizontally at y = ROAD_Y; every place connects to it with a lane.
  */
 
@@ -17,9 +17,9 @@ export type Place = {
 };
 
 export const campus = {
-  name: 'Crestview University',
-  short: 'CVU',
-  city: 'Demo campus',
+  name: 'Rivers State University',
+  short: 'RSU',
+  city: 'Port Harcourt',
   /** Fallback when the user's location can't be looked up. Nigeria has no daylight saving. */
   timeZone: 'Africa/Lagos',
   utcOffsetMin: 60,
