@@ -25,7 +25,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
 import { MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, quote } from '@/lib/pricing';
-import { useCart, useCartDetails } from '@/store/cart';
+import { useCart, useCartDetails, useCarts } from '@/store/cart';
 import { useOrders, type PaymentMethod, type RunnerChoice } from '@/store/orders';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
@@ -35,8 +35,10 @@ export default function CheckoutScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop, width } = useLayout();
-  const params = useLocalSearchParams<{ preorder?: string }>();
-  const { vendor, items, count, subtotal } = useCartDetails();
+  // ?vendor= picks which store's cart to check out; without it, the cart last added to.
+  const params = useLocalSearchParams<{ preorder?: string; vendor?: string }>();
+  const { vendor, items, count, subtotal } = useCartDetails(params.vendor);
+  const carts = useCarts();
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
   const clear = useCart((s) => s.clear);
@@ -68,8 +70,19 @@ export default function CheckoutScreen() {
             Your cart is empty
           </Text>
           <Text color="textMuted" center>
-            Jollof, printing, chargers — everything on campus is a few taps away.
+            {carts.list.length ? 'Nothing in this cart — but you have items waiting at:' : 'Jollof, printing, chargers — everything on campus is a few taps away.'}
           </Text>
+          {carts.list.map((c) => (
+            <Button
+              key={c.vendor.id}
+              title={`${c.vendor.name} · ${c.count} item${c.count > 1 ? 's' : ''}`}
+              trailing={naira(c.subtotal)}
+              icon="bag-handle"
+              variant="secondary"
+              onPress={() => router.setParams({ vendor: c.vendor.id })}
+              style={{ alignSelf: 'center' }}
+            />
+          ))}
           <Button title="Browse the market" icon="storefront-outline" onPress={() => router.replace('/market')} style={{ alignSelf: 'center', marginTop: 8 }} />
         </View>
       </Screen>
@@ -98,7 +111,7 @@ export default function CheckoutScreen() {
       if (q.maxFreeDelivery) useSettings.getState().spendMaxDelivery();
       setStage('success');
       setTimeout(() => {
-        clear();
+        clear(vendor.id);
         router.replace({ pathname: '/order/[id]', params: { id, fresh: '1' } });
       }, 1300);
     }, 1700);
@@ -112,6 +125,27 @@ export default function CheckoutScreen() {
         {children}
       </ScrollView>
     );
+
+  // Several stores in your carts: each checks out as its own delivery, one at a time.
+  const cartSwitcher =
+    carts.list.length > 1 ? (
+      <View style={{ gap: 8 }}>
+        <Text variant="small" color="textMuted">
+          You have carts at {carts.list.length} stores — each one is its own delivery.
+        </Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {carts.list.map((c) => (
+            <Chip
+              key={c.vendor.id}
+              label={`${c.vendor.name} · ${c.count}`}
+              emoji={c.vendor.emoji}
+              selected={c.vendor.id === vendor.id}
+              onPress={() => router.setParams({ vendor: c.vendor.id })}
+            />
+          ))}
+        </ScrollView>
+      </View>
+    ) : null;
 
   const itemsCard = (
     <Card padded={false}>
@@ -128,7 +162,7 @@ export default function CheckoutScreen() {
                 {naira(l.price)} each
               </Text>
             </View>
-            <Stepper size="sm" value={l.qty} onIncrement={() => add(vendor.id, l.id)} onDecrement={() => decrement(l.id)} />
+            <Stepper size="sm" value={l.qty} onIncrement={() => add(vendor.id, l.id)} onDecrement={() => decrement(vendor.id, l.id)} />
           </View>
         </View>
       ))}
@@ -341,6 +375,7 @@ export default function CheckoutScreen() {
                   </Text>
                 </View>
               </View>
+              {cartSwitcher}
               {itemsCard}
               {upsell}
               {summary}
@@ -358,6 +393,7 @@ export default function CheckoutScreen() {
     <Screen>
       <Header title="Checkout" subtitle={`${vendor.name} · ${count} item${count > 1 ? 's' : ''}`} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        {cartSwitcher}
         <Animated.View entering={FadeInDown.duration(220)}>{itemsCard}</Animated.View>
         {fulfillmentSection}
         {whenSection}

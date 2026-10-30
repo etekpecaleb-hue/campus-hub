@@ -6,7 +6,7 @@ import { events } from '@/data/events';
 import { posts, type Post } from '@/data/feed';
 import { docs } from '@/data/library';
 import type { Listing } from '@/data/listings';
-import { vendors } from '@/data/vendors';
+import { isSoldOut, vendors } from '@/data/vendors';
 import { zonedDate } from '@/lib/clock';
 import { eventTiming } from '@/lib/events';
 import { compact, naira } from '@/lib/format';
@@ -15,8 +15,8 @@ import type { GradientName } from '@/theme/tokens';
 export type SearchKind = 'vendors' | 'dishes' | 'events' | 'listings' | 'communities' | 'people' | 'library' | 'posts';
 
 export const SEARCH_KINDS: { key: SearchKind; label: string; icon: IconName }[] = [
-  { key: 'vendors', label: 'Vendors', icon: 'storefront-outline' },
-  { key: 'dishes', label: 'Food & items', icon: 'fast-food-outline' },
+  { key: 'vendors', label: 'Stores', icon: 'storefront-outline' },
+  { key: 'dishes', label: 'Products & dishes', icon: 'bag-handle-outline' },
   { key: 'events', label: 'Events', icon: 'calendar-outline' },
   { key: 'listings', label: 'From students', icon: 'pricetag-outline' },
   { key: 'communities', label: 'Communities', icon: 'people-outline' },
@@ -67,15 +67,16 @@ export function searchAll(query: string, listings: Listing[], myPosts: Post[]): 
     const s = score(q, v.name, v.tagline, v.category, v.location);
     if (s) out.vendors.push({ kind: 'vendors', id: v.id, title: v.name, subtitle: `${v.tagline} · ${v.location}`, href: `/vendor/${v.id}`, photo: v.cover, emoji: v.emoji, gradient: v.gradient, score: s });
     for (const item of v.menu.flatMap((m) => m.items)) {
-      // Dishes only match on their own name — descriptions would flood the list.
-      const d = score(q, item.name);
+      // Products match on their name or brand — descriptions would flood the list.
+      const d = Math.max(score(q, item.name), item.brand && item.brand.toLowerCase().startsWith(q) ? 3 : 0);
       if (d >= 2) {
         out.dishes.push({
           kind: 'dishes',
           id: `${v.id}:${item.id}`,
           title: item.name,
-          subtitle: `${naira(item.price)} · ${v.name}${item.soldOut ? ' · sold out' : ''}`,
-          href: `/vendor/${v.id}`,
+          subtitle: `${naira(item.price)} · ${v.name}${isSoldOut(item) ? ' · sold out' : item.condition === 'uk-used' ? ' · UK-used' : ''}`,
+          href: `/product/${item.id}`,
+          photo: item.photos?.[0],
           emoji: item.emoji,
           gradient: v.gradient,
           score: d,
@@ -133,4 +134,4 @@ export function searchAll(query: string, listings: Listing[], myPosts: Post[]): 
   return out;
 }
 
-export const TRY_SEARCHING = ['jollof', 'CSC 305', 'printing', 'charger', 'hackathon', 'Amaka', 'laundry', 'dinner'];
+export const TRY_SEARCHING = ['jollof', 'iPhone', 'fan', 'CSC 305', 'charger', 'hackathon', 'Amaka', 'printing'];

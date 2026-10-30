@@ -10,17 +10,18 @@ import { Stepper } from '@/components/ui/stepper';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { naira } from '@/lib/format';
-import { useCart, useCartDetails } from '@/store/cart';
+import { useCart, useCartDetails, useCarts } from '@/store/cart';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-/** Always-visible cart for desktop pages (vendor storefront). */
+/** Always-visible cart for desktop store pages: this store's cart, plus any carts open at other stores. */
 export function CartPanel({ currentVendorId, preorder }: { currentVendorId?: string; preorder?: string }) {
   const t = useTheme();
-  const { vendor, items, count, subtotal } = useCartDetails();
+  const { vendor, items, count, subtotal } = useCartDetails(currentVendorId);
+  const carts = useCarts();
+  const others = carts.list.filter((c) => c.vendor.id !== vendor?.id);
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
-  const otherVendor = vendor && currentVendorId && vendor.id !== currentVendorId;
   const freeAt = vendor?.freeDeliveryOver;
 
   return (
@@ -37,21 +38,13 @@ export function CartPanel({ currentVendorId, preorder }: { currentVendorId?: str
       {count === 0 || !vendor ? (
         <View style={styles.empty}>
           <Text style={{ fontSize: 52 }}>🛍️</Text>
-          <Text variant="title">Your cart is empty</Text>
+          <Text variant="title">Nothing from this store yet</Text>
           <Text variant="small" color="textMuted" center>
-            Add something from the menu — it’ll show up here.
+            Add something — it’ll show up here.
           </Text>
         </View>
       ) : (
         <>
-          {otherVendor && (
-            <View style={[styles.notice, { backgroundColor: t.warningSoft }]}>
-              <Icon name="information-circle" size={16} color="warning" />
-              <Text variant="small" style={{ flex: 1 }}>
-                Your cart has items from <Text variant="smallStrong">{vendor.name}</Text>. Adding from here starts a new cart.
-              </Text>
-            </View>
-          )}
           <View style={styles.inline}>
             <ArtTile emoji={vendor.emoji} gradient={vendor.gradient} size={36} radius={11} />
             <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
@@ -69,7 +62,7 @@ export function CartPanel({ currentVendorId, preorder }: { currentVendorId?: str
                     {naira(l.price * l.qty)}
                   </Text>
                 </View>
-                <Stepper size="sm" value={l.qty} onIncrement={() => add(vendor.id, l.id)} onDecrement={() => decrement(l.id)} />
+                <Stepper size="sm" value={l.qty} onIncrement={() => add(vendor.id, l.id)} onDecrement={() => decrement(vendor.id, l.id)} />
               </Animated.View>
             ))}
           </ScrollView>
@@ -99,26 +92,43 @@ export function CartPanel({ currentVendorId, preorder }: { currentVendorId?: str
             icon="lock-closed"
             size="lg"
             full
-            onPress={() => router.push({ pathname: '/checkout', params: preorder ? { preorder } : {} })}
+            onPress={() => router.push({ pathname: '/checkout', params: preorder ? { preorder, vendor: vendor.id } : { vendor: vendor.id } })}
           />
-          {otherVendor && (
-            <Tap onPress={() => router.push(`/vendor/${vendor.id}`)} style={{ alignSelf: 'center' }}>
-              <Text variant="smallStrong" color="primary">
-                Back to {vendor.name}
-              </Text>
-            </Tap>
-          )}
         </>
+      )}
+
+      {others.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Divider />
+          <Text variant="caption" color="textMuted">
+            Your other carts · each is its own delivery
+          </Text>
+          {others.map((c) => (
+            <Tap
+              key={c.vendor.id}
+              scaleTo={0.98}
+              onPress={() => router.push({ pathname: '/checkout', params: { vendor: c.vendor.id } })}
+              style={[styles.other, { backgroundColor: t.surfaceAlt }]}>
+              <ArtTile emoji={c.vendor.emoji} gradient={c.vendor.gradient} size={30} radius={9} />
+              <Text variant="smallStrong" numberOfLines={1} style={{ flex: 1 }}>
+                {c.vendor.name} · {c.count}
+              </Text>
+              <Text variant="smallStrong">{naira(c.subtotal)}</Text>
+              <Icon name="chevron-forward" size={14} color="textMuted" />
+            </Tap>
+          ))}
+        </View>
       )}
     </View>
   );
 }
 
+
 const styles = StyleSheet.create({
   panel: { borderRadius: radius.xxl, borderWidth: StyleSheet.hairlineWidth, padding: 20, gap: 16 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 28 },
-  notice: { flexDirection: 'row', gap: 8, padding: 10, borderRadius: radius.md },
+  other: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: radius.md },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden' },

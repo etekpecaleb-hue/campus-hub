@@ -21,7 +21,7 @@ import { categories, products, vendors, type CategoryId, type Fulfillment, type 
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
-import { useCartDetails } from '@/store/cart';
+import { useCarts } from '@/store/cart';
 import { useListings } from '@/store/listings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -140,7 +140,7 @@ function MarketMobile({ tab, setTab }: TabProps) {
   const { filter, setFilter, query, setQuery, results, openCount } = useMarket();
   const shop = useShop(query);
   const students = useStudentMarket(query);
-  const cart = useCartDetails();
+  const cart = useCarts();
   const onStudents = tab === 'students';
   const seeStores = (dept: CategoryId) => {
     setFilter(dept);

@@ -48,10 +48,10 @@ export default function ProductScreen() {
   return isDesktop ? <ProductDesktop product={product} /> : <ProductMobile product={product} />;
 }
 
-/** Cart quantity for this item, and an add that respects stock and the one-store-per-cart rule. */
+/** Cart quantity for this item, and an add that respects stock. Each store keeps its own cart. */
 function useProductCart(product: Product) {
   const { item, vendor } = product;
-  const qty = useCart((s) => (s.vendorId === vendor.id ? (s.lines[item.id] ?? 0) : 0));
+  const qty = useCart((s) => s.carts[vendor.id]?.[item.id] ?? 0);
   const add = useCart((s) => s.add);
   const decrement = useCart((s) => s.decrement);
   const soldOut = isSoldOut(item);
@@ -62,10 +62,10 @@ function useProductCart(product: Product) {
       toast(`Only ${item.stock} in stock at ${vendor.name}`, '📦');
       return;
     }
-    const replaced = add(vendor.id, item.id);
-    toast(replaced ? `Started a new cart with ${vendor.name}` : `Added ${item.name}`, replaced ? '🛍️' : '✅');
+    const opened = add(vendor.id, item.id);
+    toast(opened ? `Added — new cart at ${vendor.name}. Each store is its own delivery` : `Added ${item.name}`, opened ? '🛍️' : '✅');
   };
-  return { qty, onAdd, onRemove: () => decrement(item.id), soldOut };
+  return { qty, onAdd, onRemove: () => decrement(vendor.id, item.id), soldOut };
 }
 
 const related = (product: Product) => {
@@ -245,7 +245,7 @@ function AddButton({ product, cart, full }: { product: Product; cart: ReturnType
     return (
       <View style={[styles.inline, { gap: 10 }, full && { alignSelf: 'stretch' }]}>
         <Stepper value={cart.qty} onIncrement={cart.onAdd} onDecrement={cart.onRemove} removable />
-        <Button title={`View cart · ${naira(product.item.price * cart.qty)}`} icon="bag-handle" variant="brand" size="lg" style={{ flex: 1 }} full onPress={() => router.push('/checkout')} />
+        <Button title={`View cart · ${naira(product.item.price * cart.qty)}`} icon="bag-handle" variant="brand" size="lg" style={{ flex: 1 }} full onPress={() => router.push({ pathname: '/checkout', params: { vendor: product.vendor.id } })} />
       </View>
     );
   }

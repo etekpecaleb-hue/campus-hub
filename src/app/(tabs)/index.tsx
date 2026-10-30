@@ -445,7 +445,7 @@ function ReorderCard() {
   if (!last || !vendor) return null;
 
   const reorder = () => {
-    useCart.getState().clear();
+    useCart.getState().clear(vendor.id);
     for (const line of last.lines) for (let i = 0; i < line.qty; i++) add(vendor.id, line.itemId);
     toast(`Added your usual from ${vendor.name}`, '🔁');
     router.push('/checkout');

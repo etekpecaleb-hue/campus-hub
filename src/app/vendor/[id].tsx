@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import Animated, {
   Extrapolation,
   FadeIn,
@@ -9,6 +9,7 @@ import Animated, {
   interpolate,
   SlideInDown,
   SlideOutDown,
+  useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
@@ -16,6 +17,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartPanel } from '@/components/cart-panel';
+import { ProductCard } from '@/components/market/product-card';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
 import { Chip } from '@/components/ui/chip';
@@ -31,7 +33,7 @@ import { VendorMeta } from '@/components/vendor-card';
 import { Grid } from '@/components/web/grid';
 import { SideRail } from '@/components/web/side-rail';
 import { me } from '@/data/user';
-import { categories, vendorById, type MenuItem, type Vendor } from '@/data/vendors';
+import { categories, isSoldOut, productById, shelfById, storeDepartments, vendorById, type Category, type MenuItem, type MenuSection, type Vendor } from '@/data/vendors';
 import { HoursList } from '@/components/hours-list';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
@@ -43,8 +45,45 @@ import { useTheme } from '@/theme/use-theme';
 
 const HERO = 270;
 
+/** Goods sections show as a photo grid of products; food and services keep their menu rows. */
+const isGoods = (section: MenuSection) => shelfById(section.shelf).dept.kind === 'shelf';
+
+/** A store selling in more than one department gets a small heading where each department starts. */
+function deptStarting(vendor: Vendor, index: number): Category | undefined {
+  if (storeDepartments(vendor).length < 2) return undefined;
+  const dept = shelfById(vendor.menu[index].shelf).dept;
+  return index === 0 || shelfById(vendor.menu[index - 1].shelf).dept.id !== dept.id ? dept : undefined;
+}
+
+type SectionEl = ComponentRef<typeof View>;
+
+/**
+ * Scrolls a section into view. On the web, onLayout only reports size changes, so a section's
+ * recorded position goes stale once the photo grids above it measure themselves — ask the DOM instead.
+ */
+function scrollToSection(el: SectionEl | null | undefined, fallback: () => void) {
+  // Instant, not smooth: calmer, and smooth scrolling stalls in background tabs.
+  if (Platform.OS === 'web' && el) (el as unknown as HTMLElement).scrollIntoView({ block: 'start' });
+  else fallback();
+}
+
+/** Leaves room for the phone's fading store-name bar when the browser scrolls a section into view. */
+const SCROLL_MARGIN = { scrollMarginTop: 84 } as unknown as ViewStyle;
+
+function DeptHead({ dept, inset }: { dept: Category; inset?: boolean }) {
+  return (
+    <View style={[styles.row, { gap: 8, marginBottom: 6 }, inset && { paddingHorizontal: 20 }]}>
+      <Text style={{ fontSize: 15 }}>{dept.emoji}</Text>
+      <Text variant="caption" color="primary">
+        {dept.title}
+      </Text>
+    </View>
+  );
+}
+
 export default function VendorScreen() {
-  const { id, preorder } = useLocalSearchParams<{ id: string; preorder?: string }>();
+  // ?shelf= opens the store at that shelf (from a product page or a market link).
+  const { id, preorder, shelf } = useLocalSearchParams<{ id: string; preorder?: string; shelf?: string }>();
   const found = vendorById(id);
   const { isDesktop } = useLayout();
   const statusOf = useOpenNow();
@@ -60,18 +99,31 @@ export default function VendorScreen() {
   const status = statusOf(found);
   const vendor = { ...found, isOpen: status.open, opensAt: status.opensAt };
   return isDesktop ? (
-    <VendorDesktop vendor={vendor} preorder={preorder} status={status} />
+    <VendorDesktop vendor={vendor} preorder={preorder} status={status} shelf={shelf} />
   ) : (
-    <VendorMobile vendor={vendor} preorder={preorder} status={status} />
+    <VendorMobile vendor={vendor} preorder={preorder} status={status} shelf={shelf} />
   );
 }
 
-function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?: string; status: OpenStatus }) {
+function VendorMobile({ vendor, preorder, status, shelf }: { vendor: Vendor; preorder?: string; status: OpenStatus; shelf?: string }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const y = useSharedValue(0);
   const [liked, setLiked] = useState(false);
-  const cart = useCartDetails();
+  const cart = useCartDetails(vendor.id);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const sectionTops = useRef<Record<string, number>>({});
+  const jumped = useRef(false);
+  const sectionRefs = useRef<Record<string, SectionEl | null>>({});
+  const jumpTo = (title: string) =>
+    scrollToSection(sectionRefs.current[title], () => scrollRef.current?.scrollTo({ y: (sectionTops.current[title] ?? 0) - 96, animated: true }));
+  const onSectionLayout = (section: MenuSection, top: number) => {
+    sectionTops.current[section.title] = top;
+    if (!jumped.current && section.shelf === shelf) {
+      jumped.current = true;
+      setTimeout(() => jumpTo(section.title), 300);
+    }
+  };
 
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => {
@@ -92,11 +144,12 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
     opacity: interpolate(y.value, [HERO - 140, HERO - 80], [0, 1], Extrapolation.CLAMP),
   }));
 
-  const showCartBar = cart.vendor?.id === vendor.id && cart.count > 0;
+  const showCartBar = cart.count > 0;
 
   return (
     <Screen noTopInset>
       <Animated.ScrollView
+        ref={scrollRef}
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
@@ -154,18 +207,46 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
           </Animated.View>
         )}
 
-        {vendor.menu.map((section, si) => (
-          <View key={section.title} style={{ marginTop: 26 }}>
-            <Text variant="h2" style={{ paddingHorizontal: 20, marginBottom: 6 }}>
-              {section.title}
-            </Text>
-            {section.items.map((item, ii) => (
-              <Animated.View key={item.id} entering={FadeInDown.delay(80 + (si * 3 + ii) * 40).duration(220)}>
-                <MenuRow vendor={vendor} item={item} qty={cart.vendor?.id === vendor.id ? (cart.items.find((l) => l.id === item.id)?.qty ?? 0) : 0} />
-              </Animated.View>
+        {vendor.menu.length > 2 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.jumpRow}>
+            {vendor.menu.map((section) => (
+              <Chip key={section.title} label={`${section.title} · ${section.items.length}`} onPress={() => jumpTo(section.title)} />
             ))}
-          </View>
-        ))}
+          </ScrollView>
+        )}
+
+        {vendor.menu.map((section, si) => {
+          const dept = deptStarting(vendor, si);
+          return (
+            <View
+              key={section.title}
+              ref={(el) => {
+                sectionRefs.current[section.title] = el;
+              }}
+              style={[{ marginTop: 26 }, SCROLL_MARGIN]}
+              onLayout={(e) => onSectionLayout(section, e.nativeEvent.layout.y)}>
+              {dept && <DeptHead dept={dept} inset />}
+              <Text variant="h2" style={{ paddingHorizontal: 20, marginBottom: isGoods(section) ? 12 : 6 }}>
+                {section.title}
+              </Text>
+              {isGoods(section) ? (
+                <View style={{ paddingHorizontal: 20 }}>
+                  <Grid minItemWidth={150} maxColumns={3} gap={12}>
+                    {section.items.map((item) => (
+                      <ProductCard key={item.id} product={productById(item.id)!} mediaHeight={130} showStore={false} />
+                    ))}
+                  </Grid>
+                </View>
+              ) : (
+                section.items.map((item, ii) => (
+                  <Animated.View key={item.id} entering={FadeInDown.delay(80 + (si * 3 + ii) * 40).duration(220)}>
+                    <MenuRow vendor={vendor} item={item} qty={cart.items.find((l) => l.id === item.id)?.qty ?? 0} />
+                  </Animated.View>
+                ))
+              )}
+            </View>
+          );
+        })}
       </Animated.ScrollView>
 
       {/* Solid header that fades in as the hero scrolls away */}
@@ -200,7 +281,7 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
           <Tap
             haptic
             scaleTo={0.97}
-            onPress={() => router.push({ pathname: '/checkout', params: preorder ? { preorder } : {} })}
+            onPress={() => router.push({ pathname: '/checkout', params: preorder ? { preorder, vendor: vendor.id } : { vendor: vendor.id } })}
             accessibilityRole="button"
             accessibilityLabel="View cart"
             style={[styles.cartBar, { backgroundColor: t.primary, shadowColor: t.primary }]}>
@@ -223,18 +304,29 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
 
 const PAGE_PAD_TOP = 24;
 
-function VendorDesktop({ vendor, preorder, status }: { vendor: Vendor; preorder?: string; status: OpenStatus }) {
+function VendorDesktop({ vendor, preorder, status, shelf }: { vendor: Vendor; preorder?: string; status: OpenStatus; shelf?: string }) {
   const t = useTheme();
-  const cart = useCartDetails();
+  const cart = useCartDetails(vendor.id);
   const [liked, setLiked] = useState(false);
   const { width } = useLayout();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const menuTop = useRef(0);
   const sectionTops = useRef<Record<string, number>>({});
   const category = categories.find((c) => c.id === vendor.category);
-  const qtyOf = (itemId: string) => (cart.vendor?.id === vendor.id ? (cart.items.find((l) => l.id === itemId)?.qty ?? 0) : 0);
+  const qtyOf = (itemId: string) => cart.items.find((l) => l.id === itemId)?.qty ?? 0;
+  const sectionRefs = useRef<Record<string, SectionEl | null>>({});
   const jumpTo = (title: string) =>
-    scrollRef.current?.scrollTo({ y: PAGE_PAD_TOP + menuTop.current + (sectionTops.current[title] ?? 0) - 12, animated: true });
+    scrollToSection(sectionRefs.current[title], () =>
+      scrollRef.current?.scrollTo({ y: PAGE_PAD_TOP + menuTop.current + (sectionTops.current[title] ?? 0) - 12, animated: true }),
+    );
+  const jumped = useRef(false);
+  const onSectionLayout = (section: MenuSection, top: number) => {
+    sectionTops.current[section.title] = top;
+    if (!jumped.current && section.shelf === shelf) {
+      jumped.current = true;
+      setTimeout(() => jumpTo(section.title), 300);
+    }
+  };
 
   return (
     <View style={desk.row}>
@@ -330,19 +422,34 @@ function VendorDesktop({ vendor, preorder, status }: { vendor: Vendor; preorder?
           </View>
 
           <View onLayout={(e) => (menuTop.current = e.nativeEvent.layout.y)} style={{ gap: 36 }}>
-            {vendor.menu.map((section) => (
-              <View
-                key={section.title}
-                onLayout={(e) => (sectionTops.current[section.title] = e.nativeEvent.layout.y)}
-                style={{ gap: 14 }}>
-                <Text variant="h2">{section.title}</Text>
-                <Grid minItemWidth={330} maxColumns={2} gap={16}>
-                  {section.items.map((item) => (
-                    <MenuRow key={item.id} card vendor={vendor} item={item} qty={qtyOf(item.id)} />
-                  ))}
-                </Grid>
-              </View>
-            ))}
+            {vendor.menu.map((section, si) => {
+              const dept = deptStarting(vendor, si);
+              return (
+                <View
+                  key={section.title}
+                  ref={(el) => {
+                    sectionRefs.current[section.title] = el;
+                  }}
+                  onLayout={(e) => onSectionLayout(section, e.nativeEvent.layout.y)}
+                  style={{ gap: 14 }}>
+                  {dept && <DeptHead dept={dept} />}
+                  <Text variant="h2">{section.title}</Text>
+                  {isGoods(section) ? (
+                    <Grid minItemWidth={200} maxColumns={4} gap={16}>
+                      {section.items.map((item) => (
+                        <ProductCard key={item.id} product={productById(item.id)!} mediaHeight={170} showStore={false} />
+                      ))}
+                    </Grid>
+                  ) : (
+                    <Grid minItemWidth={330} maxColumns={2} gap={16}>
+                      {section.items.map((item) => (
+                        <MenuRow key={item.id} card vendor={vendor} item={item} qty={qtyOf(item.id)} />
+                      ))}
+                    </Grid>
+                  )}
+                </View>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
@@ -359,15 +466,15 @@ function MenuRow({ vendor, item, qty, card }: { vendor: Vendor; item: MenuItem; 
   const decrement = useCart((s) => s.decrement);
 
   const onAdd = () => {
-    const replaced = add(vendor.id, item.id);
-    if (replaced) toast(`Started a new cart with ${vendor.name}`, '🛍️');
+    const opened = add(vendor.id, item.id);
+    if (opened) toast(`New cart at ${vendor.name} — each store is its own delivery`, '🛍️');
   };
 
   return (
     <View
       style={[
         card ? [styles.itemCard, { backgroundColor: t.surface }] : styles.item,
-        { borderColor: t.border, opacity: item.soldOut ? 0.5 : 1 },
+        { borderColor: t.border, opacity: isSoldOut(item) ? 0.5 : 1 },
       ]}>
       <View style={{ flex: 1, gap: 4 }}>
         {item.popular && <Badge label="Popular" tone="primary" icon="flame" />}
@@ -384,10 +491,10 @@ function MenuRow({ vendor, item, qty, card }: { vendor: Vendor; item: MenuItem; 
       <View style={{ alignItems: 'center' }}>
         <ArtTile emoji={item.emoji} gradient={vendor.gradient} size={88} radius={22} emojiScale={0.48} />
         <View style={{ marginTop: -18, minHeight: 36, justifyContent: 'center' }}>
-          {item.soldOut ? (
+          {isSoldOut(item) ? (
             <Badge label="Sold out" tone="inverse" />
           ) : qty > 0 ? (
-            <Stepper size="sm" value={qty} onIncrement={onAdd} onDecrement={() => decrement(item.id)} />
+            <Stepper size="sm" value={qty} onIncrement={onAdd} onDecrement={() => decrement(vendor.id, item.id)} />
           ) : (
             <Tap
               haptic
@@ -421,6 +528,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  jumpRow: { paddingHorizontal: 20, gap: 8, marginTop: 20 },
   promo: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md, marginTop: 4 },
   preorder: {
     flexDirection: 'row',

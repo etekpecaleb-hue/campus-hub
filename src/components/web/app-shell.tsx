@@ -18,7 +18,7 @@ import { mySpaces } from '@/data/social';
 import { me } from '@/data/user';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
-import { useCartDetails } from '@/store/cart';
+import { useCarts } from '@/store/cart';
 import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder, useOrders } from '@/store/orders';
@@ -246,7 +246,7 @@ function Sidebar() {
 function TopBar() {
   const t = useTheme();
   const { width } = useLayout();
-  const cart = useCartDetails();
+  const cart = useCarts();
   const dataSaver = useSettings((s) => s.dataSaver);
   const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
   const unread = useUnreadNotifications();
@@ -321,7 +321,7 @@ function TopBar() {
         style={[styles.pillBtn, { backgroundColor: cart.count ? t.primary : t.surface, borderColor: cart.count ? t.primary : t.border }]}>
         <Icon name="bag-handle" size={17} tint={cart.count ? t.onPrimary : t.text} />
         <Text variant="smallStrong" style={{ color: cart.count ? t.onPrimary : t.text }}>
-          {cart.count ? `${cart.count} · ${naira(cart.subtotal)}` : 'Cart'}
+          {cart.list.length > 1 ? `${cart.count} · ${cart.list.length} stores` : cart.list.length ? `${cart.count} · ${naira(cart.list[0].subtotal)}` : 'Cart'}
         </Text>
       </Tap>
     </View>
