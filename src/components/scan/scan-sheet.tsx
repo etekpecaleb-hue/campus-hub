@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QrCode } from '@/components/events/qr-code';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { Glass } from '@/components/ui/glass';
 import { CircleButton } from '@/components/ui/layout';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
@@ -69,7 +70,8 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
         <Tap style={StyleSheet.absoluteFill} onPress={onClose} scaleTo={1} accessibilityLabel="Close" />
         <Animated.View
           entering={SlideInDown.springify().damping(20)}
-          style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
+          <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
           <View style={styles.between}>
             <Text variant="h2" style={{ flex: 1 }}>
               {title}
@@ -146,7 +148,7 @@ const cornerStyle = StyleSheet.create({
 
 const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 60 },
-  sheet: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 20, gap: 14 },
+  sheet: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 20, gap: 14, overflow: 'hidden' },
   sheetDesk: { width: 440, borderRadius: radius.xxl },
   between: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   viewfinder: { width: VIEW, height: VIEW, alignSelf: 'center', borderRadius: radius.xl, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

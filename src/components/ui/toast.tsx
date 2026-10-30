@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
 import { radius } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
 
+import { Glass } from './glass';
 import { Text } from './text';
 
 type ToastState = {
@@ -26,7 +26,6 @@ export function toast(message: string, emoji?: string) {
 }
 
 export function ToastHost() {
-  const t = useTheme();
   const insets = useSafeAreaInsets();
   const current = useToast((s) => s.toast);
   const hide = useToast((s) => s.hide);
@@ -44,11 +43,13 @@ export function ToastHost() {
           key={current.id}
           entering={SlideInUp.springify().damping(16)}
           exiting={FadeOutUp.duration(200)}
-          style={[styles.toast, { backgroundColor: t.inverse }]}>
-          {current.emoji && <RNText style={styles.emoji}>{current.emoji}</RNText>}
-          <Text variant="smallStrong" style={{ color: t.onInverse }}>
-            {current.message}
-          </Text>
+          style={styles.toastWrap}>
+          <Glass variant="ink" style={styles.toast}>
+            {current.emoji && <RNText style={styles.emoji}>{current.emoji}</RNText>}
+            <Text variant="smallStrong" style={{ color: '#fff', flexShrink: 1 }}>
+              {current.message}
+            </Text>
+          </Glass>
         </Animated.View>
       )}
     </View>
@@ -57,6 +58,7 @@ export function ToastHost() {
 
 const styles = StyleSheet.create({
   host: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 100 },
+  toastWrap: { maxWidth: '90%' },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -64,7 +66,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: radius.pill,
-    maxWidth: '90%',
   },
   emoji: { fontSize: 16 },
 });

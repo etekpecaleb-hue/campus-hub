@@ -10,6 +10,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Glass } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { CircleButton, Divider, Header, Screen } from '@/components/ui/layout';
 import { Photo } from '@/components/ui/photo';
@@ -244,7 +245,8 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
   const checkout = buying && (
     <Animated.View entering={FadeIn.duration(150)} style={[styles.scrim, { backgroundColor: t.overlay }, isDesktop && { justifyContent: 'center', alignItems: 'center' }]}>
       <Tap style={StyleSheet.absoluteFill} onPress={() => setBuying(false)} scaleTo={1} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
+      <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
+        <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <View style={styles.between}>
           <Text variant="h2">Buy safely</Text>
           <CircleButton icon="close" label="Close" onPress={() => setBuying(false)} />
@@ -386,7 +388,7 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   reserved: { borderRadius: radius.xxl, padding: 20, gap: 10, alignItems: 'center' },
   scrim: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 40 },
-  sheet: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 20, gap: 14 },
+  sheet: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 20, gap: 14, overflow: 'hidden' },
   sheetDesk: { width: 480, borderRadius: radius.xxl },
   desk: { width: '100%', maxWidth: 1120, alignSelf: 'center', gap: 28 },
   deskTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

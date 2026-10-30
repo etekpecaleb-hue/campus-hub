@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Glass } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
@@ -18,7 +19,7 @@ type PillTabBarProps = BottomTabBarProps & {
   hidden?: Set<string>;
 };
 
-/** Floating pill tab bar for phones; the active tab grows into a gradient pill with its label. */
+/** Floating glass tab bar for phones; the active tab grows into a gradient pill with its label. */
 export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, badges = {}, hidden }: PillTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -29,7 +30,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 14) }]}>
-      <View style={[styles.bar, { backgroundColor: t.surface, borderColor: t.border, shadowColor: t.shadow }]}>
+      <Glass style={[styles.bar, { shadowColor: t.shadow }]}>
         {state.routes.map((route, index) => {
           if (hidden?.has(route.name)) return null;
           const focused = state.index === index;
@@ -72,7 +73,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
             </Tap>
           );
         })}
-      </View>
+      </Glass>
     </View>
   );
 }

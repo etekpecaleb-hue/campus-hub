@@ -3,6 +3,7 @@ import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
 import { ChatAvatar, chatTitle } from '@/components/chat/chat-list';
 import { Button } from '@/components/ui/button';
+import { Glass } from '@/components/ui/glass';
 import { Icon } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
@@ -18,7 +19,8 @@ export function ChatPicker({ title, onPick, onClose }: { title: string; onPick: 
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.sheet, { backgroundColor: t.surface }]}>
+      <Animated.View entering={FadeInUp.springify().damping(18)} style={styles.sheet}>
+        <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <View style={styles.head}>
           <Text variant="h3" style={{ flex: 1 }}>
             {title}
@@ -46,7 +48,7 @@ export function ChatPicker({ title, onPick, onClose }: { title: string; onPick: 
 
 const styles = StyleSheet.create({
   wrap: { justifyContent: 'flex-end', alignItems: 'center', zIndex: 40 },
-  sheet: { width: '100%', maxWidth: 560, maxHeight: '75%', borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 18, gap: 10 },
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '75%', borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 18, gap: 10, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 6, borderRadius: radius.md },
 });

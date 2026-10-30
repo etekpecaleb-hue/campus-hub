@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { AmbientGlow, WEB_BLUR } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PulseDot } from '@/components/ui/pulse-dot';
 import { Tap } from '@/components/ui/tap';
@@ -80,6 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const studentShell = isDesktop && !FULL_SCREEN.some((p) => pathname.startsWith(p));
   return (
     <View style={[styles.fill, studentShell && styles.row, { backgroundColor: t.background }]}>
+      {studentShell && <AmbientGlow />}
       {studentShell && <Sidebar />}
       <View style={styles.fill}>
         {studentShell && <TopBar />}
@@ -118,7 +120,7 @@ function Sidebar() {
   );
 
   return (
-    <Animated.View style={[styles.sidebar, animatedWidth, { backgroundColor: t.surface, borderColor: t.border }]}>
+    <Animated.View style={[styles.sidebar, animatedWidth, WEB_BLUR, { backgroundColor: t.glass, borderColor: t.glassBorder }]}>
       <ScrollView contentContainerStyle={[styles.sideScroll, !expanded && { alignItems: 'center' }]} showsVerticalScrollIndicator={false}>
         <View style={[styles.brandRow, !expanded && { flexDirection: 'column', gap: 10 }]}>
           <Tap onPress={() => router.navigate('/')} scaleTo={0.98} style={styles.brand} accessibilityLabel="Campus Hub home">
@@ -259,9 +261,9 @@ function TopBar() {
   };
 
   return (
-    <View style={[styles.topbar, { borderColor: t.border, backgroundColor: t.background }]}>
+    <View style={[styles.topbar, WEB_BLUR, { borderColor: t.glassBorder, backgroundColor: t.glass }]}>
       {/* The search page has its own big box; two would compete. */}
-      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }, pathname === '/search' && { opacity: 0, pointerEvents: 'none' }]}>
+      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.glassBorder }, pathname === '/search' && { opacity: 0, pointerEvents: 'none' }]}>
         <Icon name="search" size={18} color="textMuted" />
         <TextInput
           value={query}
@@ -280,7 +282,7 @@ function TopBar() {
       </View>
 
       {width >= 1180 && (
-        <View style={[styles.location, { backgroundColor: t.surface, borderColor: t.border }]}>
+        <View style={[styles.location, { backgroundColor: t.surface, borderColor: t.glassBorder }]}>
           <Icon name="location" size={14} color="primary" />
           <Text variant="smallStrong">{hostel.name}</Text>
           <Text variant="small" color="textMuted">
@@ -295,7 +297,7 @@ function TopBar() {
           toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
         }}
         accessibilityLabel="Toggle Data Saver"
-        style={[styles.pillBtn, { marginLeft: 'auto', backgroundColor: dataSaver ? t.successSoft : t.surface, borderColor: t.border }]}>
+        style={[styles.pillBtn, { marginLeft: 'auto', backgroundColor: dataSaver ? t.successSoft : t.surface, borderColor: t.glassBorder }]}>
         <Icon name={dataSaver ? 'leaf' : 'leaf-outline'} size={17} color={dataSaver ? 'success' : 'text'} />
         <Text variant="smallStrong" color={dataSaver ? 'success' : 'text'}>
           {dataSaver ? 'Data Saver on' : 'Data Saver'}

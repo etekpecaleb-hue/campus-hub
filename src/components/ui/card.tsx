@@ -6,13 +6,14 @@ import { useTheme } from '@/theme/use-theme';
 
 type Props = { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean };
 
+/** Frosted card: a translucent fill that picks up the ambient glow behind the screen. */
 export function Card({ children, style, padded = true }: Props) {
   const t = useTheme();
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: t.surface, borderColor: t.border },
+        { backgroundColor: t.surface, borderColor: t.glassBorder },
         padded && styles.padded,
         style,
       ]}>

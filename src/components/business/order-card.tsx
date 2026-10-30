@@ -8,6 +8,7 @@ import { RunnerAvatar, RunnerBadge, RunnerStats } from '@/components/runners/run
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Glass } from '@/components/ui/glass';
 import { Icon } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
@@ -193,7 +194,8 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
     return (
       <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: t.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.sheet, { backgroundColor: t.surface }]}>
+        <Animated.View entering={FadeInUp.springify().damping(18)} style={styles.sheet}>
+          <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
           <Text variant="h2">Hand to runner</Text>
           <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
             <RunnerAvatar runner={runner} size={44} />
@@ -245,7 +247,8 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.sheet, { backgroundColor: t.surface }]}>
+      <Animated.View entering={FadeInUp.springify().damping(18)} style={styles.sheet}>
+        <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <Text variant="h2">Confirm pickup</Text>
         <Text color="textMuted">
           Ask {order.customer.name} for the 4-digit code on their screen. Entering it releases {net} to your balance.
@@ -293,7 +296,7 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.md },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   overlay: { alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 50 },
-  sheet: { width: '100%', maxWidth: 440, borderRadius: radius.xxl, padding: 24, gap: 14 },
+  sheet: { width: '100%', maxWidth: 440, borderRadius: radius.xxl, padding: 24, gap: 14, overflow: 'hidden' },
   code: {
     height: 72,
     borderRadius: radius.xl,

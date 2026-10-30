@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
+import { AmbientGlow, Glass } from './glass';
 import { Icon, type IconName } from './icon';
 import { Tap } from './tap';
 import { Text } from './text';
@@ -15,6 +16,7 @@ export function Screen({ children, style, noTopInset }: { children?: ReactNode; 
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { backgroundColor: t.background, paddingTop: noTopInset ? 0 : insets.top }, style]}>
+      <AmbientGlow />
       {children}
     </View>
   );
@@ -40,12 +42,8 @@ export function CircleButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[
-        styles.circle,
-        variant === 'glass'
-          ? { backgroundColor: 'rgba(255,255,255,0.9)' }
-          : { backgroundColor: t.surface, borderColor: t.border, borderWidth: StyleSheet.hairlineWidth },
-      ]}>
+      style={[styles.circle, variant === 'glass' && { backgroundColor: 'rgba(255,255,255,0.9)' }]}>
+      {variant === 'surface' && <Glass style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />}
       <Icon name={icon} size={20} tint={variant === 'glass' ? '#0D0C1D' : t.text} />
       {dot && <View style={[styles.dot, { backgroundColor: t.primary, borderColor: t.surface }]} />}
     </Tap>

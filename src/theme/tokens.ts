@@ -6,6 +6,15 @@
  * Volt lime is the single small accent, reserved for "live", "new" and premium moments.
  */
 
+import { Platform } from 'react-native';
+
+/**
+ * Frosted surfaces on the web and iPhone: cards and lists let the ambient glow through.
+ * Android keeps solid surfaces — translucent views with elevation shadows render muddy there,
+ * and layered transparency is costly on the budget phones many students carry.
+ */
+const frosted = Platform.OS !== 'android';
+
 export const palette = {
   ember: '#FF5A1F',
   emberDeep: '#E2430A',
@@ -23,7 +32,9 @@ export const palette = {
 
 const light = {
   background: palette.paper,
-  surface: '#FFFFFF',
+  surface: frosted ? 'rgba(255,255,255,0.74)' : '#FFFFFF',
+  /** Always opaque — for menus and popovers that sit on top of other content. */
+  surfaceSolid: '#FFFFFF',
   surfaceAlt: '#F1ECE4',
   surfaceSunken: '#EAE3D8',
   border: '#E6DFD3',
@@ -54,11 +65,21 @@ const light = {
   mapRoad: '#FFFFFF',
   mapBuilding: '#E2D6C4',
   mapWater: '#FFD9C4',
+  /**
+   * Glass for floating chrome (see `Glass`). `glass` is the see-through fill where the web blurs
+   * behind it; `glassThick` is the same material without live blur (Android, older iPhones) or under
+   * lots of text. The top edge catches the light.
+   */
+  glass: 'rgba(255,255,255,0.56)',
+  glassThick: 'rgba(255,255,255,0.9)',
+  glassBorder: 'rgba(13,12,29,0.07)',
+  glassHighlight: 'rgba(255,255,255,0.95)',
 };
 
 const dark: typeof light = {
   background: '#0C0A12',
-  surface: '#17131D',
+  surface: frosted ? 'rgba(34,27,42,0.62)' : '#17131D',
+  surfaceSolid: '#17131D',
   surfaceAlt: '#211B28',
   surfaceSunken: '#110D16',
   border: '#2C2433',
@@ -88,6 +109,10 @@ const dark: typeof light = {
   mapRoad: '#2E2533',
   mapBuilding: '#33293A',
   mapWater: '#3A1D17',
+  glass: 'rgba(30,24,37,0.52)',
+  glassThick: 'rgba(30,24,37,0.92)',
+  glassBorder: 'rgba(255,255,255,0.07)',
+  glassHighlight: 'rgba(255,255,255,0.16)',
 };
 
 export const themes = { light, dark };

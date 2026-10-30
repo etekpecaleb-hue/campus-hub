@@ -40,7 +40,7 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     label: 'Runner',
     icon: 'bicycle',
     title: 'Runner portal',
-    detail: 'Delivery jobs, codes at the door and your wallet',
+    detail: 'Delivery jobs, seal scans and your wallet',
     join: { label: 'Not running yet? Apply to be a runner', href: '/join/runner' },
   },
 };

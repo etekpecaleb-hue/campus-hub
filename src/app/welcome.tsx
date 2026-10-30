@@ -216,7 +216,7 @@ function HeroVisual({ compact }: { compact: boolean }) {
         <View style={styles.inline}>
           <Icon name="lock-open" size={16} tint="#0D0C1D" />
           <Text variant="smallStrong" style={{ color: '#0D0C1D' }}>
-            Code confirmed · vendor & runner paid
+            Seal scanned · vendor & runner paid
           </Text>
         </View>
       </Animated.View>
@@ -227,7 +227,7 @@ function HeroVisual({ compact }: { compact: boolean }) {
 const PORTAL_CARDS: { portal: Portal; title: string; detail: string; icon: IconName; join: { label: string; href: Href } }[] = [
   { portal: 'student', title: 'Student portal', detail: 'Orders, chats, events, tickets & the library', icon: 'school', join: { label: 'New? Join free', href: '/onboarding' } },
   { portal: 'vendor', title: 'Vendor portal', detail: 'Live orders, menu, hours, ads & payouts', icon: 'storefront', join: { label: 'Not a vendor? Apply', href: '/join/vendor' } },
-  { portal: 'runner', title: 'Runner portal', detail: 'Delivery jobs, codes at the door & wallet', icon: 'bicycle', join: { label: 'Not a runner? Apply', href: '/join/runner' } },
+  { portal: 'runner', title: 'Runner portal', detail: 'Delivery jobs, seal scans & wallet', icon: 'bicycle', join: { label: 'Not a runner? Apply', href: '/join/runner' } },
 ];
 
 /** The three portal log-ins, floating over the bottom of the hero so they're the first thing you see. */

@@ -9,6 +9,7 @@ import { PlanCard } from '@/components/plans/plan-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Glass } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { CircleButton, Divider, Header, Screen } from '@/components/ui/layout';
 import { Segmented } from '@/components/ui/segmented';
@@ -322,7 +323,8 @@ function PlanCheckout({ target, billing, onClose }: { target: PlanInfo; billing:
       <Tap style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" scaleTo={1} />
       <Animated.View
         entering={SlideInDown.springify().damping(20)}
-        style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
+        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
+        <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <View style={styles.between}>
           <Text variant="h2">{downgrade ? 'Switch to Free?' : `Get Hub ${target.name}`}</Text>
           <CircleButton icon="close" label="Close" onPress={onClose} />
@@ -387,7 +389,7 @@ const styles = StyleSheet.create({
   faqQ: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   faqA: { paddingHorizontal: 16, paddingBottom: 16, marginTop: -6 },
   scrim: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 40 },
-  sheet: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 20, gap: 16 },
+  sheet: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 20, gap: 16, overflow: 'hidden' },
   sheetDesk: { width: 460, borderRadius: radius.xxl },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg },
 });

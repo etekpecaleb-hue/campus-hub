@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatAvatar, chatTitle, formatChatTime, messageSummary, StatusTicks } from '@/components/chat/chat-list';
 import { BookCover } from '@/components/library/book-cover';
 import { Button } from '@/components/ui/button';
+import { WEB_BLUR } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { CircleButton } from '@/components/ui/layout';
 import { Photo } from '@/components/ui/photo';
@@ -256,7 +257,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             </Animated.View>
           )}
           {attachOpen && (
-            <Animated.View entering={FadeInUp.duration(180)} style={[styles.attachMenu, { backgroundColor: t.surface, borderColor: t.border, shadowColor: t.shadow }]}>
+            <Animated.View entering={FadeInUp.duration(180)} style={[styles.attachMenu, WEB_BLUR, { backgroundColor: t.glassThick, borderColor: t.glassBorder, shadowColor: t.shadow }]}>
               {attach.map((a) => (
                 <Tap
                   key={a.label}
@@ -354,7 +355,7 @@ function Bubble({
   return (
     <View style={[styles.bubbleRow, mine ? styles.rowMine : styles.rowTheirs]}>
       {focused && (
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.reactBar, { backgroundColor: t.surface, borderColor: t.border, shadowColor: t.shadow }]}>
+        <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.reactBar, WEB_BLUR, { backgroundColor: t.glassThick, borderColor: t.glassBorder, shadowColor: t.shadow }]}>
           {REACTIONS.map((e) => (
             <Tap key={e} scaleTo={0.8} onPress={() => onReact(e)} accessibilityLabel={`React ${e}`}>
               <Text style={{ fontSize: 22 }}>{e}</Text>
