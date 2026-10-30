@@ -52,7 +52,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
               style={styles.item}>
-              <Animated.View layout={LinearTransition.springify().damping(18).stiffness(180)} style={styles.pill}>
+              <Animated.View layout={LinearTransition.duration(220)} style={styles.pill}>
                 {focused && (
                   <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
                 )}

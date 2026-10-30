@@ -69,7 +69,7 @@ export default function BusinessOverview() {
       </Grid>
 
       <Grid minItemWidth={380} maxColumns={2} gap={16}>
-        <Animated.View entering={FadeInDown.springify().damping(18)}>
+        <Animated.View entering={FadeInDown.duration(220)}>
           <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.live}>
             <View style={[styles.glow, { backgroundColor: palette.ember, width: 260, height: 260, right: -80, top: -120, opacity: 0.45 }]} />
             <Stripes color="rgba(255,255,255,0.045)" />

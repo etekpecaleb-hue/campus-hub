@@ -1,11 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-const SPRING = { damping: 16, stiffness: 420, mass: 0.6 };
+/** Short eased timings, no springs: a press should feel solid, never bouncy. */
+const PRESS = { duration: 110, easing: Easing.out(Easing.quad) };
+const RELEASE = { duration: 160, easing: Easing.out(Easing.quad) };
 const isWeb = Platform.OS === 'web';
 
 type Props = Omit<PressableProps, 'style' | 'children'> & {
@@ -18,11 +20,11 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   hoverLift?: boolean;
 };
 
-/** Pressable with a springy press-down — the basic "feel" of every tappable thing. */
+/** Pressable with a gentle press-down — the basic "feel" of every tappable thing. */
 export function Tap({
   style,
   children,
-  scaleTo = 0.96,
+  scaleTo = 0.98,
   haptic = false,
   hoverLift = false,
   onPressIn,
@@ -42,11 +44,11 @@ export function Tap({
     <AnimatedPressable
       {...rest}
       onPressIn={(e) => {
-        scale.set(withSpring(scaleTo, SPRING));
+        scale.set(withTiming(scaleTo, PRESS));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        scale.set(withSpring(1, SPRING));
+        scale.set(withTiming(1, RELEASE));
         onPressOut?.(e);
       }}
       onPress={(e) => {
@@ -54,11 +56,11 @@ export function Tap({
         onPress?.(e);
       }}
       onHoverIn={(e) => {
-        if (hoverLift) lift.set(withSpring(1, SPRING));
+        if (hoverLift) lift.set(withTiming(1, RELEASE));
         onHoverIn?.(e);
       }}
       onHoverOut={(e) => {
-        if (hoverLift) lift.set(withSpring(0, SPRING));
+        if (hoverLift) lift.set(withTiming(0, RELEASE));
         onHoverOut?.(e);
       }}
       style={[isWeb && onPress && !rest.disabled ? { cursor: 'pointer' } : null, style, animated]}>

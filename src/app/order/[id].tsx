@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { CampusMap } from '@/components/campus-map';
 import { RunnerAvatar, RunnerBadge, RunnerOffers, RunnerStats } from '@/components/runners/runner-ui';
@@ -118,8 +118,8 @@ export default function OrderScreen() {
 
   const successBanner =
     fresh === '1' && !done && !refunded ? (
-      <Animated.View entering={FadeInDown.springify().damping(14)} style={[styles.success, { backgroundColor: t.successSoft }]}>
-        <Animated.Text entering={ZoomIn.delay(150).springify().damping(8)} style={{ fontSize: 26 }}>
+      <Animated.View entering={FadeInDown.duration(220)} style={[styles.success, { backgroundColor: t.successSoft }]}>
+        <Animated.Text entering={FadeIn.delay(150).duration(220)} style={{ fontSize: 26 }}>
           🎉
         </Animated.Text>
         <View style={{ flex: 1 }}>
@@ -340,7 +340,7 @@ function etaLabel(order: Order) {
 function RunnerCard({ runner }: { runner: RunnerProfile }) {
   const openDm = useChats((s) => s.openDm);
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition}>
+    <Animated.View entering={FadeInDown.duration(220)} layout={LinearTransition}>
       <Card style={styles.riderCard}>
         <RunnerAvatar runner={runner} size={50} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -381,7 +381,7 @@ function DoorCard({ order }: { order: Order }) {
 
   if (!arrived) {
     return (
-      <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
+      <Animated.View entering={FadeInDown.delay(100).duration(220)}>
         <Card style={styles.sealCard}>
           <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
             <Icon name="shield-checkmark" size={24} color="success" />
@@ -401,7 +401,7 @@ function DoorCard({ order }: { order: Order }) {
   }
 
   return (
-    <Animated.View entering={ZoomIn.springify().damping(16)}>
+    <Animated.View entering={FadeIn.duration(220)}>
       <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.door}>
         <Stripes color="rgba(255,255,255,0.08)" />
         {checking ? (
@@ -484,7 +484,7 @@ function RefundCard({ order }: { order: Order }) {
   const t = useTheme();
   const vendor = vendorById(order.vendorId)!;
   return (
-    <Animated.View entering={FadeInDown.springify().damping(16)}>
+    <Animated.View entering={FadeInDown.duration(220)}>
       <Card style={{ gap: 12, borderColor: t.success, borderWidth: 1.5 }}>
         <View style={styles.inline}>
           <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
@@ -522,7 +522,7 @@ function RefundCard({ order }: { order: Order }) {
 function CodeCard({ order }: { order: Order }) {
   const t = useTheme();
   return (
-    <Animated.View entering={FadeInDown.delay(100).springify().damping(18)}>
+    <Animated.View entering={FadeInDown.delay(100).duration(220)}>
       <View style={[styles.code, { backgroundColor: t.inverse }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="caption" style={{ color: t.accent }}>
@@ -534,7 +534,7 @@ function CodeCard({ order }: { order: Order }) {
         </View>
         <View style={styles.digits}>
           {order.code.split('').map((d, i) => (
-            <Animated.View key={i} entering={ZoomIn.delay(200 + i * 90).springify().damping(10)} style={[styles.digit, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
+            <Animated.View key={i} entering={FadeIn.delay(200 + i * 90).duration(220)} style={[styles.digit, { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
               <Text style={{ fontFamily: fonts.display, fontSize: 24, color: t.onInverse }}>{d}</Text>
             </Animated.View>
           ))}
@@ -564,7 +564,7 @@ function TimelineStep({ order, step, index, last }: { order: Order; step: Order[
             !isDone && !isCurrent && { borderColor: t.border, backgroundColor: t.surface },
           ]}>
           {isDone ? (
-            <Animated.View entering={ZoomIn.springify()}>
+            <Animated.View entering={FadeIn.duration(220)}>
               <Icon name="checkmark" size={15} tint="#fff" />
             </Animated.View>
           ) : (
@@ -617,7 +617,7 @@ function RateCard({ order }: { order: Order }) {
   const [tags, setTags] = useState<string[]>(order.runnerTags ?? []);
 
   return (
-    <Animated.View entering={FadeInDown.springify().damping(16)} style={{ gap: 12 }}>
+    <Animated.View entering={FadeInDown.duration(220)} style={{ gap: 12 }}>
       <Card style={{ alignItems: 'center', gap: 10 }}>
         <Text variant="h3">{order.rating ? 'Thanks for rating!' : `How was ${vendor.name}?`}</Text>
         <Stars

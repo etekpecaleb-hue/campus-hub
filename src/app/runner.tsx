@@ -195,7 +195,7 @@ function ActiveJob() {
   };
 
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition} style={[styles.active, { backgroundColor: t.surface, borderColor: t.primary }]}>
+    <Animated.View entering={FadeInDown.duration(220)} layout={LinearTransition} style={[styles.active, { backgroundColor: t.surface, borderColor: t.primary }]}>
       <View style={styles.between}>
         <Badge label={stage === 'to_pickup' ? 'Step 1 · Pick up' : 'Step 2 · Deliver'} tone="primary" icon={stage === 'to_pickup' ? 'storefront' : 'navigate'} />
         <Text variant="smallStrong" color="success">
@@ -382,7 +382,7 @@ function JobRow({ job, index, offered, disabled, onOffer }: { job: RunnerJob; in
   const first = job.student.split(' ')[0];
   return (
     <Animated.View
-      entering={FadeInDown.delay(index * 50).springify().damping(18)}
+      entering={FadeInDown.delay(index * 50).duration(220)}
       layout={LinearTransition}
       style={[styles.job, { backgroundColor: offered ? t.primarySoft : t.surface, borderColor: offered ? t.primary : t.border }]}>
       <ArtTile emoji={vendor?.emoji ?? '🛍️'} gradient={vendor?.gradient ?? 'ember'} size={48} radius={14} />

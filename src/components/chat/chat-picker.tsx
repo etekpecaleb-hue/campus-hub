@@ -19,7 +19,7 @@ export function ChatPicker({ title, onPick, onClose }: { title: string; onPick: 
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View entering={FadeInUp.springify().damping(18)} style={styles.sheet}>
+      <Animated.View entering={FadeInUp.duration(220)} style={styles.sheet}>
         <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <View style={styles.head}>
           <Text variant="h3" style={{ flex: 1 }}>

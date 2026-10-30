@@ -77,7 +77,7 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
 
   return (
     <>
-      <Animated.View entering={FadeInDown.springify().damping(18)} style={[styles.hero, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <Animated.View entering={FadeInDown.duration(220)} style={[styles.hero, { backgroundColor: t.surface, borderColor: t.border }]}>
         <Tap onPress={() => toast('Profile photo opens full screen', '🖼️')} scaleTo={0.97} accessibilityLabel="View profile photo">
           <Avatar photo={chat.photo ?? person?.avatar} initials={person?.initials ?? '?'} size={112} gradient="flame" ring={!!chat.online} />
         </Tap>
@@ -207,7 +207,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
 
   return (
     <>
-      <Animated.View entering={FadeInDown.springify().damping(18)} style={[styles.hero, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <Animated.View entering={FadeInDown.duration(220)} style={[styles.hero, { backgroundColor: t.surface, borderColor: t.border }]}>
         <ChatAvatar chat={chat} size={112} />
         <Text style={[styles.name, { color: t.text }]}>{chatTitle(chat)}</Text>
         <Text color="textMuted">

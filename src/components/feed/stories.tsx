@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
@@ -71,7 +71,7 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={styles.viewer}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close story" />
-      <Animated.View key={story.id} entering={ZoomIn.springify().damping(18)} style={[styles.storyCard, { width: cardW, height: cardH }]}>
+      <Animated.View key={story.id} entering={FadeIn.duration(220)} style={[styles.storyCard, { width: cardW, height: cardH }]}>
         <Photo id={story.photo} requestWidth={Math.round(cardW)} requestHeight={Math.round(cardH)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
         <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent', 'transparent', 'rgba(0,0,0,0.6)']} style={StyleSheet.absoluteFill} />
 

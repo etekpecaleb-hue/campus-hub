@@ -118,7 +118,7 @@ export function RunnerOffers({ food, onChoose }: { food: boolean; onChoose: (run
         return (
           <Animated.View
             key={r.id}
-            entering={FadeInDown.springify().damping(18)}
+            entering={FadeInDown.duration(220)}
             layout={LinearTransition}
             style={[styles.offer, { borderColor: i === 0 ? t.primary : t.border, backgroundColor: i === 0 ? t.primarySoft : t.surface }]}>
             <View style={styles.offerRow}>

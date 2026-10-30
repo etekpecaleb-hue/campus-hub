@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeOut, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { RichText } from '@/components/feed/rich-text';
 import { Avatar } from '@/components/ui/avatar';
@@ -179,7 +179,7 @@ function Action({ icon, count, label, active, onPress }: { icon: IconName; count
   const t = useTheme();
   return (
     <Tap haptic scaleTo={0.85} onPress={onPress} disabled={!onPress} accessibilityLabel={label} style={styles.action} hitSlop={6}>
-      <Animated.View key={`${icon}-${active}`} entering={active ? ZoomIn.springify().damping(6) : undefined}>
+      <Animated.View key={`${icon}-${active}`} entering={active ? FadeIn.duration(220) : undefined}>
         <Icon name={icon} size={21} tint={active ? t.primary : t.textMuted} />
       </Animated.View>
       {count !== undefined && (
@@ -208,7 +208,7 @@ function DoubleTap({ onDoubleTap, children }: { onDoubleTap: () => void; childre
 
 function HeartBurst() {
   return (
-    <Animated.View entering={ZoomIn.springify().damping(7)} exiting={FadeOut.duration(250)} style={styles.burst} pointerEvents="none">
+    <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(250)} style={styles.burst} pointerEvents="none">
       <Icon name="heart" size={110} tint="#FFFFFF" />
     </Animated.View>
   );

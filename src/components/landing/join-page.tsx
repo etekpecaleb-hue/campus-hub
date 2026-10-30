@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -73,7 +73,7 @@ export function JoinPage({ eyebrow, title, subtitle, photo, aside, children }: P
               {banner}
               {aside}
             </View>
-            <Animated.View entering={FadeInDown.springify().damping(18)} style={[styles.form, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <Animated.View entering={FadeInDown.duration(220)} style={[styles.form, { backgroundColor: t.surface, borderColor: t.border }]}>
               {children}
             </Animated.View>
           </View>
@@ -98,7 +98,7 @@ export function Submitted({ title, body, steps, primary, secondary }: { title: s
   const t = useTheme();
   return (
     <View style={{ gap: 18 }}>
-      <Animated.View entering={ZoomIn.springify().damping(10)} style={[styles.check, { backgroundColor: t.success }]}>
+      <Animated.View entering={FadeIn.duration(220)} style={[styles.check, { backgroundColor: t.success }]}>
         <Icon name="checkmark" size={38} tint="#fff" />
       </Animated.View>
       <View style={{ gap: 6 }}>

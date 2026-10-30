@@ -106,7 +106,7 @@ export default function DocScreen() {
   const body = (
     <>
       <View style={[styles.top, !isDesktop && { flexDirection: 'column', alignItems: 'center' }]}>
-        <Animated.View entering={FadeInDown.springify().damping(16)}>
+        <Animated.View entering={FadeInDown.duration(220)}>
           <BookCover doc={doc} width={isDesktop ? 230 : 180} />
         </Animated.View>
         {info}

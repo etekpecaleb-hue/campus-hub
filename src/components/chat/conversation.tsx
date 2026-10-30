@@ -11,7 +11,6 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -355,7 +354,7 @@ function Bubble({
   return (
     <View style={[styles.bubbleRow, mine ? styles.rowMine : styles.rowTheirs]}>
       {focused && (
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.reactBar, WEB_BLUR, { backgroundColor: t.glassThick, borderColor: t.glassBorder, shadowColor: t.shadow }]}>
+        <Animated.View entering={FadeIn.duration(220)} style={[styles.reactBar, WEB_BLUR, { backgroundColor: t.glassThick, borderColor: t.glassBorder, shadowColor: t.shadow }]}>
           {REACTIONS.map((e) => (
             <Tap key={e} scaleTo={0.8} onPress={() => onReact(e)} accessibilityLabel={`React ${e}`}>
               <Text style={{ fontSize: 22 }}>{e}</Text>
@@ -525,7 +524,7 @@ function DocPicker({ onPick, onClose }: { onPick: (docId: string) => void; onClo
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.pickerWrap, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View entering={FadeInUp.springify().damping(18)} style={[styles.picker, { backgroundColor: t.surface }]}>
+      <Animated.View entering={FadeInUp.duration(220)} style={[styles.picker, { backgroundColor: t.surface }]}>
         <View style={styles.pickerHead}>
           <Text variant="h3" style={{ flex: 1 }}>
             Share from E-Library

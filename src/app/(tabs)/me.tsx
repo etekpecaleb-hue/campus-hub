@@ -63,7 +63,7 @@ function ProfileHeader() {
   const avatar = isDesktop ? 112 : 84;
 
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)} style={[styles.profile, { backgroundColor: t.surface, borderColor: t.border }]}>
+    <Animated.View entering={FadeInDown.duration(220)} style={[styles.profile, { backgroundColor: t.surface, borderColor: t.border }]}>
       <Photo id={photos.campusAerial} requestWidth={isDesktop ? 1100 : 420} requestHeight={coverH} height={coverH} fallbackGradient="dusk">
         <LinearGradient colors={['rgba(255,90,31,0.25)', 'rgba(42,20,48,0.85)']} style={StyleSheet.absoluteFill} />
         <Stripes color="rgba(255,255,255,0.05)" />

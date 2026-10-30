@@ -21,7 +21,7 @@ export default function OrdersScreen() {
   const { isDesktop } = useLayout();
   const orders = useOrders((s) => s.orders);
   const cards = orders.map((o, i) => (
-    <Animated.View key={o.id} entering={FadeInDown.delay(i * 60).springify().damping(18)}>
+    <Animated.View key={o.id} entering={FadeInDown.delay(i * 60).duration(220)}>
       <OrderCard order={o} />
     </Animated.View>
   ));

@@ -69,7 +69,7 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
       <Animated.View entering={FadeIn.duration(150)} style={[styles.scrim, { backgroundColor: t.overlay }, isDesktop && { justifyContent: 'center', alignItems: 'center' }]}>
         <Tap style={StyleSheet.absoluteFill} onPress={onClose} scaleTo={1} accessibilityLabel="Close" />
         <Animated.View
-          entering={SlideInDown.springify().damping(20)}
+          entering={SlideInDown.duration(220)}
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
           <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
           <View style={styles.between}>

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/listings/listing-card';
@@ -145,7 +145,7 @@ export default function SellScreen() {
                 style={[styles.roll, { borderColor: on ? t.primary : 'transparent' }]}>
                 <Photo id={id} requestWidth={120} requestHeight={120} width={56} height={56} radius={10} />
                 {on && (
-                  <Animated.View entering={ZoomIn} style={[styles.rollCheck, { backgroundColor: t.primary }]}>
+                  <Animated.View entering={FadeIn} style={[styles.rollCheck, { backgroundColor: t.primary }]}>
                     <Icon name="checkmark" size={12} tint="#fff" />
                   </Animated.View>
                 )}

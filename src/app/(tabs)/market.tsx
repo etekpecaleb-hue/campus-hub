@@ -187,12 +187,12 @@ function MarketMobile({ tab, setTab }: TabProps) {
         {onVendors ? (
           <>
             {results.sponsored && (
-              <Animated.View entering={FadeInDown.springify().damping(18)} layout={LinearTransition}>
+              <Animated.View entering={FadeInDown.duration(220)} layout={LinearTransition}>
                 <VendorCard vendor={results.sponsored.vendor} matches={results.sponsored.matches} sponsored />
               </Animated.View>
             )}
             {results.rest.map((r, i) => (
-              <Animated.View key={`${filter}-${r.vendor.id}`} entering={FadeInDown.delay(i * 50).springify().damping(18)} layout={LinearTransition}>
+              <Animated.View key={`${filter}-${r.vendor.id}`} entering={FadeInDown.delay(i * 50).duration(220)} layout={LinearTransition}>
                 <VendorCard vendor={r.vendor} matches={r.matches} />
               </Animated.View>
             ))}

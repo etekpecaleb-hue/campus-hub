@@ -181,7 +181,7 @@ function HeroVisual({ compact }: { compact: boolean }) {
       <Photo id={photos.dance} requestWidth={360} requestHeight={440} width={170 * s} height={210 * s} radius={24} style={[styles.shadow, { position: 'absolute', left: 0, top: 210 * s, transform: [{ rotate: '-7deg' }] }]} />
       <Photo id={photos.studying} requestWidth={320} requestHeight={320} width={150 * s} height={150 * s} radius={24} style={[styles.shadow, { position: 'absolute', right: 0, top: 300 * s, transform: [{ rotate: '6deg' }] }]} />
 
-      <Animated.View entering={FadeInDown.delay(250).springify().damping(16)} style={[styles.float, styles.shadow, { backgroundColor: t.surface, left: compact ? 0 : -10, top: 10 * s, width: 230 * s + 20 }]}>
+      <Animated.View entering={FadeInDown.delay(250).duration(220)} style={[styles.float, styles.shadow, { backgroundColor: t.surface, left: compact ? 0 : -10, top: 10 * s, width: 230 * s + 20 }]}>
         <View style={styles.inline}>
           <View style={[styles.floatIcon, { backgroundColor: t.successSoft }]}>
             <Icon name="bicycle" size={16} color="success" />
@@ -198,7 +198,7 @@ function HeroVisual({ compact }: { compact: boolean }) {
         </View>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(400).springify().damping(16)} style={[styles.float, styles.shadow, { backgroundColor: t.surface, right: compact ? 0 : -6, top: 150 * s }]}>
+      <Animated.View entering={FadeInDown.delay(400).duration(220)} style={[styles.float, styles.shadow, { backgroundColor: t.surface, right: compact ? 0 : -6, top: 150 * s }]}>
         <View style={styles.inline}>
           <View style={[styles.floatIcon, { backgroundColor: t.primarySoft }]}>
             <Icon name="ticket" size={16} color="primary" />
@@ -212,7 +212,7 @@ function HeroVisual({ compact }: { compact: boolean }) {
         </View>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(550).springify().damping(16)} style={[styles.float, styles.shadow, { backgroundColor: palette.volt, left: compact ? 20 : 40, bottom: compact ? 4 : 18 }]}>
+      <Animated.View entering={FadeInDown.delay(550).duration(220)} style={[styles.float, styles.shadow, { backgroundColor: palette.volt, left: compact ? 20 : 40, bottom: compact ? 4 : 18 }]}>
         <View style={styles.inline}>
           <Icon name="lock-open" size={16} tint="#0D0C1D" />
           <Text variant="smallStrong" style={{ color: '#0D0C1D' }}>
@@ -362,7 +362,7 @@ function Doors() {
       <SectionTitle eyebrow="Three ways in" title="One campus. Everyone wins." subtitle="Students order and connect, vendors sell to the whole campus, and runners earn by bringing it to the door." />
       <View style={[styles.doors, isDesktop && { flexDirection: 'row' }]}>
         {DOORS.map((d, i) => (
-          <Animated.View key={d.key} entering={FadeInDown.delay(i * 90).springify().damping(18)} style={[styles.door, { backgroundColor: t.surface, borderColor: t.border }, isDesktop && { flex: 1 }]}>
+          <Animated.View key={d.key} entering={FadeInDown.delay(i * 90).duration(220)} style={[styles.door, { backgroundColor: t.surface, borderColor: t.border }, isDesktop && { flex: 1 }]}>
             <Photo id={d.photo} requestWidth={720} requestHeight={360} height={170} fallbackGradient="ember">
               <LinearGradient colors={['rgba(13,12,29,0)', 'rgba(13,12,29,0.7)']} style={StyleSheet.absoluteFill} />
               <View style={styles.doorTop}>

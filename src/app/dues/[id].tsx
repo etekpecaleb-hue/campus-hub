@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PaymentOverlay, PaymentPicker, paymentTitle, type PayStage } from '@/components/pay/payment';
@@ -81,7 +81,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
         <Badge label={`${dues.session} session`} tone="accent" />
         {receipt && (
           // The entering animation owns `transform`, so the tilt lives on an inner view.
-          <Animated.View entering={ZoomIn.springify().damping(10)}>
+          <Animated.View entering={FadeIn.duration(220)}>
             <View style={styles.stamp}>
               <Icon name="checkmark-circle" size={16} tint={palette.volt} />
               <Text style={{ fontFamily: fonts.extrabold, fontSize: 12, letterSpacing: 1, color: palette.volt }}>PAID</Text>
@@ -193,7 +193,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
   );
 
   const payPanel = receipt ? (
-    <Animated.View entering={FadeInDown.springify().damping(16)} style={{ gap: 12 }}>
+    <Animated.View entering={FadeInDown.duration(220)} style={{ gap: 12 }}>
       <Card style={{ gap: 10, borderColor: t.success, borderWidth: 1.5 }}>
         <View style={styles.inline}>
           <View style={[styles.okIcon, { backgroundColor: t.success }]}>

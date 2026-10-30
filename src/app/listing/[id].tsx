@@ -217,7 +217,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
       <Button title="Share listing" icon="share-social-outline" variant="secondary" full onPress={() => toast('Listing link copied', '🔗')} />
     </View>
   ) : reservation ? (
-    <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.reserved, { backgroundColor: t.inverse }]}>
+    <Animated.View entering={FadeInDown.duration(220)} style={[styles.reserved, { backgroundColor: t.inverse }]}>
       <Text variant="caption" style={{ color: t.onInverse, opacity: 0.7 }}>
         Reserved for you · {naira(reservation.total)} held
       </Text>

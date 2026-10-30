@@ -54,7 +54,7 @@ export function ContactsView({ onMessage, query }: { onMessage: (personId: strin
       {onHub.map((c, i) => {
         const p = people[c.personId!];
         return (
-          <Animated.View key={c.id} entering={FadeInDown.delay(i * 40).springify().damping(18)}>
+          <Animated.View key={c.id} entering={FadeInDown.delay(i * 40).duration(220)}>
             <Tap scaleTo={0.99} onPress={() => onMessage(p.id)} style={styles.row}>
               <Avatar photo={p.avatar} initials={p.initials} size={46} gradient="flame" />
               <View style={{ flex: 1, minWidth: 0 }}>

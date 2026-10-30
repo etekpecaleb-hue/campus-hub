@@ -1,16 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
-import { useEffect } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  FadeInDown,
-  FadeInRight,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import { ActiveOrderBanner } from '@/components/active-order-banner';
 import { EventCard, EventRow } from '@/components/events/event-card';
@@ -140,7 +131,7 @@ function HomeMobile() {
           <SectionHeader title="Trending on campus 🔥" action="Open feed" onAction={() => router.navigate('/feed')} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={232} decelerationRate="fast" contentContainerStyle={styles.hList}>
             {TRENDING_CARDS.map((c, i) => (
-              <Animated.View key={c.tag} entering={FadeInRight.delay(160 + i * 60).springify().damping(16)}>
+              <Animated.View key={c.tag} entering={FadeInRight.delay(160 + i * 60).duration(220)}>
                 <TrendingPhotoCard {...c} />
               </Animated.View>
             ))}
@@ -153,7 +144,7 @@ function HomeMobile() {
           <SectionHeader title="What do you need?" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
             {categories.map((c, i) => (
-              <Animated.View key={c.id} entering={FadeInRight.delay(150 + i * 50).springify().damping(16)}>
+              <Animated.View key={c.id} entering={FadeInRight.delay(150 + i * 50).duration(220)}>
                 <Tap
                   onPress={() => router.navigate({ pathname: '/market', params: { category: c.id } })}
                   style={styles.category}
@@ -189,7 +180,7 @@ function HomeMobile() {
           <SectionHeader title={`Popular near ${hostel.name}`} action="See all" onAction={() => router.navigate('/market')} />
           <View style={{ paddingHorizontal: 20, gap: 12 }}>
             {popular.map((v, i) => (
-              <Animated.View key={v.id} entering={FadeInDown.delay(200 + i * 70).springify().damping(18)}>
+              <Animated.View key={v.id} entering={FadeInDown.delay(200 + i * 70).duration(220)}>
                 <VendorCard vendor={v} />
               </Animated.View>
             ))}
@@ -331,13 +322,8 @@ function DesktopSection({ title, action, onAction }: { title: string; action?: s
   );
 }
 
-/** Ink-and-ember hero with a floating real dish — the "whoa" card on Home. */
+/** Ink-and-ember hero with a real dish — the "whoa" card on Home. Still on purpose: constant motion makes people dizzy. */
 function SmartPreorderCard({ tall }: { tall?: boolean }) {
-  const bob = useSharedValue(0);
-  useEffect(() => {
-    bob.set(withRepeat(withSequence(withTiming(-8, { duration: 1500 }), withTiming(0, { duration: 1500 })), -1));
-  }, [bob]);
-  const floating = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }, { rotate: `${bob.value * -0.6}deg` }] }));
   const dish = tall ? 136 : 96;
 
   return (
@@ -362,10 +348,10 @@ function SmartPreorderCard({ tall }: { tall?: boolean }) {
           style={{ marginTop: 6 }}
         />
       </View>
-      <Animated.View style={[styles.dish, { width: dish, height: dish, right: tall ? -14 : -12, top: tall ? 40 : 38 }, floating]}>
+      <View style={[styles.dish, { width: dish, height: dish, right: tall ? -14 : -12, top: tall ? 40 : 38 }]}>
         <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: dish / 2 }]} />
         <Photo id={photos.jollof} requestWidth={dish} requestHeight={dish} width={dish - 8} height={dish - 8} radius={(dish - 8) / 2} fallbackEmoji="🍛" />
-      </Animated.View>
+      </View>
       <View style={[styles.timePill, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
         <Icon name="school-outline" size={12} tint="#fff" />
         <Text variant="caption" style={{ color: '#fff', fontSize: 10 }}>

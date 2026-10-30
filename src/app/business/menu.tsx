@@ -184,7 +184,7 @@ function AddItemForm({ onDone }: { onDone: () => void }) {
   const valid = name.trim().length > 2 && Number(price) > 0;
 
   return (
-    <Animated.View entering={FadeInDown.springify().damping(18)}>
+    <Animated.View entering={FadeInDown.duration(220)}>
       <Panel title="New menu item">
         <TextInput
           value={name}

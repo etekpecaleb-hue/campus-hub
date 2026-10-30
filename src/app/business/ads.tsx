@@ -40,7 +40,7 @@ export default function BusinessAds() {
 
   return (
     <BizPage>
-      <Animated.View entering={FadeInDown.springify().damping(18)}>
+      <Animated.View entering={FadeInDown.duration(220)}>
         <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, isDesktop && { padding: 30 }]}>
           <View style={[styles.glow, { backgroundColor: palette.ember, width: 380, height: 380, right: -120, top: -170, opacity: 0.45 }]} />
           <Stripes color="rgba(255,255,255,0.045)" />

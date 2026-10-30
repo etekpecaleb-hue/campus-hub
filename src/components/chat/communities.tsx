@@ -248,7 +248,7 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
           {groups.map((g, i) => {
             const member = inGroup(g.chatId);
             return (
-              <Animated.View key={g.chatId} entering={FadeInDown.delay(i * 50).springify().damping(18)}>
+              <Animated.View key={g.chatId} entering={FadeInDown.delay(i * 50).duration(220)}>
                 <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
                   <ArtTile emoji={g.emoji} gradient="flame" size={44} radius={14} emojiScale={0.5} />
                   <View style={{ flex: 1 }}>

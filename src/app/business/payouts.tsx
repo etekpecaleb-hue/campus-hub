@@ -37,7 +37,7 @@ export default function BusinessPayouts() {
   return (
     <BizPage>
       <Grid minItemWidth={300} maxColumns={3} gap={16}>
-        <Animated.View entering={FadeInDown.springify().damping(18)}>
+        <Animated.View entering={FadeInDown.duration(220)}>
           <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balance}>
             <View style={[styles.glow, { backgroundColor: palette.ember, width: 240, height: 240, right: -90, top: -110, opacity: 0.45 }]} />
             <Stripes color="rgba(255,255,255,0.045)" />

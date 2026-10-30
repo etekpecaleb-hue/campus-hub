@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -18,7 +18,7 @@ type Props<K extends string> = {
 
 const PAD = 4;
 
-/** Segmented control with a springy sliding thumb. */
+/** Segmented control with a sliding thumb. */
 export function Segmented<K extends string>({ options, value, onChange }: Props<K>) {
   const t = useTheme();
   const [width, setWidth] = useState(0);
@@ -27,7 +27,7 @@ export function Segmented<K extends string>({ options, value, onChange }: Props<
   const x = useSharedValue(0);
 
   useEffect(() => {
-    x.set(withSpring(index * segment, { damping: 18, stiffness: 220 }));
+    x.set(withTiming(index * segment, { duration: 220, easing: Easing.out(Easing.cubic) }));
   }, [index, segment, x]);
 
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

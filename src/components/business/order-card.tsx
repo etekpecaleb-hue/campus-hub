@@ -49,7 +49,7 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
 
   return (
     <Animated.View
-      entering={FadeInDown.springify().damping(18)}
+      entering={FadeInDown.duration(220)}
       layout={LinearTransition}
       style={[styles.card, { backgroundColor: t.surface, borderColor: urgent ? t.warning : order.status === 'new' ? t.primary : t.border }]}>
       <View style={styles.row}>
@@ -194,7 +194,7 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
     return (
       <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: t.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <Animated.View entering={FadeInUp.springify().damping(18)} style={styles.sheet}>
+        <Animated.View entering={FadeInUp.duration(220)} style={styles.sheet}>
           <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
           <Text variant="h2">Hand to runner</Text>
           <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
@@ -247,7 +247,7 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View entering={FadeInUp.springify().damping(18)} style={styles.sheet}>
+      <Animated.View entering={FadeInUp.duration(220)} style={styles.sheet}>
         <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <Text variant="h2">Confirm pickup</Text>
         <Text color="textMuted">

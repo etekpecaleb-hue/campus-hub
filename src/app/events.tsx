@@ -43,7 +43,7 @@ export default function EventsScreen() {
   );
 
   const cards = list.map((e, i) => (
-    <Animated.View key={e.event.id} entering={FadeInDown.delay(i * 50).springify().damping(18)}>
+    <Animated.View key={e.event.id} entering={FadeInDown.delay(i * 50).duration(220)}>
       <EventCard event={e.event} timing={e.timing} />
     </Animated.View>
   ));

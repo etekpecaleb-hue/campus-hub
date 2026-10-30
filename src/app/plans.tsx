@@ -54,7 +54,7 @@ export default function PlansScreen() {
   );
 
   const cards = PLANS.map((p, i) => (
-    <Animated.View key={p.key} entering={FadeInDown.delay(i * 70).springify().damping(18)} style={{ flex: 1 }}>
+    <Animated.View key={p.key} entering={FadeInDown.delay(i * 70).duration(220)} style={{ flex: 1 }}>
       <PlanCard plan={p} billing={billing} current={p.key === plan} onChoose={() => setChoosing(p.key)} />
     </Animated.View>
   ));
@@ -322,7 +322,7 @@ function PlanCheckout({ target, billing, onClose }: { target: PlanInfo; billing:
     <Animated.View entering={FadeIn.duration(150)} style={[styles.scrim, { backgroundColor: t.overlay }, isDesktop && { justifyContent: 'center', alignItems: 'center' }]}>
       <Tap style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" scaleTo={1} />
       <Animated.View
-        entering={SlideInDown.springify().damping(20)}
+        entering={SlideInDown.duration(220)}
         style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 4 }, isDesktop && styles.sheetDesk]}>
         <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
         <View style={styles.between}>

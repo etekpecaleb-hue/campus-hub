@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FriendsGoing } from '@/components/events/event-card';
@@ -241,7 +241,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
                 {x.price === 0 ? 'Free' : naira(x.price)}
               </Text>
               <View style={[styles.radio, { borderColor: selected ? t.primary : t.border }]}>
-                {selected && <Animated.View entering={ZoomIn.springify()} style={[styles.radioDot, { backgroundColor: t.primary }]} />}
+                {selected && <Animated.View entering={FadeIn.duration(220)} style={[styles.radioDot, { backgroundColor: t.primary }]} />}
               </View>
             </Tap>
           );

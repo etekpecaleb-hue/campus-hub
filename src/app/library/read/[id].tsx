@@ -65,7 +65,7 @@ export default function ReaderScreen() {
           setProgress(doc.id, ratio * 0.3);
         }}>
         {pages.map((p, i) => (
-          <Animated.View key={i} entering={FadeInDown.delay(i * 80).springify().damping(18)} style={[styles.paper, { maxWidth: isDesktop ? 760 : 560 }]}>
+          <Animated.View key={i} entering={FadeInDown.delay(i * 80).duration(220)} style={[styles.paper, { maxWidth: isDesktop ? 760 : 560 }]}>
             <Text style={{ fontFamily: fonts.bold, fontSize: fontSize - 2, color: '#E2430A', letterSpacing: 0.3 }}>{p.heading}</Text>
             {p.lines.map((line, j) =>
               line ? (

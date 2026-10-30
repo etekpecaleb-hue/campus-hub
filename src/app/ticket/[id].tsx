@@ -55,7 +55,7 @@ export default function TicketScreen() {
 
   const body = (
     <View style={{ gap: 18, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-      <Animated.View entering={FadeInDown.springify().damping(16)}>
+      <Animated.View entering={FadeInDown.duration(220)}>
         <TicketPass ticket={ticket} event={event} timing={timing} />
       </Animated.View>
       <View style={styles.actions}>

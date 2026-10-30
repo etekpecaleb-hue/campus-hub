@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text as RNText, View } from 'react-native';
-import Animated, { FadeInUp, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
 import { OnboardingFrame } from '@/components/onboarding/frame';
 import { Avatar } from '@/components/ui/avatar';
@@ -108,7 +108,7 @@ export default function ReadyStep() {
       title={`You’re in, ${firstName || 'friend'}!`}
       subtitle="Your campus is already set up around you."
       footer={<Button title="Enter Campus Hub" variant="brand" size="lg" full iconRight="arrow-forward" onPress={enter} />}>
-      <Animated.View entering={ZoomIn.springify().damping(14)}>
+      <Animated.View entering={FadeIn.duration(220)}>
         <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <Stripes />
           <RNText style={styles.confetti}>🎉</RNText>

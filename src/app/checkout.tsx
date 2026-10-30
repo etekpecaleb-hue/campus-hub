@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
@@ -61,7 +61,7 @@ export default function CheckoutScreen() {
       <Screen>
         <Header title="Your cart" />
         <View style={styles.empty}>
-          <Animated.Text entering={ZoomIn.springify()} style={{ fontSize: 72 }}>
+          <Animated.Text entering={FadeIn.duration(220)} style={{ fontSize: 72 }}>
             🛍️
           </Animated.Text>
           <Text variant="h2" center>
@@ -358,7 +358,7 @@ export default function CheckoutScreen() {
     <Screen>
       <Header title="Checkout" subtitle={`${vendor.name} · ${count} item${count > 1 ? 's' : ''}`} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.springify().damping(18)}>{itemsCard}</Animated.View>
+        <Animated.View entering={FadeInDown.duration(220)}>{itemsCard}</Animated.View>
         {fulfillmentSection}
         {whenSection}
         {noteSection}

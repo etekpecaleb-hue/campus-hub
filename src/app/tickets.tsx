@@ -34,7 +34,7 @@ export default function TicketsScreen() {
     .sort((a, b) => a.timing.minutes - b.timing.minutes);
 
   const cards = rows.map((r, i) => (
-    <Animated.View key={r.ticket.id} entering={FadeInDown.delay(i * 60).springify().damping(18)}>
+    <Animated.View key={r.ticket.id} entering={FadeInDown.delay(i * 60).duration(220)}>
       <TicketRow {...r} />
     </Animated.View>
   ));

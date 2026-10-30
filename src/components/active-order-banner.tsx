@@ -20,7 +20,7 @@ export function ActiveOrderBanner({ order }: { order: Order }) {
   const progress = (step + 1) / flow.length;
 
   return (
-    <Animated.View entering={FadeInDown.springify().damping(16)}>
+    <Animated.View entering={FadeInDown.duration(220)}>
       <Tap
         scaleTo={0.98}
         onPress={() => router.push(`/order/${order.id}`)}

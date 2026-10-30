@@ -41,7 +41,7 @@ export function ToastHost() {
       {current && (
         <Animated.View
           key={current.id}
-          entering={SlideInUp.springify().damping(16)}
+          entering={SlideInUp.duration(220)}
           exiting={FadeOutUp.duration(200)}
           style={styles.toastWrap}>
           <Glass variant="ink" style={styles.toast}>

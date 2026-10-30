@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, {
   Extrapolation,
+  FadeIn,
   FadeInDown,
   interpolate,
   SlideInDown,
@@ -11,7 +12,6 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -108,7 +108,7 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
         </Animated.View>
 
         <Animated.View
-          entering={FadeInDown.springify().damping(18)}
+          entering={FadeInDown.duration(220)}
           style={[styles.info, { backgroundColor: t.surface, borderColor: t.border, shadowColor: t.shadow }]}>
           <View style={styles.row}>
             <Text variant="h2" style={{ flexShrink: 1 }}>
@@ -160,7 +160,7 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
               {section.title}
             </Text>
             {section.items.map((item, ii) => (
-              <Animated.View key={item.id} entering={FadeInDown.delay(80 + (si * 3 + ii) * 40).springify().damping(18)}>
+              <Animated.View key={item.id} entering={FadeInDown.delay(80 + (si * 3 + ii) * 40).duration(220)}>
                 <MenuRow vendor={vendor} item={item} qty={cart.vendor?.id === vendor.id ? (cart.items.find((l) => l.id === item.id)?.qty ?? 0) : 0} />
               </Animated.View>
             ))}
@@ -194,7 +194,7 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
 
       {showCartBar && (
         <Animated.View
-          entering={SlideInDown.springify().damping(16)}
+          entering={SlideInDown.duration(220)}
           exiting={SlideOutDown.duration(200)}
           style={[styles.cartWrap, { bottom: Math.max(insets.bottom, 16) }]}>
           <Tap
@@ -204,7 +204,7 @@ function VendorMobile({ vendor, preorder, status }: { vendor: Vendor; preorder?:
             accessibilityRole="button"
             accessibilityLabel="View cart"
             style={[styles.cartBar, { backgroundColor: t.primary, shadowColor: t.primary }]}>
-            <Animated.View key={cart.count} entering={ZoomIn.springify().damping(10)} style={styles.countBubble}>
+            <Animated.View key={cart.count} entering={FadeIn.duration(220)} style={styles.countBubble}>
               <Text variant="smallStrong" style={{ color: t.primary }}>
                 {cart.count}
               </Text>

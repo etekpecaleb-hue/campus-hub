@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -29,7 +29,7 @@ export function Stepper({ value, onIncrement, onDecrement, size = 'md', removabl
       </Tap>
       <Animated.Text
         key={value}
-        entering={ZoomIn.springify().damping(14)}
+        entering={FadeIn.duration(220)}
         style={[styles.value, { color: t.onInverse }]}>
         {value}
       </Animated.Text>

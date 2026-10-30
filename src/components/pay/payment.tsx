@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Card } from '@/components/ui/card';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -40,7 +40,7 @@ export function PaymentPicker({ value, onChange }: { value: PaymentMethod; onCha
                 </Text>
               </View>
               <View style={[styles.radio, { borderColor: selected ? t.primary : t.border }]}>
-                {selected && <Animated.View entering={ZoomIn.springify()} style={[styles.radioDot, { backgroundColor: t.primary }]} />}
+                {selected && <Animated.View entering={FadeIn.duration(220)} style={[styles.radioDot, { backgroundColor: t.primary }]} />}
               </View>
             </Tap>
           </View>
@@ -58,7 +58,7 @@ export function PaymentOverlay({ stage, amount, method, done }: { stage: PayStag
   if (stage === 'idle') return null;
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[styles.overlay, { backgroundColor: t.overlay }]}>
-      <Animated.View entering={ZoomIn.springify().damping(16)} style={[styles.payCard, { backgroundColor: t.surface }]}>
+      <Animated.View entering={FadeIn.duration(220)} style={[styles.payCard, { backgroundColor: t.surface }]}>
         {stage === 'processing' ? (
           <>
             <ActivityIndicator size="large" color={t.primary} />
@@ -69,7 +69,7 @@ export function PaymentOverlay({ stage, amount, method, done }: { stage: PayStag
           </>
         ) : (
           <>
-            <Animated.View entering={ZoomIn.springify().damping(9)} style={[styles.check, { backgroundColor: t.success }]}>
+            <Animated.View entering={FadeIn.duration(220)} style={[styles.check, { backgroundColor: t.success }]}>
               <Icon name="checkmark" size={44} tint="#fff" />
             </Animated.View>
             <Text variant="h2">{amount > 0 ? `Paid ${naira(amount)}` : 'You’re in!'}</Text>

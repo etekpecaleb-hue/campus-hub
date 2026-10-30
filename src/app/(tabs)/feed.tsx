@@ -90,7 +90,7 @@ export default function FeedScreen() {
   const feed = (
     <>
       {list.map((p, i) => (
-        <Animated.View key={`${tab}-${tag}-${p.id}`} entering={FadeInDown.delay(Math.min(i, 5) * 60).springify().damping(18)}>
+        <Animated.View key={`${tab}-${tag}-${p.id}`} entering={FadeInDown.delay(Math.min(i, 5) * 60).duration(220)}>
           <PostCard post={p} onTag={onTag} />
         </Animated.View>
       ))}
