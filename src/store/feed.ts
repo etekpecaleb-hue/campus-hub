@@ -4,14 +4,49 @@ import type { Post } from '@/data/feed';
 
 type NewPost = Omit<Post, 'id' | 'authorId' | 'time' | 'likes' | 'comments' | 'reposts'>;
 
+/** Why a post left your feed: you said "Not interested", or you reported it. */
+export type HiddenReason = 'not-interested' | 'reported';
+
 type FeedState = {
   /** The student's own posts this session, newest first (shown above the seeded feed). */
   mine: Post[];
   addPost: (post: NewPost) => void;
+  deletePost: (id: string) => void;
+  /** Bookmarked posts — the bookmark button and the long-press menu share this. */
+  saved: Record<string, true>;
+  toggleSave: (id: string) => void;
+  /** Posts taken out of your feed, shown as a slim "hidden" card until you leave. */
+  hidden: Record<string, HiddenReason>;
+  hide: (id: string, reason: HiddenReason) => void;
+  unhide: (id: string) => void;
+  /** People whose posts you've muted — hidden without unfollowing them. */
+  mutedAuthors: Record<string, true>;
+  toggleMuteAuthor: (authorId: string) => void;
 };
+
+/** Adds `key` to a set-like record, or removes it when it's already there. */
+function flip(map: Record<string, true>, key: string) {
+  const next = { ...map };
+  if (next[key]) delete next[key];
+  else next[key] = true;
+  return next;
+}
 
 export const useFeed = create<FeedState>((set) => ({
   mine: [],
   addPost: (post) =>
     set((s) => ({ mine: [{ ...post, id: `p-me-${Date.now()}`, authorId: 'me', time: 'now', likes: 0, comments: 0, reposts: 0 }, ...s.mine] })),
+  deletePost: (id) => set((s) => ({ mine: s.mine.filter((p) => p.id !== id) })),
+  saved: {},
+  toggleSave: (id) => set((s) => ({ saved: flip(s.saved, id) })),
+  hidden: {},
+  hide: (id, reason) => set((s) => ({ hidden: { ...s.hidden, [id]: reason } })),
+  unhide: (id) =>
+    set((s) => {
+      const hidden = { ...s.hidden };
+      delete hidden[id];
+      return { hidden };
+    }),
+  mutedAuthors: {},
+  toggleMuteAuthor: (authorId) => set((s) => ({ mutedAuthors: flip(s.mutedAuthors, authorId) })),
 }));

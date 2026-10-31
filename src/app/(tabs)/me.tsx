@@ -168,6 +168,10 @@ function SettingsSection() {
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="library-outline" label="E-Library" detail="Saved files, downloads & reading progress" onPress={() => router.push('/library')} />
         <Divider style={{ marginLeft: 60 }} />
+        <MenuRow icon="bookmark-outline" label="Saved posts" detail="Posts you bookmarked in the feed" onPress={() => router.push({ pathname: '/feed', params: { saved: '1' } })} />
+        <Divider style={{ marginLeft: 60 }} />
+        <MenuRow icon="heart-outline" label="Saved for later" detail="Products you’re keeping an eye on" onPress={() => router.push({ pathname: '/market', params: { saved: '1' } })} />
+        <Divider style={{ marginLeft: 60 }} />
         <MenuRow
           icon="leaf-outline"
           label="Data Saver"

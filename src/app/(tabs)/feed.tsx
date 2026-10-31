@@ -4,12 +4,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Composer } from '@/components/feed/composer';
-import { PostCard } from '@/components/feed/post-card';
+import { HiddenPostCard, PostCard } from '@/components/feed/post-card';
 import { StoriesRow, StoryViewer } from '@/components/feed/stories';
 import { FollowCard, HotNowCard, TrendingCard, TrendingChips } from '@/components/feed/trending';
 import type { Capture } from '@/components/camera/campus-camera';
 import { ProfileButton } from '@/components/profile-button';
 import { Badge } from '@/components/ui/badge';
+import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { CircleButton, Screen } from '@/components/ui/layout';
 import { Segmented } from '@/components/ui/segmented';
@@ -31,10 +32,20 @@ const FOLLOWING = new Set(['me', 'amaka', 'chidi', 'tech-society', 'femi', 'cvu-
 export default function FeedScreen() {
   const t = useTheme();
   const { isDesktop, isWide, bottomSpace } = useLayout();
-  const params = useLocalSearchParams<{ tag?: string }>();
+  const params = useLocalSearchParams<{ tag?: string; saved?: string }>();
   const [tab, setTab] = useState<Tab>('foryou');
   const [tag, setTag] = useState<string | undefined>(params.tag);
+  // Saved posts reuse the feed: the profile links here with ?saved=1.
+  const [savedOnly, setSavedOnly] = useState(params.saved === '1');
   const mine = useFeed((s) => s.mine);
+  const savedIds = useFeed((s) => s.saved);
+  const hidden = useFeed((s) => s.hidden);
+  const muted = useFeed((s) => s.mutedAuthors);
+  const unhide = useFeed((s) => s.unhide);
+
+  useOnChange(params.saved, (next) => {
+    if (next === '1') setSavedOnly(true);
+  });
 
   // Hashtags and search results link here with ?tag=.
   useOnChange(params.tag, (next) => {
@@ -48,13 +59,14 @@ export default function FeedScreen() {
   const closeStory = useCallback(() => setStory(null), []);
 
   const list = useMemo(() => {
-    let all = [...mine, ...posts];
+    let all = [...mine, ...posts].filter((p) => !muted[p.authorId]);
+    if (savedOnly) return all.filter((p) => savedIds[p.id]);
     if (tab === 'trending') all = all.filter((p) => p.trendingRank).sort((a, b) => a.trendingRank! - b.trendingRank!);
     if (tab === 'spaces') all = all.filter((p) => p.space);
     if (tab === 'following') all = all.filter((p) => FOLLOWING.has(p.authorId));
     if (tag) all = all.filter((p) => p.text.toLowerCase().includes(tag.toLowerCase()));
     return all;
-  }, [tab, tag, mine]);
+  }, [tab, tag, mine, muted, savedOnly, savedIds]);
 
   const onTag = (next: string) => setTag((prev) => (prev === next ? undefined : next));
   const onPost = (text: string, photo?: Capture) => {
@@ -93,14 +105,44 @@ export default function FeedScreen() {
     </Animated.View>
   ) : null;
 
+  const savedBanner = (
+    <Animated.View entering={FadeIn} style={[styles.tagBanner, { backgroundColor: t.primarySoft }]}>
+      <Icon name="bookmark" size={16} color="primary" />
+      <Text variant="smallStrong" style={{ flex: 1 }}>
+        Your saved posts · {list.length}
+      </Text>
+      <Tap onPress={() => setSavedOnly(false)} accessibilityLabel="Back to the feed" hitSlop={8}>
+        <Icon name="close-circle" size={20} color="primary" />
+      </Tap>
+    </Animated.View>
+  );
+
+  // Only the slim title stays fixed; in Saved, the tabs and hashtags step aside.
+  const filters = savedOnly ? (
+    savedBanner
+  ) : (
+    <>
+      {tabs}
+      {tagBanner}
+    </>
+  );
+
   const feed = (
     <>
       {list.map((p, i) => (
-        <Animated.View key={`${tab}-${tag}-${p.id}`} entering={FadeInDown.delay(Math.min(i, 5) * 60).duration(220)}>
-          <PostCard post={p} onTag={onTag} />
+        <Animated.View key={`${savedOnly ? 'saved' : tab}-${tag}-${p.id}`} entering={FadeInDown.delay(Math.min(i, 5) * 60).duration(220)}>
+          {hidden[p.id] ? <HiddenPostCard reason={hidden[p.id]} onUndo={() => unhide(p.id)} /> : <PostCard post={p} onTag={onTag} />}
         </Animated.View>
       ))}
-      {list.length === 0 ? (
+      {list.length === 0 && savedOnly ? (
+        <View style={styles.end}>
+          <Text style={{ fontSize: 40 }}>🔖</Text>
+          <Text variant="title">Nothing saved yet</Text>
+          <Text variant="small" color="textMuted" center>
+            Tap the bookmark on a post, or long-press it, to keep it here.
+          </Text>
+        </View>
+      ) : list.length === 0 ? (
         <View style={styles.end}>
           <Text style={{ fontSize: 40 }}>🌱</Text>
           <Text variant="title">Nothing here yet</Text>
@@ -132,13 +174,15 @@ export default function FeedScreen() {
                 </Text>
                 <Text variant="display">Campus feed</Text>
               </View>
-              <Badge label="Live" tone="accent" icon="radio" />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Chip label="Saved" icon={savedOnly ? 'bookmark' : 'bookmark-outline'} selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
+                <Badge label="Live" tone="accent" icon="radio" />
+              </View>
             </View>
             <StoriesRow onOpen={setStory} inset={0} />
             <Composer onPost={onPost} />
-            {!isWide && <TrendingChips onTag={onTag} active={tag} />}
-            {tabs}
-            {tagBanner}
+            {!isWide && !savedOnly && <TrendingChips onTag={onTag} active={tag} />}
+            {filters}
             {feed}
           </View>
         </ScrollView>
@@ -162,15 +206,15 @@ export default function FeedScreen() {
           Feed
         </Text>
         <CircleButton icon="search" label="Search the feed" onPress={() => router.push('/search')} />
+        <CircleButton icon={savedOnly ? 'bookmark' : 'bookmark-outline'} label="Saved posts" onPress={() => setSavedOnly(!savedOnly)} />
         <CircleButton icon="heart-outline" label="Activity" dot onPress={() => router.push('/notifications')} />
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace, gap: 14 }} showsVerticalScrollIndicator={false}>
-        <StoriesRow onOpen={setStory} />
-        <TrendingChips onTag={onTag} active={tag} />
+        {!savedOnly && <StoriesRow onOpen={setStory} />}
+        {!savedOnly && <TrendingChips onTag={onTag} active={tag} />}
         <View style={{ paddingHorizontal: 12, gap: 14 }}>
-          <Composer onPost={onPost} />
-          {tabs}
-          {tagBanner}
+          {!savedOnly && <Composer onPost={onPost} />}
+          {filters}
           {feed}
         </View>
       </ScrollView>

@@ -1,10 +1,13 @@
+import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { ChatPickerModal } from '@/components/chat/chat-picker';
 import { RichText } from '@/components/feed/rich-text';
+import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -17,18 +20,44 @@ import { authors, stories, type Author, type Post } from '@/data/feed';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { compact, naira } from '@/lib/format';
+import { postLink, snippet } from '@/lib/share';
+import { useChats } from '@/store/chats';
+import { useFeed, type HiddenReason } from '@/store/feed';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const hasStory = new Set(stories.filter((s) => !s.seen).map((s) => s.authorId));
 
+/** Opening one sheet while another is still closing trips iOS; give the first a moment to go. */
+const later = (open: () => void) => setTimeout(open, 250);
+
+const REPORT_REASONS: Omit<SheetAction, 'onPress'>[] = [
+  { icon: 'cash-outline', label: 'Scam or fraud', detail: 'Fake sellers, “pay first” tricks, fake jobs' },
+  { icon: 'school-outline', label: 'Exam malpractice', detail: 'Leaked papers or “expo” for sale' },
+  { icon: 'sad-outline', label: 'Bullying or harassment' },
+  { icon: 'warning-outline', label: 'Violence or threats' },
+  { icon: 'eye-off-outline', label: 'Nudity or sexual content' },
+  { icon: 'megaphone-outline', label: 'False information' },
+  { icon: 'ellipsis-horizontal', label: 'Something else' },
+];
+
 export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) => void }) {
   const t = useTheme();
   const { isDesktop } = useLayout();
   const author = authors[post.authorId];
   const [liked, setLiked] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const saved = useFeed((s) => !!s.saved[post.id]);
+  const toggleSave = useFeed((s) => s.toggleSave);
+  const hide = useFeed((s) => s.hide);
+  const toggleMuteAuthor = useFeed((s) => s.toggleMuteAuthor);
+  const deletePost = useFeed((s) => s.deletePost);
+  const send = useChats((s) => s.send);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const peekAt = useRef(0);
   const [reposted, setReposted] = useState(false);
   const [burst, setBurst] = useState(0);
   const announcement = post.kind === 'announcement';
@@ -40,117 +69,300 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
     setTimeout(() => setBurst(0), 700);
   };
 
-  return (
-    <View
-      style={[
-        styles.card,
-        { padding: isDesktop ? 20 : 16, backgroundColor: announcement ? t.primarySoft : t.surface, borderColor: announcement ? t.primarySoft : t.border },
-      ]}>
-      {announcement && <View style={[styles.pinBar, { backgroundColor: t.primary }]} />}
-      {post.promoted && (
-        <View style={styles.inline}>
-          <Icon name="megaphone-outline" size={13} color="textFaint" />
-          <Text variant="caption" color="textFaint">
-            Promoted
-          </Text>
-        </View>
-      )}
+  /** Long-press, right-click or ⋯ — what Instagram and TikTok offer, minus what doesn't fit an official notice. */
+  const menuActions = (): SheetAction[] => {
+    const list: SheetAction[] = [
+      {
+        icon: saved ? 'bookmark' : 'bookmark-outline',
+        label: saved ? 'Remove from saved' : 'Save',
+        detail: saved ? undefined : 'Find it later under Saved',
+        onPress: () => {
+          toggleSave(post.id);
+          toast(saved ? 'Removed from saved' : 'Saved', '🔖');
+        },
+      },
+      { icon: 'paper-plane-outline', label: 'Send in a chat', onPress: () => later(() => setSharing(true)) },
+      {
+        icon: 'link-outline',
+        label: 'Copy link',
+        onPress: () => {
+          Clipboard.setStringAsync(postLink(post.id));
+          toast('Link copied', '🔗');
+        },
+      },
+    ];
+    if (post.promoted) {
+      list.push({ icon: 'information-circle-outline', label: 'Why am I seeing this?', onPress: () => toast(`${author.name} promoted this to students at RSU`, '📣') });
+    }
+    if (post.authorId === 'me') {
+      list.push({
+        icon: 'trash-outline',
+        label: 'Delete post',
+        detail: 'It’s removed from the feed for everyone',
+        danger: true,
+        confirm: 'Delete this post?',
+        onPress: () => {
+          deletePost(post.id);
+          toast('Post deleted', '🗑️');
+        },
+      });
+      return list;
+    }
+    if (!announcement) {
+      list.push({ icon: 'eye-off-outline', label: 'Not interested', detail: 'You’ll see fewer posts like this', onPress: () => hide(post.id, 'not-interested') });
+      list.push({
+        icon: 'volume-mute-outline',
+        label: `Mute ${author.name}`,
+        detail: 'Hide their posts without unfollowing',
+        onPress: () => {
+          toggleMuteAuthor(post.authorId);
+          toast(`${author.name} muted`, '🔇', { label: 'Undo', onPress: () => toggleMuteAuthor(post.authorId) });
+        },
+      });
+    }
+    list.push({ icon: 'flag-outline', label: 'Report', danger: true, onPress: () => later(() => setReporting(true)) });
+    return list;
+  };
+  const openMenu = () => setMenuOpen(true);
+  const onPeek = (on: boolean) => {
+    if (on) {
+      peekAt.current = Date.now();
+      setPeek(true);
+    }
+    // Android can cancel the touch as the preview window opens; don't let that close it straight away.
+    else if (Date.now() - peekAt.current > 250) setPeek(false);
+  };
 
-      <View style={styles.header}>
-        <Avatar photo={author.avatar} initials={author.initials} size={44} gradient="flame" ring={hasStory.has(author.id)} />
-        <View style={{ flex: 1, minWidth: 0 }}>
+  return (
+    <>
+      <Pressable
+        delayLongPress={400}
+        onLongPress={() => {
+          longPressHaptic();
+          openMenu();
+        }}
+        {...contextMenu(openMenu)}
+        accessibilityHint="Long-press to save, share, hide or report"
+        style={[
+          styles.card,
+          { padding: isDesktop ? 20 : 16, backgroundColor: announcement ? t.primarySoft : t.surface, borderColor: announcement ? t.primarySoft : t.border },
+        ]}>
+        {announcement && <View style={[styles.pinBar, { backgroundColor: t.primary }]} />}
+        {post.promoted && (
           <View style={styles.inline}>
-            <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {author.name}
-            </Text>
-            <AuthorMark author={author} />
-            <Text variant="small" color="textFaint">
-              · {post.time}
+            <Icon name="megaphone-outline" size={13} color="textFaint" />
+            <Text variant="caption" color="textFaint">
+              Promoted
             </Text>
           </View>
-          <Text variant="small" color="textMuted" numberOfLines={1}>
-            {post.space ? `${author.meta} · in ${post.space}` : `${author.handle} · ${author.meta}`}
-          </Text>
+        )}
+
+        <View style={styles.header}>
+          <Avatar photo={author.avatar} initials={author.initials} size={44} gradient="flame" ring={hasStory.has(author.id)} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.inline}>
+              <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {author.name}
+              </Text>
+              <AuthorMark author={author} />
+              <Text variant="small" color="textFaint">
+                · {post.time}
+              </Text>
+            </View>
+            <Text variant="small" color="textMuted" numberOfLines={1}>
+              {post.space ? `${author.meta} · in ${post.space}` : `${author.handle} · ${author.meta}`}
+            </Text>
+          </View>
+          {post.trendingRank && <TrendingPill rank={post.trendingRank} compact={!isDesktop} />}
+          <Tap onPress={openMenu} hitSlop={10} accessibilityLabel="More options">
+            <Icon name="ellipsis-horizontal" size={20} color="textMuted" />
+          </Tap>
         </View>
-        {post.trendingRank && <TrendingPill rank={post.trendingRank} compact={!isDesktop} />}
-        <Tap onPress={() => toast('Save, mute or report this post', '⋯')} hitSlop={10} accessibilityLabel="More options">
-          <Icon name="ellipsis-horizontal" size={20} color="textMuted" />
-        </Tap>
-      </View>
 
-      {announcement && (
-        <View style={styles.inline}>
-          <Icon name="pin" size={13} color="primary" />
-          <Text variant="caption" color="primary">
-            Official announcement
-          </Text>
+        {announcement && (
+          <View style={styles.inline}>
+            <Icon name="pin" size={13} color="primary" />
+            <Text variant="caption" color="primary">
+              Official announcement
+            </Text>
+          </View>
+        )}
+
+        <RichText text={post.text} onTag={onTag} />
+
+        {post.media && <Media post={post} onDoubleTap={likeFromMedia} burst={burst} onPeek={onPeek} />}
+        {post.poll && <Poll poll={post.poll} />}
+        {post.event && <EventStrip event={post.event} />}
+        {post.listing && <ListingStrip listing={post.listing} />}
+        {vendor && (
+          <Button
+            title={`Order from ${vendor.name}`}
+            variant="brand"
+            icon="bag-handle"
+            iconRight="arrow-forward"
+            full
+            onPress={() => router.push(`/vendor/${vendor.id}`)}
+          />
+        )}
+
+        <View style={[styles.actions, { borderColor: announcement ? 'rgba(255,90,31,0.18)' : t.border }]}>
+          <Action
+            icon={liked ? 'heart' : 'heart-outline'}
+            active={liked}
+            count={post.likes + (liked ? 1 : 0)}
+            label="Like"
+            onPress={() => setLiked(!liked)}
+          />
+          <Action icon="chatbubble-outline" count={post.comments} label="Comment" onPress={() => toast('Comments open here', '💬')} />
+          <Action
+            icon="repeat"
+            active={reposted}
+            count={post.reposts + (reposted ? 1 : 0)}
+            label="Repost"
+            onPress={() => {
+              setReposted(!reposted);
+              if (!reposted) toast('Reposted to your followers', '🔁');
+            }}
+          />
+          {post.views ? <Action icon="stats-chart-outline" count={post.views} label="Views" /> : null}
+          <View style={{ flex: 1 }} />
+          <Action
+            icon={saved ? 'bookmark' : 'bookmark-outline'}
+            active={saved}
+            label="Save"
+            onPress={() => {
+              toggleSave(post.id);
+              if (!saved) toast('Saved — find it under Saved', '🔖');
+            }}
+          />
+          <Action icon="paper-plane-outline" label="Send in a chat" onPress={() => setSharing(true)} />
         </View>
-      )}
 
-      <RichText text={post.text} onTag={onTag} />
+        {post.topComment && (
+          <Tap scaleTo={0.99} onPress={() => toast('Comments open here', '💬')} style={styles.comment}>
+            <Avatar photo={authors[post.topComment.authorId].avatar} initials={authors[post.topComment.authorId].initials} size={26} />
+            <Text variant="small" style={{ flex: 1 }} numberOfLines={2}>
+              <Text variant="smallStrong">{authors[post.topComment.authorId].name} </Text>
+              {post.topComment.text}
+            </Text>
+          </Tap>
+        )}
+        {post.comments > 1 && (
+          <Text variant="small" color="textMuted">
+            View all {compact(post.comments)} comments
+          </Text>
+        )}
+      </Pressable>
 
-      {post.media && <Media post={post} onDoubleTap={likeFromMedia} burst={burst} />}
-      {post.poll && <Poll poll={post.poll} />}
-      {post.event && <EventStrip event={post.event} />}
-      {post.listing && <ListingStrip listing={post.listing} />}
-      {vendor && (
-        <Button
-          title={`Order from ${vendor.name}`}
-          variant="brand"
-          icon="bag-handle"
-          iconRight="arrow-forward"
-          full
-          onPress={() => router.push(`/vendor/${vendor.id}`)}
-        />
-      )}
-
-      <View style={[styles.actions, { borderColor: announcement ? 'rgba(255,90,31,0.18)' : t.border }]}>
-        <Action
-          icon={liked ? 'heart' : 'heart-outline'}
-          active={liked}
-          count={post.likes + (liked ? 1 : 0)}
-          label="Like"
-          onPress={() => setLiked(!liked)}
-        />
-        <Action icon="chatbubble-outline" count={post.comments} label="Comment" onPress={() => toast('Comments open here', '💬')} />
-        <Action
-          icon="repeat"
-          active={reposted}
-          count={post.reposts + (reposted ? 1 : 0)}
-          label="Repost"
-          onPress={() => {
-            setReposted(!reposted);
-            if (!reposted) toast('Reposted to your followers', '🔁');
+      {/* Outside the card: a press inside a Modal still bubbles to the card's Pressable. */}
+      <ActionSheet visible={menuOpen} onClose={() => setMenuOpen(false)} header={<PostMenuHeader post={post} />} actions={menuOpen ? menuActions() : []} />
+      <ActionSheet
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        header={
+          <View style={{ gap: 2, paddingBottom: 4 }}>
+            <Text variant="h3">Why are you reporting this?</Text>
+            <Text variant="small" color="textMuted">
+              Reports are anonymous — {author.name} won’t know it was you.
+            </Text>
+          </View>
+        }
+        actions={REPORT_REASONS.map((r) => ({
+          ...r,
+          onPress: () => {
+            hide(post.id, 'reported');
+            toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');
+          },
+        }))}
+      />
+      {sharing && (
+        <ChatPickerModal
+          title="Send to…"
+          onClose={() => setSharing(false)}
+          onPick={(chatId) => {
+            send(chatId, { kind: 'text', text: `${author.name}: “${snippet(post.text)}”\n${postLink(post.id)}` });
+            setSharing(false);
+            toast('Sent', '📨');
           }}
         />
-        {post.views ? <Action icon="stats-chart-outline" count={post.views} label="Views" /> : null}
-        <View style={{ flex: 1 }} />
-        <Action
-          icon={saved ? 'bookmark' : 'bookmark-outline'}
-          active={saved}
-          label="Save"
-          onPress={() => {
-            setSaved(!saved);
-            if (!saved) toast('Saved to your collection', '🔖');
-          }}
-        />
-        <Action icon="paper-plane-outline" label="Share" onPress={() => toast('Link copied — share it on WhatsApp', '🔗')} />
-      </View>
-
-      {post.topComment && (
-        <Tap scaleTo={0.99} onPress={() => toast('Comments open here', '💬')} style={styles.comment}>
-          <Avatar photo={authors[post.topComment.authorId].avatar} initials={authors[post.topComment.authorId].initials} size={26} />
-          <Text variant="small" style={{ flex: 1 }} numberOfLines={2}>
-            <Text variant="smallStrong">{authors[post.topComment.authorId].name} </Text>
-            {post.topComment.text}
-          </Text>
-        </Tap>
       )}
-      {post.comments > 1 && (
-        <Text variant="small" color="textMuted">
-          View all {compact(post.comments)} comments
+      {peek && post.media && <PhotoPeek post={post} onClose={() => setPeek(false)} />}
+    </>
+  );
+}
+
+function PostMenuHeader({ post }: { post: Post }) {
+  const t = useTheme();
+  const author = authors[post.authorId];
+  return (
+    <View style={[styles.menuHead, { borderBottomColor: t.glassBorder }]}>
+      <Avatar photo={author.avatar} initials={author.initials} size={40} gradient="flame" />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="title" numberOfLines={1}>
+          {author.name}
         </Text>
-      )}
+        <Text variant="small" color="textMuted" numberOfLines={1}>
+          {snippet(post.text, 60)}
+        </Text>
+      </View>
+      {post.media && <Photo id={post.media.photos[0]} requestWidth={96} requestHeight={96} width={44} height={44} radius={10} fallbackGradient="ember" />}
+    </View>
+  );
+}
+
+/** Press and hold a photo: it fills the screen until you let go (a tap closes it too). */
+function PhotoPeek({ post, onClose }: { post: Post; onClose: () => void }) {
+  const { width } = useWindowDimensions();
+  const author = authors[post.authorId];
+  const media = post.media!;
+  const w = Math.min(width - 24, 620);
+  const more = media.photos.length - 1 + (media.more ?? 0);
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable onPress={onClose} accessibilityLabel="Close preview" style={styles.peek}>
+        <Animated.View entering={FadeIn.duration(150)} style={{ width: w, gap: 12 }}>
+          <View style={styles.inline}>
+            <Avatar photo={author.avatar} initials={author.initials} size={32} gradient="flame" />
+            <Text variant="title" numberOfLines={1} style={{ color: '#fff', flexShrink: 1 }}>
+              {author.name}
+            </Text>
+            {more > 0 && (
+              <Text variant="small" style={{ color: 'rgba(255,255,255,0.7)', marginLeft: 'auto' }}>
+                +{more} more
+              </Text>
+            )}
+          </View>
+          <Photo id={media.photos[0]} requestWidth={Math.round(w * 2)} requestHeight={Math.round(w * 1.6)} width={w} aspectRatio={5 / 4} radius={radius.xl} fallbackGradient="ember" />
+          {!!post.text && (
+            <Text numberOfLines={3} style={{ color: 'rgba(255,255,255,0.88)', fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 }}>
+              {post.text}
+            </Text>
+          )}
+          <Text variant="small" style={{ color: 'rgba(255,255,255,0.55)', textAlign: 'center' }}>
+            Let go or tap to close
+          </Text>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** What's left of a post you hid or reported: a slim note, with Undo for "Not interested". */
+export function HiddenPostCard({ reason, onUndo }: { reason: HiddenReason; onUndo: () => void }) {
+  const t = useTheme();
+  const reported = reason === 'reported';
+  return (
+    <View style={[styles.hiddenCard, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <View style={[styles.hiddenIcon, { backgroundColor: t.surfaceAlt }]}>
+        <Icon name={reported ? 'shield-checkmark-outline' : 'eye-off-outline'} size={18} color="textMuted" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong">{reported ? 'Thanks for reporting' : 'Post hidden'}</Text>
+        <Text variant="small" color="textMuted">
+          {reported ? 'Campus safety reviews reports within 24 hours.' : 'You’ll see fewer posts like this.'}
+        </Text>
+      </View>
+      {!reported && <Button title="Undo" size="sm" variant="secondary" onPress={onUndo} />}
     </View>
   );
 }
@@ -191,11 +403,17 @@ function Action({ icon, count, label, active, onPress }: { icon: IconName; count
   );
 }
 
-/** Detects a double tap without delaying single taps. */
-function DoubleTap({ onDoubleTap, children }: { onDoubleTap: () => void; children: ReactNode }) {
+/** Detects a double tap without delaying single taps. Press and hold to peek at the photo. */
+function DoubleTap({ onDoubleTap, onHold, children }: { onDoubleTap: () => void; onHold: (holding: boolean) => void; children: ReactNode }) {
   const last = useRef(0);
   return (
     <Pressable
+      delayLongPress={300}
+      onLongPress={() => {
+        longPressHaptic();
+        onHold(true);
+      }}
+      onPressOut={() => onHold(false)}
       onPress={() => {
         const now = Date.now();
         if (now - last.current < 300) onDoubleTap();
@@ -214,7 +432,7 @@ function HeartBurst() {
   );
 }
 
-function Media({ post, onDoubleTap, burst }: { post: Post; onDoubleTap: () => void; burst: number }) {
+function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: () => void; burst: number; onPeek: (on: boolean) => void }) {
   const { isDesktop } = useLayout();
   const saver = useSettings((s) => s.dataSaver);
   const media = post.media!;
@@ -225,7 +443,7 @@ function Media({ post, onDoubleTap, burst }: { post: Post; onDoubleTap: () => vo
     // Anything not previewed: extra uploads plus albums that say they hold more.
     const hidden = Math.max(0, media.photos.length - 3) + (media.more ?? 0);
     return (
-      <DoubleTap onDoubleTap={onDoubleTap}>
+      <DoubleTap onDoubleTap={onDoubleTap} onHold={onPeek}>
         <View style={[styles.gallery, { height: isDesktop ? 320 : 240 }]}>
           <Photo id={a} requestWidth={c ? w * 0.66 : w * 0.5} requestHeight={320} style={{ flex: c ? 2 : 1 }} radius={radius.lg} fallbackGradient="ember">
             {burst ? <HeartBurst /> : null}
@@ -252,7 +470,7 @@ function Media({ post, onDoubleTap, burst }: { post: Post; onDoubleTap: () => vo
   }
 
   return (
-    <DoubleTap onDoubleTap={onDoubleTap}>
+    <DoubleTap onDoubleTap={onDoubleTap} onHold={onPeek}>
       <Photo id={media.photos[0]} requestWidth={w} requestHeight={Math.round(w * 0.8)} aspectRatio={5 / 4} radius={radius.xl} fallbackGradient="ember">
         {media.kind === 'video' && (
           <>
@@ -436,4 +654,8 @@ const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.lg },
   dateBlock: { width: 64, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tagIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  peek: { flex: 1, backgroundColor: 'rgba(13,12,29,0.94)', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  hiddenCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.xxl, borderWidth: StyleSheet.hairlineWidth },
+  hiddenIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

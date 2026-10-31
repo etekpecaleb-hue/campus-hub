@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
 import { ChatAvatar, chatTitle } from '@/components/chat/chat-list';
@@ -43,6 +43,15 @@ export function ChatPicker({ title, onPick, onClose }: { title: string; onPick: 
         <Button title="Cancel" variant="secondary" full onPress={onClose} />
       </Animated.View>
     </Animated.View>
+  );
+}
+
+/** The picker in its own Modal — for cards deep inside a list, where an overlay would be clipped by the card. */
+export function ChatPickerModal(props: Parameters<typeof ChatPicker>[0]) {
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={props.onClose}>
+      <ChatPicker {...props} />
+    </Modal>
   );
 }
 
