@@ -1,0 +1,5 @@
+<!-- CaChi Cloud app icon for sizes under 40 px (also the website's favicon). © 2026 CaChi Cloud. All rights reserved. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CaChi Cloud (C3)">
+  <rect width="64" height="64" rx="16" fill="#075be8"/>
+  <path d="M50 31a18 18 0 1 1-8-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="46" cy="18" r="4" fill="#fff"/><polygon points="41.61,35.98 35.98,41.61 28.02,41.61 22.39,35.98 22.39,28.02 28.02,22.39 35.98,22.39 41.61,28.02" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>
+</svg>
