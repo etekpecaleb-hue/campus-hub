@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { Comment } from '@/data/comments';
 import type { Post } from '@/data/feed';
 
 type NewPost = Omit<Post, 'id' | 'authorId' | 'time' | 'likes' | 'comments' | 'reposts'>;
@@ -22,6 +23,15 @@ type FeedState = {
   /** People whose posts you've muted — hidden without unfollowing them. */
   mutedAuthors: Record<string, true>;
   toggleMuteAuthor: (authorId: string) => void;
+  /** Comments you wrote, by post. The ones a post starts with come from data/comments. */
+  comments: Record<string, Comment[]>;
+  addComment: (postId: string, text: string, parentId?: string) => void;
+  deleteComment: (postId: string, commentId: string) => void;
+  likedComments: Record<string, true>;
+  toggleCommentLike: (commentId: string) => void;
+  /** Comments you reported — hidden for you. */
+  hiddenComments: Record<string, true>;
+  hideComment: (commentId: string) => void;
 };
 
 /** Adds `key` to a set-like record, or removes it when it's already there. */
@@ -31,6 +41,8 @@ function flip(map: Record<string, true>, key: string) {
   else next[key] = true;
   return next;
 }
+
+let seq = 0;
 
 export const useFeed = create<FeedState>((set) => ({
   mine: [],
@@ -49,4 +61,18 @@ export const useFeed = create<FeedState>((set) => ({
     }),
   mutedAuthors: {},
   toggleMuteAuthor: (authorId) => set((s) => ({ mutedAuthors: flip(s.mutedAuthors, authorId) })),
+  comments: {},
+  addComment: (postId, text, parentId) =>
+    set((s) => ({
+      comments: {
+        ...s.comments,
+        [postId]: [...(s.comments[postId] ?? []), { id: `cm-${Date.now().toString(36)}${(seq++).toString(36)}`, postId, authorId: 'me', text, at: Date.now(), likes: 0, parentId }],
+      },
+    })),
+  deleteComment: (postId, commentId) =>
+    set((s) => ({ comments: { ...s.comments, [postId]: (s.comments[postId] ?? []).filter((c) => c.id !== commentId && c.parentId !== commentId) } })),
+  likedComments: {},
+  toggleCommentLike: (commentId) => set((s) => ({ likedComments: flip(s.likedComments, commentId) })),
+  hiddenComments: {},
+  hideComment: (commentId) => set((s) => ({ hiddenComments: { ...s.hiddenComments, [commentId]: true } })),
 }));

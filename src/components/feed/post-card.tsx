@@ -6,6 +6,7 @@ import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-n
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ChatPickerModal } from '@/components/chat/chat-picker';
+import { CommentsSheet } from '@/components/feed/comments-sheet';
 import { RichText } from '@/components/feed/rich-text';
 import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
 import { Avatar } from '@/components/ui/avatar';
@@ -59,6 +60,12 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
   const [peek, setPeek] = useState(false);
   const peekAt = useRef(0);
   const [reposted, setReposted] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const myComments = useFeed((s) => s.comments[post.id]);
+  const commentCount = post.comments + (myComments?.length ?? 0);
+  // Your latest comment shows under the post (like Instagram); otherwise the top one.
+  const myLatest = myComments?.filter((c) => !c.parentId).at(-1);
+  const preview = myLatest ? { authorId: 'me', text: myLatest.text } : post.topComment;
   const [burst, setBurst] = useState(0);
   const announcement = post.kind === 'announcement';
   const vendor = post.vendorId ? vendorById(post.vendorId) : undefined;
@@ -213,7 +220,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
             label="Like"
             onPress={() => setLiked(!liked)}
           />
-          <Action icon="chatbubble-outline" count={post.comments} label="Comment" onPress={() => toast('Comments open here', '💬')} />
+          <Action icon="chatbubble-outline" count={commentCount} label="Comment" onPress={() => setCommentsOpen(true)} />
           <Action
             icon="repeat"
             active={reposted}
@@ -238,19 +245,21 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
           <Action icon="paper-plane-outline" label="Send in a chat" onPress={() => setSharing(true)} />
         </View>
 
-        {post.topComment && (
-          <Tap scaleTo={0.99} onPress={() => toast('Comments open here', '💬')} style={styles.comment}>
-            <Avatar photo={authors[post.topComment.authorId].avatar} initials={authors[post.topComment.authorId].initials} size={26} />
+        {preview && (
+          <Tap scaleTo={0.99} onPress={() => setCommentsOpen(true)} accessibilityRole="button" accessibilityLabel="Open comments" style={styles.comment}>
+            <Avatar photo={authors[preview.authorId].avatar} initials={authors[preview.authorId].initials} size={26} />
             <Text variant="small" style={{ flex: 1 }} numberOfLines={2}>
-              <Text variant="smallStrong">{authors[post.topComment.authorId].name} </Text>
-              {post.topComment.text}
+              <Text variant="smallStrong">{preview.authorId === 'me' ? 'You' : authors[preview.authorId].name} </Text>
+              {preview.text}
             </Text>
           </Tap>
         )}
-        {post.comments > 1 && (
-          <Text variant="small" color="textMuted">
-            View all {compact(post.comments)} comments
-          </Text>
+        {commentCount > 1 && (
+          <Tap onPress={() => setCommentsOpen(true)} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+            <Text variant="small" color="textMuted">
+              View all {compact(commentCount)} comments
+            </Text>
+          </Tap>
         )}
       </Pressable>
 
@@ -287,6 +296,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
         />
       )}
       {peek && post.media && <PhotoPeek post={post} onClose={() => setPeek(false)} />}
+      {commentsOpen && <CommentsSheet post={post} onClose={() => setCommentsOpen(false)} />}
     </>
   );
 }

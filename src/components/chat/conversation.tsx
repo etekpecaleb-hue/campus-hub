@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -212,7 +212,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   ];
 
   return (
-    <View style={[styles.fill, { backgroundColor: t.background }]}>
+    // Lifts the message box above the phone's keyboard (iPhones would otherwise hide it).
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={[styles.fill, { backgroundColor: t.background }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: onBack ? insets.top + 8 : 12, borderColor: t.border, backgroundColor: t.surface }]}>
         {onBack && <CircleButton icon="chevron-back" label="Back to chats" onPress={onBack} />}
@@ -508,7 +509,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
           send(chatId, { kind: 'image', photo: capture.uri, filter: capture.filter, text: [capture.caption, stickers].filter(Boolean).join('  ') || undefined });
         }}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

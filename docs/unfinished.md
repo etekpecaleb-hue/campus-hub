@@ -13,7 +13,6 @@ backend (Supabase, Paystack, calls over the network) are listed last — their s
 
 Now opens the phone's share sheet (WhatsApp and the rest); browsers without one copy the link.
 
-
 - [x] Profile link (`me.tsx`)
 - [x] Event link (`event/[id].tsx`)
 - [x] Listing link ×3 (`listing/[id].tsx`)
@@ -24,11 +23,12 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Feed
 
-- [ ] Comments: open, read, write, like and reply (`post-card.tsx` ×2, "View all comments")
+- [x] Comments: open, read, write, like and reply (`post-card.tsx` ×2, "View all comments")
 - [ ] Story reactions go to the person's DM (`stories.tsx`)
 
 ## Chats
 
+- [x] The message box stays above the keyboard on phones
 - [ ] Voice and video call screens (conversation header, chat info for people and groups, order runner call)
 - [ ] Search inside a chat (chat info for people and groups)
 - [ ] Profile photo full screen (`chat-info.tsx`)
