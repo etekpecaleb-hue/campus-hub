@@ -17,6 +17,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CartPanel } from '@/components/cart-panel';
+import { shareLink } from '@/components/share-sheet';
 import { ProductCard } from '@/components/market/product-card';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +41,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import type { OpenStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
+import { storeLink } from '@/lib/share';
 import { useCart, useCartDetails } from '@/store/cart';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -83,6 +85,8 @@ function DeptHead({ dept, inset }: { dept: Category; inset?: boolean }) {
     </View>
   );
 }
+
+const shareStore = (vendor: Vendor) => shareLink({ title: vendor.name, text: `${vendor.name} on Campus Hub — order to your hostel`, url: storeLink(vendor.id) });
 
 export default function VendorScreen() {
   // ?shelf= opens the store at that shelf (from a product page or a market link).
@@ -265,7 +269,7 @@ function VendorMobile({ vendor, preorder, status, shelf }: { vendor: Vendor; pre
       <View style={[styles.topButtons, { top: insets.top + 10 }]}>
         <CircleButton icon="chevron-back" label="Go back" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <CircleButton icon="share-social-outline" label="Share storefront" variant="glass" onPress={() => toast('Storefront link copied — share on WhatsApp', '🔗')} />
+          <CircleButton icon="share-social-outline" label="Share storefront" variant="glass" onPress={() => shareStore(vendor)} />
           <CircleButton
             icon={liked ? 'heart' : 'heart-outline'}
             label="Save vendor"
@@ -380,7 +384,7 @@ function VendorDesktop({ vendor, preorder, status, shelf }: { vendor: Vendor; pr
               </View>
             </View>
             <View style={desk.bannerActions}>
-              <CircleButton icon="share-social-outline" label="Share storefront" variant="glass" onPress={() => toast('Storefront link copied — share on WhatsApp', '🔗')} />
+              <CircleButton icon="share-social-outline" label="Share storefront" variant="glass" onPress={() => shareStore(vendor)} />
               <CircleButton
                 icon={liked ? 'heart' : 'heart-outline'}
                 label="Save vendor"

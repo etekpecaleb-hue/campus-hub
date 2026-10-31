@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FriendsGoing } from '@/components/events/event-card';
+import { shareLink } from '@/components/share-sheet';
 import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +29,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { MAX_TICKETS_PER_ORDER, quoteTickets, type EventTiming } from '@/lib/events';
 import { compact, naira } from '@/lib/format';
 import { fmtTime } from '@/lib/hours';
+import { eventLink } from '@/lib/share';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
@@ -113,7 +115,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
       <View style={[styles.heroTop, { paddingTop: isDesktop ? 16 : insets.top + 8 }]}>
         <CircleButton icon="chevron-back" label="Back" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace('/events'))} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <CircleButton icon="share-outline" label="Share" variant="glass" onPress={() => toast('Event link copied — paste it in any chat', '🔗')} />
+          <CircleButton icon="share-outline" label="Share" variant="glass" onPress={() => shareLink({ title: event.title, text: `${event.title} — get your ticket on Campus Hub`, url: eventLink(event.id) })} />
           <CircleButton
             icon={interested ? 'star' : 'star-outline'}
             label="Interested"

@@ -198,6 +198,8 @@ type ChatState = {
   leaveGroup: (chatId: string) => void;
   /** Leaves every group in the community; DMs with its members stay. */
   leaveCommunity: (communityId: string) => void;
+  /** Mutes (or unmutes) every chat in the community at once. */
+  muteCommunity: (communityId: string, muted: boolean) => void;
 };
 
 export const useChats = create<ChatState>((set, get) => {
@@ -357,6 +359,7 @@ export const useChats = create<ChatState>((set, get) => {
         messages: { ...s.messages, [chatId]: [...(s.messages[chatId] ?? []), { id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'You left this group' }] },
         chats: s.chats.map((c) => (c.id === chatId ? { ...c, muted: true, left: true } : c)),
       })),
+    muteCommunity: (communityId, muted) => set((s) => ({ chats: s.chats.map((c) => (c.communityId === communityId ? { ...c, muted } : c)) })),
     leaveCommunity: (communityId) =>
       set((s) => ({
         joined: { ...s.joined, [communityId]: false },

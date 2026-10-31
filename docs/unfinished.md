@@ -11,13 +11,16 @@ backend (Supabase, Paystack, calls over the network) are listed last — their s
 
 ## Sharing (said "link copied" but copied nothing)
 
-- [ ] Profile link (`me.tsx`)
-- [ ] Event link (`event/[id].tsx`)
-- [ ] Listing link ×3 (`listing/[id].tsx`)
-- [ ] Product link (`product/[id].tsx`)
-- [ ] Storefront link ×2 (`vendor/[id].tsx`)
-- [ ] Contact card, group invite link (`chat-info.tsx`)
-- [ ] Community invite and community link (`communities.tsx`)
+Now opens the phone's share sheet (WhatsApp and the rest); browsers without one copy the link.
+
+
+- [x] Profile link (`me.tsx`)
+- [x] Event link (`event/[id].tsx`)
+- [x] Listing link ×3 (`listing/[id].tsx`)
+- [x] Product link (`product/[id].tsx`)
+- [x] Storefront link ×2 (`vendor/[id].tsx`)
+- [x] Contact card, group invite link (`chat-info.tsx`)
+- [x] Community invite and community link (`communities.tsx`)
 
 ## Feed
 
@@ -32,7 +35,8 @@ backend (Supabase, Paystack, calls over the network) are listed last — their s
 - [ ] Add members, group admin settings, invite link (`chat-info.tsx`)
 - [ ] Report a person or group with reasons (`chat-info.tsx`)
 - [ ] Message the admins of an announcement channel (`conversation.tsx`)
-- [ ] Create a community; mute a community for 8 hours (`communities.tsx`)
+- [ ] Create a community (`communities.tsx`)
+- [x] Mute or unmute every chat in a community (`communities.tsx`)
 - [ ] Invite a contact by SMS (`contacts.tsx`)
 
 ## Profile

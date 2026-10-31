@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard, ListingMedia, sellerOf } from '@/components/listings/listing-card';
+import { shareLink } from '@/components/share-sheet';
 import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +23,7 @@ import type { Listing } from '@/data/listings';
 import { useLayout } from '@/hooks/use-layout';
 import { compact, naira, timeAgo } from '@/lib/format';
 import { buyerFee } from '@/lib/pricing';
+import { listingLink } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { useListing, useListings } from '@/store/listings';
 import type { PaymentMethod } from '@/store/orders';
@@ -107,7 +109,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
           <View style={[styles.mediaTop, { paddingTop: insets.top + 8 }]}>
             <CircleButton icon="chevron-back" label="Back" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/market', params: { tab: 'students' } }))} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <CircleButton icon="share-outline" label="Share" variant="glass" onPress={() => toast('Listing link copied', '🔗')} />
+              <CircleButton icon="share-outline" label="Share" variant="glass" onPress={() => shareListing(l)} />
               <CircleButton icon={saved ? 'heart' : 'heart-outline'} label="Save" variant="glass" onPress={() => toggleSaved(l.id)} />
             </View>
           </View>
@@ -214,7 +216,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
           toast('Marked as sold — it’s off the market', '🎉');
         }}
       />
-      <Button title="Share listing" icon="share-social-outline" variant="secondary" full onPress={() => toast('Listing link copied', '🔗')} />
+      <Button title="Share listing" icon="share-social-outline" variant="secondary" full onPress={() => shareListing(l)} />
     </View>
   ) : reservation ? (
     <Animated.View entering={FadeInDown.duration(220)} style={[styles.reserved, { backgroundColor: t.inverse }]}>
@@ -311,7 +313,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
                 </Text>
               </Tap>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button title="Share" icon="share-outline" size="sm" variant="secondary" onPress={() => toast('Listing link copied', '🔗')} />
+                <Button title="Share" icon="share-outline" size="sm" variant="secondary" onPress={() => shareListing(l)} />
                 <Button title={saved ? 'Saved' : 'Save'} icon={saved ? 'heart' : 'heart-outline'} size="sm" variant="secondary" onPress={() => toggleSaved(l.id)} />
               </View>
             </View>
@@ -352,6 +354,8 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
 }
 
 /** "12m ago", "just now", "yesterday", "on Mon" */
+const shareListing = (l: Listing) => shareLink({ title: l.title, text: `${l.title} · ${naira(l.price)} on Campus Hub`, url: listingLink(l.id) });
+
 function listedAgo(ts: number) {
   const ago = timeAgo(ts);
   if (/^\d+[mh]$/.test(ago)) return `${ago} ago`;

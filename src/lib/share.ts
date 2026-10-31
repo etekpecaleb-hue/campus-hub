@@ -3,6 +3,13 @@ const ORIGIN = 'https://campushub.cachicloud.com';
 
 export const postLink = (id: string) => `${ORIGIN}/p/${id}`;
 export const productLink = (id: string) => `${ORIGIN}/product/${id}`;
+export const storeLink = (vendorId: string) => `${ORIGIN}/store/${vendorId}`;
+export const listingLink = (id: string) => `${ORIGIN}/listing/${id}`;
+export const eventLink = (id: string) => `${ORIGIN}/event/${id}`;
+export const profileLink = (personId: string) => `${ORIGIN}/u/${personId}`;
+/** Joins a group or community straight from the link. */
+export const inviteLink = (id: string) => `${ORIGIN}/invite/${id}`;
+export const communityLink = (id: string) => `${ORIGIN}/c/${id}`;
 
 /** A short quote for a shared message: the first line, cut at a word near `max` characters. */
 export function snippet(text: string, max = 80) {

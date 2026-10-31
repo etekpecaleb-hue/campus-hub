@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSynthe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProductCard, ProductMedia, discountOf, stockNote } from '@/components/market/product-card';
+import { shareLink } from '@/components/share-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { useLiveVendor } from '@/hooks/use-live-vendor';
 import { useMarketProducts } from '@/hooks/use-store-menu';
 import { naira } from '@/lib/format';
+import { productLink } from '@/lib/share';
 import { useCart } from '@/store/cart';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -270,7 +272,10 @@ function ProductMobile({ product, all }: { product: Product; all: Product[] }) {
         <View style={{ flex: 1 }}>
           <StoreStrip product={product} compact />
         </View>
-        <CircleButton icon="share-social-outline" label="Share item" onPress={() => toast('Item link copied — share it on WhatsApp', '🔗')} />
+        <CircleButton icon="share-social-outline" label="Share item" onPress={() =>
+            shareLink({ title: product.item.name, text: `${product.item.name} · ${naira(product.item.price)} from ${product.vendor.name}`, url: productLink(product.item.id) })
+          }
+        />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 20, paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
         <Gallery product={product} width={galleryWidth} height={Math.round(galleryWidth * 0.85)} />

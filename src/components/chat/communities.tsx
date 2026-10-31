@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EventRow } from '@/components/events/event-card';
+import { shareLink } from '@/components/share-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +22,7 @@ import { communities, communityById, people, type Community, type CommunityKind 
 import { duesForCommunity, duesTotal } from '@/data/dues';
 import { useUpcomingEvents } from '@/hooks/use-events';
 import { compact, naira } from '@/lib/format';
+import { communityLink, inviteLink } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { useEvents } from '@/store/events';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
@@ -154,8 +156,11 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
   const joinGroup = useChats((s) => s.joinGroup);
   const joinCommunity = useChats((s) => s.joinCommunity);
   const leaveCommunity = useChats((s) => s.leaveCommunity);
+  const muteCommunity = useChats((s) => s.muteCommunity);
   const upcoming = useUpcomingEvents().filter((e) => e.event.communityId === id);
   if (!community) return null;
+  const mine = chats.filter((c) => c.communityId === community.id);
+  const muted = mine.length > 0 && mine.every((c) => c.muted);
 
   const announcements = community.groups.find((g) => g.announcements)!;
   const groups = community.groups.filter((g) => !g.announcements);
@@ -208,9 +213,30 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
           />
         ) : (
           <View style={styles.actions}>
-            <Button title="Invite" icon="person-add-outline" size="sm" variant="secondary" onPress={() => toast('Invite link copied', '🔗')} />
-            <Button title="Share" icon="share-social-outline" size="sm" variant="secondary" onPress={() => toast('Community link copied', '🔗')} />
-            <Button title="Mute" icon="notifications-off-outline" size="sm" variant="secondary" onPress={() => toast('Notifications muted for 8 hours', '🔕')} />
+            <Button
+              title="Invite"
+              icon="person-add-outline"
+              size="sm"
+              variant="secondary"
+              onPress={() => shareLink({ title: community.name, text: `Join ${community.name} on Campus Hub`, url: inviteLink(community.id) })}
+            />
+            <Button
+              title="Share"
+              icon="share-social-outline"
+              size="sm"
+              variant="secondary"
+              onPress={() => shareLink({ title: community.name, text: `${community.name} on Campus Hub`, url: communityLink(community.id) })}
+            />
+            <Button
+              title={muted ? 'Unmute' : 'Mute'}
+              icon={muted ? 'notifications-outline' : 'notifications-off-outline'}
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                muteCommunity(community.id, !muted);
+                toast(muted ? `${community.name} unmuted` : `Muted every ${community.name} chat`, muted ? '🔔' : '🔕');
+              }}
+            />
           </View>
         )}
 

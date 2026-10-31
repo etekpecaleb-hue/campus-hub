@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { PlanCard } from '@/components/plans/plan-card';
+import { shareLink } from '@/components/share-sheet';
 import { THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ import { me } from '@/data/user';
 import { useLayout } from '@/hooks/use-layout';
 import { describeDrift, formatUtcOffset, SOURCE_LABEL, syncClock, useClock } from '@/lib/clock';
 import { clockTime, naira } from '@/lib/format';
+import { profileLink } from '@/lib/share';
 import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
 import { useSession } from '@/store/session';
@@ -103,7 +105,7 @@ function ProfileHeader() {
           </View>
           <View style={[styles.inline, { gap: 8 }]}>
             <Button title="Edit profile" icon="create-outline" size="sm" variant="secondary" onPress={() => toast('Editing your name, photo and hostel arrives with real accounts', '✏️')} />
-            <Button title="Share" icon="share-social-outline" size="sm" variant="brand" onPress={() => toast('Profile link copied', '🔗')} />
+            <Button title="Share" icon="share-social-outline" size="sm" variant="brand" onPress={() => shareLink({ title: `${me.firstName} ${me.lastName} on Campus Hub`, text: `Find me on Campus Hub — ${me.department}, ${me.level}`, url: profileLink(me.id) })} />
           </View>
         </View>
         <View style={[styles.stats, { borderColor: t.border }]}>

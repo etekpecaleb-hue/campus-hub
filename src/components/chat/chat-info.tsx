@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatAvatar, chatTitle } from '@/components/chat/chat-list';
 import { BookCover } from '@/components/library/book-cover';
+import { shareLink } from '@/components/share-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -17,6 +18,7 @@ import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
 import { abouts, communityById, firstName, groupDetails, groupMembers, groupsInCommon, people, personName, phoneContactFor } from '@/data/chat';
 import { docById } from '@/data/library';
+import { inviteLink, profileLink } from '@/lib/share';
 import { useChats, type Chat } from '@/store/chats';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -104,7 +106,11 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
           { icon: 'call-outline', label: 'Audio', onPress: () => toast('Voice calls come later — voice notes work on 2G', '📞') },
           { icon: 'videocam-outline', label: 'Video', onPress: () => toast('Video calls come later', '📹') },
           { icon: 'search-outline', label: 'Search', onPress: () => toast('Search inside this chat', '🔎') },
-          { icon: 'share-social-outline', label: 'Share', onPress: () => toast(`${name}’s contact card copied`, '📇') },
+          {
+            icon: 'share-social-outline',
+            label: 'Share',
+            onPress: () => shareLink({ title: person?.name ?? chat.title, text: `${person?.name ?? chat.title} on Campus Hub`, url: profileLink(personId) }),
+          },
         ]}
       />
 
@@ -276,7 +282,12 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         {!announcements && (
           <>
             <ActionLine icon="person-add" label="Add members" accent onPress={() => toast('Pick people from your contacts to add', '➕')} />
-            <ActionLine icon="link" label="Invite via link" accent onPress={() => toast('Invite link copied — share it in WhatsApp too', '🔗')} />
+            <ActionLine
+              icon="link"
+              label="Invite via link"
+              accent
+              onPress={() => shareLink({ title: chatTitle(chat), text: `Join “${chatTitle(chat)}” on Campus Hub`, url: inviteLink(chat.id) })}
+            />
           </>
         )}
         {shown.map((m) => {
