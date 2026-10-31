@@ -40,6 +40,8 @@ export default function ChatsScreen() {
   );
   const openDm = useChats((s) => s.openDm);
   const unread = useUnreadChats();
+  // A chat deleted from the list (or a stale link) falls back to the empty pane.
+  const chatGone = useChats((s) => selected?.type === 'chat' && !s.chats.some((c) => c.id === selected.id));
 
   // Deep links (?c=, ?community=, ?tab=) re-select when they change.
   useOnChange(`${params.c ?? ''}|${params.info ?? ''}`, () => {
@@ -160,7 +162,7 @@ export default function ChatsScreen() {
           {body}
         </SideRail>
         <View style={{ flex: 1 }}>
-          {selected?.type === 'chat' ? (
+          {selected?.type === 'chat' && !chatGone ? (
             <View style={{ flex: 1, flexDirection: 'row' }}>
               <View style={{ flex: 1 }}>
                 <Conversation key={selected.id} chatId={selected.id} onOpenInfo={() => setInfoOpen(!infoOpen)} />

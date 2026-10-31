@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -14,8 +15,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CampusCamera } from '@/components/camera/campus-camera';
 import { ChatAvatar, chatTitle, formatChatTime, messageSummary, StatusTicks } from '@/components/chat/chat-list';
+import { ChatPicker } from '@/components/chat/chat-picker';
 import { BookCover } from '@/components/library/book-cover';
+import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { WEB_BLUR } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -29,6 +33,7 @@ import { communityById, firstName, personName } from '@/data/chat';
 import { docById, docs } from '@/data/library';
 import { photos } from '@/data/photos';
 import { vendorById } from '@/data/vendors';
+import { useNow } from '@/hooks/use-now';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { useChats, type Message } from '@/store/chats';
@@ -65,11 +70,22 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const react = useChats((s) => s.react);
   const blockedMap = useChats((s) => s.blocked);
   const toggleBlock = useChats((s) => s.toggleBlock);
+  const starMessage = useChats((s) => s.starMessage);
+  const pinMessage = useChats((s) => s.pinMessage);
+  const editMessage = useChats((s) => s.editMessage);
+  const deleteMessage = useChats((s) => s.deleteMessage);
+  const forward = useChats((s) => s.forward);
+  const restoreMessage = useChats((s) => s.restoreMessage);
+  const now = useNow(30_000);
   const [text, setText] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
-  const [focusId, setFocusId] = useState<string | null>(null);
+  // Long-press menu, and what it leads to.
+  const [menuFor, setMenuFor] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
@@ -98,10 +114,96 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const sendText = () => {
     const value = text.trim();
     if (!value) return;
+    if (editing) {
+      editMessage(chatId, editing.id, value);
+      setEditing(null);
+      setText('');
+      toast('Message edited', '✏️');
+      return;
+    }
     send(chatId, { kind: 'text', text: value, replyTo: replyTo ? { from: replyTo.from, text: messageSummary(replyTo) } : undefined });
     setText('');
     setReplyTo(null);
   };
+
+  const readInfo = (m: Message) =>
+    chat.kind === 'dm'
+      ? m.status === 'read'
+        ? `Read · sent ${clockTime(m.at)}`
+        : m.status === 'delivered'
+          ? `Delivered · sent ${clockTime(m.at)}`
+          : 'Sent — not delivered yet'
+      : `Read by ${Math.max(1, Math.round((chat.members ?? 10) * 0.4))} of ${chat.members ?? 10} · delivered to everyone`;
+
+  /** What a long-press on a message offers. Deleting for everyone and editing are time-limited, like WhatsApp. */
+  const menuActions = (m: Message): SheetAction[] => {
+    if (m.deleted) return [{ icon: 'trash-outline', label: 'Delete for me', danger: true, onPress: () => deleteMessage(chatId, m.id, false) }];
+    if (m.kind === 'system') return [];
+    const mine = m.from === 'me';
+    const age = now - toTrusted(m.at);
+    const pinned = chat.pinnedMessageId === m.id;
+    const list: SheetAction[] = [{ icon: 'arrow-undo', label: 'Reply', onPress: () => setReplyTo(m) }];
+    if (m.text) {
+      list.push({
+        icon: 'copy-outline',
+        label: 'Copy',
+        onPress: () => {
+          Clipboard.setStringAsync(m.text ?? '');
+          toast('Copied', '📋');
+        },
+      });
+    }
+    list.push({ icon: 'arrow-redo', label: 'Forward', onPress: () => setForwarding(m) });
+    list.push({
+      icon: pinned ? 'pin' : 'pin-outline',
+      label: pinned ? 'Unpin' : 'Pin',
+      detail: pinned ? undefined : 'Stays at the top of this chat for everyone',
+      onPress: () => {
+        pinMessage(chatId, pinned ? undefined : m.id);
+        toast(pinned ? 'Unpinned' : 'Pinned to the top of the chat', '📌');
+      },
+    });
+    list.push({ icon: m.starred ? 'star' : 'star-outline', label: m.starred ? 'Unstar' : 'Star', detail: m.starred ? undefined : 'Keep it in Starred messages', onPress: () => starMessage(chatId, m.id) });
+    if (mine && m.kind === 'text' && age < 15 * 60_000) {
+      list.push({
+        icon: 'create-outline',
+        label: 'Edit',
+        detail: 'You can edit for 15 minutes after sending',
+        onPress: () => {
+          setEditing(m);
+          setReplyTo(null);
+          setText(m.text ?? '');
+        },
+      });
+    }
+    if (mine) list.push({ icon: 'information-circle-outline', label: 'Info', detail: readInfo(m), onPress: () => toast(readInfo(m), '✓') });
+    if (mine && age < 60 * 60_000) {
+      list.push({
+        icon: 'trash-outline',
+        label: 'Delete for everyone',
+        detail: 'Everyone in the chat sees “This message was deleted”',
+        danger: true,
+        confirm: 'Delete for everyone?',
+        onPress: () => {
+          deleteMessage(chatId, m.id, true);
+          toast('Deleted for everyone', '🗑️');
+        },
+      });
+    }
+    list.push({
+      icon: 'trash-outline',
+      label: 'Delete for me',
+      danger: true,
+      onPress: () => {
+        const index = messages.findIndex((x) => x.id === m.id);
+        deleteMessage(chatId, m.id, false);
+        toast('Deleted for you', '🗑️', { label: 'Undo', onPress: () => restoreMessage(chatId, m, index) });
+      },
+    });
+    if (!mine) list.push({ icon: 'flag-outline', label: 'Report', danger: true, detail: 'Our safety team reviews reports within 24 hours', onPress: () => toast('Reported — thanks for keeping campus safe', '🛡️') });
+    return list;
+  };
+  const pinnedMsg = chat.pinnedMessageId ? messages.find((m) => m.id === chat.pinnedMessageId) : undefined;
 
   const attach: { icon: IconName; label: string; onPress: () => void }[] = [
     { icon: 'library', label: 'E-Library document', onPress: () => setPickerOpen(true) },
@@ -161,6 +263,23 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         </Animated.View>
       )}
 
+      {pinnedMsg && (
+        <View style={[styles.pinned, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <Icon name="pin" size={15} color="primary" />
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" color="primary" style={{ fontSize: 10 }}>
+              Pinned
+            </Text>
+            <Text variant="small" numberOfLines={1}>
+              {messageSummary(pinnedMsg)}
+            </Text>
+          </View>
+          <Tap onPress={() => pinMessage(chatId, undefined)} accessibilityLabel="Unpin" hitSlop={8}>
+            <Icon name="close" size={16} color="textMuted" />
+          </Tap>
+        </View>
+      )}
+
       {/* Messages */}
       <View style={styles.fill}>
         <Stripes color={t.primary} spacing={22} thickness={1} style={{ opacity: 0.05 }} />
@@ -190,21 +309,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
                     </Text>
                   </View>
                 ) : (
-                  <Bubble
-                    msg={msg}
-                    mine={mine}
-                    showSender={showSender}
-                    focused={focusId === msg.id}
-                    onPress={() => setFocusId(focusId === msg.id ? null : msg.id)}
-                    onReact={(emoji) => {
-                      react(chatId, msg.id, emoji);
-                      setFocusId(null);
-                    }}
-                    onReply={() => {
-                      setReplyTo(msg);
-                      setFocusId(null);
-                    }}
-                  />
+                  <Bubble msg={msg} mine={mine} showSender={showSender} onLongPress={() => setMenuFor(msg)} onDoubleTap={() => !msg.deleted && react(chatId, msg.id, '❤️')} />
                 )}
               </View>
             );
@@ -226,6 +331,13 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             </Text>
           </Tap>
         </View>
+      ) : chat.left ? (
+        <View style={[styles.adminOnly, { borderColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Icon name="exit-outline" size={16} color="textMuted" />
+          <Text variant="small" color="textMuted" style={{ flex: 1 }}>
+            You left this group, so you can’t send messages here.
+          </Text>
+        </View>
       ) : isAnnouncements ? (
         <View style={[styles.adminOnly, { borderColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Icon name="megaphone-outline" size={16} color="textMuted" />
@@ -240,6 +352,26 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         </View>
       ) : (
         <View style={[styles.composerWrap, { borderColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 10) }]}>
+          {editing && (
+            <Animated.View entering={FadeInUp} style={[styles.replyBar, { backgroundColor: t.surfaceAlt, borderLeftColor: t.warning }]}>
+              <View style={{ flex: 1 }}>
+                <Text variant="smallStrong" color="warning">
+                  Editing message
+                </Text>
+                <Text variant="small" color="textMuted" numberOfLines={1}>
+                  {editing.text}
+                </Text>
+              </View>
+              <Tap
+                onPress={() => {
+                  setEditing(null);
+                  setText('');
+                }}
+                accessibilityLabel="Cancel edit">
+                <Icon name="close" size={18} color="textMuted" />
+              </Tap>
+            </Animated.View>
+          )}
           {replyTo && (
             <Animated.View entering={FadeInUp} style={[styles.replyBar, { backgroundColor: t.surfaceAlt, borderLeftColor: t.primary }]}>
               <View style={{ flex: 1 }}>
@@ -294,7 +426,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
                 placeholderTextColor={t.textFaint}
                 style={[styles.input, { color: t.text }]}
               />
-              <Tap onPress={() => send(chatId, { kind: 'image', photo: photos.sunset, text: '📸' })} accessibilityLabel="Camera">
+              <Tap onPress={() => setCameraOpen(true)} accessibilityLabel="Camera">
                 <Icon name="camera-outline" size={21} color="textMuted" />
               </Tap>
             </View>
@@ -326,6 +458,56 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
           }}
         />
       )}
+
+      <ActionSheet
+        visible={!!menuFor}
+        onClose={() => setMenuFor(null)}
+        actions={menuFor ? menuActions(menuFor) : []}
+        header={
+          menuFor && !menuFor.deleted ? (
+            <View style={{ gap: 8 }}>
+              <View style={styles.reactRow}>
+                {REACTIONS.map((e) => (
+                  <Tap
+                    key={e}
+                    scaleTo={0.85}
+                    onPress={() => {
+                      react(chatId, menuFor.id, e);
+                      setMenuFor(null);
+                    }}
+                    accessibilityLabel={`React ${e}`}>
+                    <Text style={{ fontSize: 28 }}>{e}</Text>
+                  </Tap>
+                ))}
+              </View>
+              <Text variant="small" color="textMuted" numberOfLines={2}>
+                {menuFor.from === 'me' ? 'You' : personName(menuFor.from)}: {messageSummary(menuFor)}
+              </Text>
+            </View>
+          ) : undefined
+        }
+      />
+      {forwarding && (
+        <ChatPicker
+          title="Forward to…"
+          onClose={() => setForwarding(null)}
+          onPick={(to) => {
+            forward(chatId, forwarding.id, to);
+            setForwarding(null);
+            toast('Forwarded', '↪️');
+          }}
+        />
+      )}
+      <CampusCamera
+        visible={cameraOpen}
+        purpose="chat"
+        onClose={() => setCameraOpen(false)}
+        onDone={(capture) => {
+          setCameraOpen(false);
+          const stickers = capture.stickers.map((s) => s.label).join('  ');
+          send(chatId, { kind: 'image', photo: capture.uri, text: [capture.caption, stickers].filter(Boolean).join('  ') || undefined });
+        }}
+      />
     </View>
   );
 }
@@ -334,73 +516,89 @@ function Bubble({
   msg,
   mine,
   showSender,
-  focused,
-  onPress,
-  onReact,
-  onReply,
+  onLongPress,
+  onDoubleTap,
 }: {
   msg: Message;
   mine: boolean;
   showSender: boolean;
-  focused: boolean;
-  onPress: () => void;
-  onReact: (emoji: string) => void;
-  onReply: () => void;
+  onLongPress: () => void;
+  onDoubleTap: () => void;
 }) {
   const t = useTheme();
   const fg = mine ? '#fff' : t.text;
   const meta = mine ? 'rgba(255,255,255,0.78)' : t.textFaint;
+  const lastTap = useRef(0);
 
   return (
     <View style={[styles.bubbleRow, mine ? styles.rowMine : styles.rowTheirs]}>
-      {focused && (
-        <Animated.View entering={FadeIn.duration(220)} style={[styles.reactBar, WEB_BLUR, { backgroundColor: t.glassThick, borderColor: t.glassBorder, shadowColor: t.shadow }]}>
-          {REACTIONS.map((e) => (
-            <Tap key={e} scaleTo={0.8} onPress={() => onReact(e)} accessibilityLabel={`React ${e}`}>
-              <Text style={{ fontSize: 22 }}>{e}</Text>
-            </Tap>
-          ))}
-          <Tap onPress={onReply} style={[styles.replyBtn, { backgroundColor: t.primarySoft }]} accessibilityLabel="Reply">
-            <Icon name="arrow-undo" size={16} color="primary" />
-          </Tap>
-        </Animated.View>
-      )}
-      <Pressable onPress={onPress} style={{ maxWidth: '82%' }}>
+      <Pressable
+        delayLongPress={350}
+        onLongPress={() => {
+          longPressHaptic();
+          onLongPress();
+        }}
+        {...contextMenu(onLongPress)}
+        onPress={() => {
+          // Double-tap = ❤️, like Instagram.
+          const at = Date.now();
+          if (at - lastTap.current < 300) onDoubleTap();
+          lastTap.current = at;
+        }}
+        accessibilityHint="Long-press for reactions and more"
+        style={{ maxWidth: '82%' }}>
         <Animated.View
           entering={mine ? FadeInUp.duration(200) : FadeIn.duration(200)}
           style={[
             styles.bubble,
-            mine ? [styles.mine, { backgroundColor: t.primary }] : [styles.theirs, { backgroundColor: t.surface, borderColor: t.border }],
+            mine && !msg.deleted ? [styles.mine, { backgroundColor: t.primary }] : [styles.theirs, { backgroundColor: t.surface, borderColor: t.border }],
           ]}>
           {showSender && (
             <Text variant="smallStrong" style={{ color: senderColor(msg.from), fontSize: 12 }}>
               {personName(msg.from)}
             </Text>
           )}
-          {msg.replyTo && (
-            <View style={[styles.quote, { backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.surfaceAlt, borderLeftColor: mine ? '#fff' : t.primary }]}>
-              <Text variant="smallStrong" style={{ color: mine ? '#fff' : t.primary, fontSize: 12 }}>
-                {msg.replyTo.from === 'me' ? 'You' : personName(msg.replyTo.from)}
-              </Text>
-              <Text variant="small" numberOfLines={2} style={{ color: mine ? 'rgba(255,255,255,0.85)' : t.textMuted, fontSize: 12 }}>
-                {msg.replyTo.text}
+          {msg.deleted ? (
+            <View style={styles.inline}>
+              <Icon name="ban-outline" size={14} color="textFaint" />
+              <Text style={{ color: t.textMuted, fontFamily: fonts.medium, fontSize: 14, fontStyle: 'italic' }}>
+                {mine ? 'You deleted this message' : 'This message was deleted'}
               </Text>
             </View>
-          )}
-          {msg.kind === 'image' && msg.photo && <Photo id={msg.photo} requestWidth={260} requestHeight={190} width={250} height={180} radius={14} fallbackGradient="ember" />}
-          {msg.kind === 'voice' && <VoiceNote mine={mine} duration={msg.duration ?? '0:10'} />}
-          {msg.kind === 'doc' && msg.docId && <DocAttachment docId={msg.docId} mine={mine} />}
-          {msg.kind === 'order' && msg.orderId && <OrderAttachment orderId={msg.orderId} mine={mine} />}
-          {!!msg.text && (
-            <Text style={{ color: fg, fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 }}>{msg.text}</Text>
+          ) : (
+            <>
+              {msg.forwarded && (
+                <View style={styles.inline}>
+                  <Icon name="arrow-redo" size={12} tint={meta} />
+                  <Text style={{ color: meta, fontFamily: fonts.medium, fontSize: 11, fontStyle: 'italic' }}>Forwarded</Text>
+                </View>
+              )}
+              {msg.replyTo && (
+                <View style={[styles.quote, { backgroundColor: mine ? 'rgba(255,255,255,0.16)' : t.surfaceAlt, borderLeftColor: mine ? '#fff' : t.primary }]}>
+                  <Text variant="smallStrong" style={{ color: mine ? '#fff' : t.primary, fontSize: 12 }}>
+                    {msg.replyTo.from === 'me' ? 'You' : personName(msg.replyTo.from)}
+                  </Text>
+                  <Text variant="small" numberOfLines={2} style={{ color: mine ? 'rgba(255,255,255,0.85)' : t.textMuted, fontSize: 12 }}>
+                    {msg.replyTo.text}
+                  </Text>
+                </View>
+              )}
+              {msg.kind === 'image' && msg.photo && <Photo id={msg.photo} requestWidth={260} requestHeight={190} width={250} height={180} radius={14} fallbackGradient="ember" />}
+              {msg.kind === 'voice' && <VoiceNote mine={mine} duration={msg.duration ?? '0:10'} />}
+              {msg.kind === 'doc' && msg.docId && <DocAttachment docId={msg.docId} mine={mine} />}
+              {msg.kind === 'order' && msg.orderId && <OrderAttachment orderId={msg.orderId} mine={mine} />}
+              {!!msg.text && <Text style={{ color: fg, fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 }}>{msg.text}</Text>}
+            </>
           )}
           <View style={styles.meta}>
-            <Text style={{ color: meta, fontFamily: fonts.medium, fontSize: 11 }}>{clockTime(msg.at)}</Text>
-            {mine && <StatusTicks status={msg.status} color="rgba(255,255,255,0.9)" />}
+            {msg.starred && <Icon name="star" size={11} tint={mine ? '#fff' : t.warning} />}
+            {msg.edited && !msg.deleted && <Text style={{ color: meta, fontFamily: fonts.medium, fontSize: 11 }}>edited</Text>}
+            <Text style={{ color: mine && !msg.deleted ? meta : t.textFaint, fontFamily: fonts.medium, fontSize: 11 }}>{clockTime(msg.at)}</Text>
+            {mine && !msg.deleted && <StatusTicks status={msg.status} color="rgba(255,255,255,0.9)" />}
           </View>
         </Animated.View>
       </Pressable>
-      {!!msg.reactions?.length && (
+      {!!msg.reactions?.length && !msg.deleted && (
         <View style={[styles.reactions, { backgroundColor: t.surface, borderColor: t.border }, mine ? { alignSelf: 'flex-end', marginRight: 10 } : { marginLeft: 10 }]}>
           <Text style={{ fontSize: 13 }}>{msg.reactions.join(' ')}</Text>
         </View>
@@ -408,6 +606,7 @@ function Bubble({
     </View>
   );
 }
+
 
 function VoiceNote({ mine, duration }: { mine: boolean; duration: string }) {
   const t = useTheme();
@@ -574,21 +773,9 @@ const styles = StyleSheet.create({
   quote: { borderLeftWidth: 3, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   reactions: { marginTop: -6, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
-  reactBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 6,
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  replyBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  reactRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6 },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   typing: { flexDirection: 'row', gap: 5, paddingVertical: 12, alignSelf: 'flex-start', marginTop: 4 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 10, width: 230 },
   play: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

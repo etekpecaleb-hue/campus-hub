@@ -7,22 +7,26 @@ import { create } from 'zustand';
 import { radius } from '@/theme/tokens';
 
 import { Glass } from './glass';
+import { Tap } from './tap';
 import { Text } from './text';
 
+/** A button on the toast — usually "Undo" for something people may regret. */
+type ToastAction = { label: string; onPress: () => void };
+
 type ToastState = {
-  toast: { id: number; message: string; emoji?: string } | null;
-  show: (message: string, emoji?: string) => void;
+  toast: { id: number; message: string; emoji?: string; action?: ToastAction } | null;
+  show: (message: string, emoji?: string, action?: ToastAction) => void;
   hide: () => void;
 };
 
 export const useToast = create<ToastState>((set) => ({
   toast: null,
-  show: (message, emoji) => set({ toast: { id: Date.now(), message, emoji } }),
+  show: (message, emoji, action) => set({ toast: { id: Date.now(), message, emoji, action } }),
   hide: () => set({ toast: null }),
 }));
 
-export function toast(message: string, emoji?: string) {
-  useToast.getState().show(message, emoji);
+export function toast(message: string, emoji?: string, action?: ToastAction) {
+  useToast.getState().show(message, emoji, action);
 }
 
 export function ToastHost() {
@@ -32,23 +36,40 @@ export function ToastHost() {
 
   useEffect(() => {
     if (!current) return;
-    const timer = setTimeout(hide, 2200);
+    // Give people time to reach the Undo button.
+    const timer = setTimeout(hide, current.action ? 4500 : 2200);
     return () => clearTimeout(timer);
   }, [current, hide]);
 
   return (
-    <View pointerEvents="none" style={[styles.host, { top: insets.top + 8 }]}>
+    <View pointerEvents="box-none" style={[styles.host, { top: insets.top + 8 }]}>
       {current && (
         <Animated.View
           key={current.id}
           entering={SlideInUp.duration(220)}
           exiting={FadeOutUp.duration(200)}
+          pointerEvents={current.action ? 'auto' : 'none'}
           style={styles.toastWrap}>
           <Glass variant="ink" style={styles.toast}>
             {current.emoji && <RNText style={styles.emoji}>{current.emoji}</RNText>}
             <Text variant="smallStrong" style={{ color: '#fff', flexShrink: 1 }}>
               {current.message}
             </Text>
+            {current.action && (
+              <Tap
+                onPress={() => {
+                  current.action?.onPress();
+                  hide();
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={current.action.label}
+                style={styles.action}>
+                <Text variant="smallStrong" style={{ color: '#C8F542' }}>
+                  {current.action.label}
+                </Text>
+              </Tap>
+            )}
           </Glass>
         </Animated.View>
       )}
@@ -68,4 +89,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   emoji: { fontSize: 16 },
+  action: { marginLeft: 6, paddingLeft: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: 'rgba(255,255,255,0.3)' },
 });

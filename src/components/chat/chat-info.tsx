@@ -307,6 +307,8 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
       <Section>
         {community?.autoJoined && announcements ? (
           <InfoLine icon="shield-checkmark-outline" text={`You’re in ${community.name} because of your verified student profile.`} />
+        ) : chat.left ? (
+          <InfoLine icon="exit-outline" text="You left this group. Old messages stay until you delete the chat." />
         ) : (
           <ActionLine
             icon="exit-outline"

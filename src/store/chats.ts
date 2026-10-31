@@ -19,6 +19,13 @@ export type Message = {
   status?: MessageStatus;
   reactions?: string[];
   replyTo?: { from: string; text: string };
+  /** Starred by you — kept in "Starred messages". */
+  starred?: boolean;
+  /** You changed the text after sending (within 15 minutes). */
+  edited?: boolean;
+  /** Deleted for everyone: the bubble stays as "This message was deleted". */
+  deleted?: boolean;
+  forwarded?: boolean;
 };
 
 export type ChatKind = 'dm' | 'group' | 'announcement';
@@ -41,6 +48,14 @@ export type Chat = {
   unread: number;
   online?: boolean;
   lastSeen?: string;
+  /** Hidden from the main list under "Archived" — it stays there when new messages arrive. */
+  archived?: boolean;
+  /** "Mark as unread": a dot with no count until you open the chat. */
+  markedUnread?: boolean;
+  /** You exited this group: old messages stay, but you can't send. */
+  left?: boolean;
+  /** Pinned to the top of the conversation. */
+  pinnedMessageId?: string;
 };
 
 const now = Date.now();
@@ -158,6 +173,15 @@ type ChatState = {
   joinGroup: (communityId: string, group: CommunityGroup) => string;
   joinCommunity: (communityId: string) => void;
   react: (chatId: string, messageId: string, emoji: string) => void;
+  /** Long-press actions on a message. */
+  starMessage: (chatId: string, messageId: string) => void;
+  pinMessage: (chatId: string, messageId: string | undefined) => void;
+  editMessage: (chatId: string, messageId: string, text: string) => void;
+  /** For everyone: the bubble says it was deleted. Otherwise it disappears just for you. */
+  deleteMessage: (chatId: string, messageId: string, forEveryone: boolean) => void;
+  forward: (fromChatId: string, messageId: string, toChatId: string) => void;
+  /** Undo for "Delete for me". */
+  restoreMessage: (chatId: string, message: Message, index: number) => void;
   allowContacts: () => void;
   /** People you've blocked — they can't message you or see your updates. */
   blocked: Record<string, boolean>;
@@ -165,6 +189,8 @@ type ChatState = {
   toggleBlock: (personId: string) => void;
   clearChat: (chatId: string) => void;
   deleteChat: (chatId: string) => void;
+  /** Undo for deleteChat: puts the chat back where it was. */
+  restoreChat: (chat: Chat, index: number) => void;
   leaveGroup: (chatId: string) => void;
   /** Leaves every group in the community; DMs with its members stay. */
   leaveCommunity: (communityId: string) => void;
@@ -220,7 +246,10 @@ export const useChats = create<ChatState>((set, get) => {
     },
 
     markRead: (chatId) =>
-      set((s) => (s.chats.find((c) => c.id === chatId)?.unread ? { chats: s.chats.map((c) => (c.id === chatId ? { ...c, unread: 0 } : c)) } : s)),
+      set((s) => {
+        const chat = s.chats.find((c) => c.id === chatId);
+        return chat && isUnread(chat) ? { chats: s.chats.map((c) => (c.id === chatId ? { ...c, unread: 0, markedUnread: false } : c)) } : s;
+      }),
 
     setOnline: (online) => {
       set({ online });
@@ -287,14 +316,42 @@ export const useChats = create<ChatState>((set, get) => {
 
     blocked: {},
     updateChat: (chatId, patch) => set((s) => ({ chats: s.chats.map((c) => (c.id === chatId ? { ...c, ...patch } : c)) })),
+    starMessage: (chatId, messageId) =>
+      set((s) => ({ messages: { ...s.messages, [chatId]: (s.messages[chatId] ?? []).map((m) => (m.id === messageId ? { ...m, starred: !m.starred } : m)) } })),
+    pinMessage: (chatId, messageId) => set((s) => ({ chats: s.chats.map((c) => (c.id === chatId ? { ...c, pinnedMessageId: messageId } : c)) })),
+    editMessage: (chatId, messageId, text) =>
+      set((s) => ({ messages: { ...s.messages, [chatId]: (s.messages[chatId] ?? []).map((m) => (m.id === messageId ? { ...m, text, edited: true } : m)) } })),
+    deleteMessage: (chatId, messageId, forEveryone) =>
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [chatId]: forEveryone
+            ? (s.messages[chatId] ?? []).map((m) => (m.id === messageId ? { ...m, deleted: true, text: undefined, photo: undefined, reactions: undefined, starred: false } : m))
+            : (s.messages[chatId] ?? []).filter((m) => m.id !== messageId),
+        },
+        chats: s.chats.map((c) => (c.id === chatId && c.pinnedMessageId === messageId ? { ...c, pinnedMessageId: undefined } : c)),
+      })),
+    forward: (fromChatId, messageId, toChatId) => {
+      const m = get().messages[fromChatId]?.find((x) => x.id === messageId);
+      if (!m || m.deleted) return;
+      get().send(toChatId, { kind: m.kind === 'system' ? 'text' : m.kind, text: m.text, photo: m.photo, duration: m.duration, docId: m.docId, orderId: m.orderId, forwarded: true });
+    },
+    restoreMessage: (chatId, message, index) =>
+      set((s) => {
+        const list = s.messages[chatId] ?? [];
+        if (list.some((m) => m.id === message.id)) return s;
+        return { messages: { ...s.messages, [chatId]: [...list.slice(0, index), message, ...list.slice(index)] } };
+      }),
     toggleBlock: (personId) => set((s) => ({ blocked: { ...s.blocked, [personId]: !s.blocked[personId] } })),
     clearChat: (chatId) =>
       set((s) => ({ messages: { ...s.messages, [chatId]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'Chat cleared' }] } })),
     deleteChat: (chatId) => set((s) => ({ chats: s.chats.filter((c) => c.id !== chatId) })),
+    restoreChat: (chat, index) =>
+      set((s) => (s.chats.some((c) => c.id === chat.id) ? s : { chats: [...s.chats.slice(0, index), chat, ...s.chats.slice(index)] })),
     leaveGroup: (chatId) =>
       set((s) => ({
         messages: { ...s.messages, [chatId]: [...(s.messages[chatId] ?? []), { id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'You left this group' }] },
-        chats: s.chats.map((c) => (c.id === chatId ? { ...c, muted: true } : c)),
+        chats: s.chats.map((c) => (c.id === chatId ? { ...c, muted: true, left: true } : c)),
       })),
     leaveCommunity: (communityId) =>
       set((s) => ({
@@ -304,9 +361,14 @@ export const useChats = create<ChatState>((set, get) => {
   };
 });
 
-/** Chats with unread messages (the number on the Chats tab). */
+/** New messages, or marked unread by you. */
+export function isUnread(chat: Chat) {
+  return chat.unread > 0 || !!chat.markedUnread;
+}
+
+/** Chats with unread messages (the number on the Chats tab). Muted and archived chats don't count. */
 export function useUnreadChats() {
-  return useChats((s) => s.chats.filter((c) => c.unread > 0 && !c.muted).length);
+  return useChats((s) => s.chats.filter((c) => isUnread(c) && !c.muted && !c.archived).length);
 }
 
 export function lastMessage(messages: Record<string, Message[]>, chatId: string) {
