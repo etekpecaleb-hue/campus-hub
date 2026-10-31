@@ -73,7 +73,9 @@ export default function FeedScreen() {
     const tags = photo?.stickers.map((s) => s.label).join('  ');
     addPost({
       text: [text, tags].filter(Boolean).join('\n') || '📸',
-      media: photo ? { kind: photo.kind === 'video' ? 'video' : 'photo', photos: [photo.uri], duration: photo.kind === 'video' ? '0:15' : undefined } : undefined,
+      media: photo
+        ? { kind: photo.kind === 'video' ? 'video' : 'photo', photos: [photo.uri], duration: photo.kind === 'video' ? '0:15' : undefined, filter: photo.filter }
+        : undefined,
     });
     setTab('foryou');
     setTag(undefined);

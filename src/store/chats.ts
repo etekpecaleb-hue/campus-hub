@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import type { FilterId } from '@/components/ui/photo-filters';
+
 import { communityById, people, type CommunityGroup } from '@/data/chat';
 import { photos } from '@/data/photos';
 
@@ -12,6 +14,8 @@ export type Message = {
   kind: 'text' | 'image' | 'voice' | 'doc' | 'order' | 'system';
   text?: string;
   photo?: string;
+  /** Camera filter drawn over `photo`. */
+  filter?: FilterId;
   duration?: string;
   docId?: string;
   orderId?: string;
@@ -334,7 +338,7 @@ export const useChats = create<ChatState>((set, get) => {
     forward: (fromChatId, messageId, toChatId) => {
       const m = get().messages[fromChatId]?.find((x) => x.id === messageId);
       if (!m || m.deleted) return;
-      get().send(toChatId, { kind: m.kind === 'system' ? 'text' : m.kind, text: m.text, photo: m.photo, duration: m.duration, docId: m.docId, orderId: m.orderId, forwarded: true });
+      get().send(toChatId, { kind: m.kind === 'system' ? 'text' : m.kind, text: m.text, photo: m.photo, filter: m.filter, duration: m.duration, docId: m.docId, orderId: m.orderId, forwarded: true });
     },
     restoreMessage: (chatId, message, index) =>
       set((s) => {

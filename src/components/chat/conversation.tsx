@@ -505,7 +505,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         onDone={(capture) => {
           setCameraOpen(false);
           const stickers = capture.stickers.map((s) => s.label).join('  ');
-          send(chatId, { kind: 'image', photo: capture.uri, text: [capture.caption, stickers].filter(Boolean).join('  ') || undefined });
+          send(chatId, { kind: 'image', photo: capture.uri, filter: capture.filter, text: [capture.caption, stickers].filter(Boolean).join('  ') || undefined });
         }}
       />
     </View>
@@ -583,7 +583,7 @@ function Bubble({
                   </Text>
                 </View>
               )}
-              {msg.kind === 'image' && msg.photo && <Photo id={msg.photo} requestWidth={260} requestHeight={190} width={250} height={180} radius={14} fallbackGradient="ember" />}
+              {msg.kind === 'image' && msg.photo && <Photo id={msg.photo} filter={msg.filter} requestWidth={260} requestHeight={190} width={250} height={180} radius={14} fallbackGradient="ember" />}
               {msg.kind === 'voice' && <VoiceNote mine={mine} duration={msg.duration ?? '0:10'} />}
               {msg.kind === 'doc' && msg.docId && <DocAttachment docId={msg.docId} mine={mine} />}
               {msg.kind === 'order' && msg.orderId && <OrderAttachment orderId={msg.orderId} mine={mine} />}

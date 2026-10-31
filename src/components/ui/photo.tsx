@@ -7,6 +7,8 @@ import { photoUrl } from '@/data/photos';
 import { useSettings } from '@/store/settings';
 import { gradients, type GradientName } from '@/theme/tokens';
 
+import { FilterLayers, type FilterId } from './photo-filters';
+
 type Props = {
   id: string;
   /** Pixel width to request from the CDN (display size, not the original). */
@@ -17,6 +19,8 @@ type Props = {
   aspectRatio?: number;
   radius?: number;
   faces?: boolean;
+  /** A camera filter the student picked; drawn over the photo. */
+  filter?: FilterId;
   /** Shown while loading and if the photo can't be fetched. */
   fallbackEmoji?: string;
   fallbackGradient?: GradientName;
@@ -37,6 +41,7 @@ export function Photo({
   aspectRatio,
   radius = 0,
   faces,
+  filter,
   fallbackEmoji,
   fallbackGradient = 'ember',
   style,
@@ -47,7 +52,7 @@ export function Photo({
   const uri = photoUrl(id, { width: requestWidth, height: requestHeight, faces, saver });
 
   return (
-    <View style={[{ width, height, aspectRatio, borderRadius: radius, overflow: 'hidden' }, style]}>
+    <View style={[{ width, height, aspectRatio, borderRadius: radius, overflow: 'hidden' }, filter && { isolation: 'isolate' }, style]}>
       <LinearGradient colors={[g[0], g[1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {fallbackEmoji && (
         <View style={styles.center}>
@@ -62,6 +67,7 @@ export function Photo({
         transition={Platform.OS === 'web' ? undefined : 280}
         cachePolicy="memory-disk"
       />
+      <FilterLayers id={filter} />
       {children}
     </View>
   );

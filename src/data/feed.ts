@@ -1,3 +1,5 @@
+import type { FilterId } from '@/components/ui/photo-filters';
+
 import { photos } from './photos';
 
 export type AuthorBadge = 'official' | 'vendor' | 'club';
@@ -45,6 +47,8 @@ export type Post = {
     duration?: string;
     /** Photos in the album beyond the ones previewed. */
     more?: number;
+    /** The camera filter the author picked. */
+    filter?: FilterId;
   };
   poll?: { question?: string; options: { label: string; votes: number }[]; endsIn: string };
   event?: { id: string; title: string; when: string; where: string; price: number; going: number };

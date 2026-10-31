@@ -91,7 +91,7 @@ export default function ChatsScreen() {
           onClose={() => setToSend(undefined)}
           onPick={(chatId) => {
             const stickers = toSend.stickers.map((s) => s.label).join('  ');
-            send(chatId, { kind: 'image', photo: toSend.uri, text: [toSend.caption, stickers].filter(Boolean).join('  ') || undefined });
+            send(chatId, { kind: 'image', photo: toSend.uri, filter: toSend.filter, text: [toSend.caption, stickers].filter(Boolean).join('  ') || undefined });
             setToSend(undefined);
             toast(`Sent to ${chatTitleOf.find((c) => c.id === chatId)?.title ?? 'the chat'}`, '📨');
             openChat(chatId);

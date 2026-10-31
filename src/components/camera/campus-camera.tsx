@@ -2,24 +2,29 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions, type Camera
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, PanResponder, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { FilterLayers, filterById, PHOTO_FILTERS, type FilterId } from '@/components/ui/photo-filters';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { placeById } from '@/data/campus';
 import { events } from '@/data/events';
 import { me } from '@/data/user';
+import { useNow } from '@/hooks/use-now';
+import { zonedDate } from '@/lib/clock';
 import { useSettings } from '@/store/settings';
 import { fonts, palette, radius } from '@/theme/tokens';
 
 /** What the camera was opened for — it changes the title, the modes and the last button. */
 export type CameraPurpose = 'post' | 'story' | 'chat' | 'scan';
 export type Sticker = { id: string; label: string };
-export type Capture = { uri: string; kind: 'photo' | 'video'; stickers: Sticker[]; caption: string; pages?: string[] };
+/** `filter` is the look picked after taking a photo; it's drawn over the photo wherever it appears. */
+export type Capture = { uri: string; kind: 'photo' | 'video'; stickers: Sticker[]; caption: string; pages?: string[]; filter?: FilterId };
 
 const PURPOSE: Record<CameraPurpose, { title: string; done: string; icon: IconName; video: boolean }> = {
   post: { title: 'New post', done: 'Next', icon: 'arrow-forward', video: true },
@@ -28,9 +33,16 @@ const PURPOSE: Record<CameraPurpose, { title: string; done: string; icon: IconNa
   scan: { title: 'Scan notes', done: 'Save as PDF', icon: 'document-text', video: false },
 };
 
-/** Campus stickers: where you are, what you're studying, what's on. */
-function campusStickers(purpose: CameraPurpose): Sticker[] {
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Campus stickers: where you are, what you're studying, what's on — plus Snapchat-style time and date stamps (network time). */
+function campusStickers(purpose: CameraPurpose, now: number): Sticker[] {
+  const d = zonedDate(now);
+  const h = d.getHours();
   const list = [
+    { id: 'time', label: `🕘 ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}` },
+    { id: 'date', label: `📅 ${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}` },
     { id: 'place', label: `📍 ${placeById(me.hostelPlaceId).name}` },
     { id: 'course', label: `📚 #${me.nextClass.code.replace(/\s/g, '')}` },
     { id: 'event', label: `🎟️ ${events[0]?.title ?? 'Campus event'}` },
@@ -76,8 +88,40 @@ function CameraFlow({ purpose, onClose, onDone }: { purpose: CameraPurpose; onCl
   const [reviewPages, setReviewPages] = useState(false);
   const [stickers, setStickers] = useState<Sticker[]>([]);
   const [caption, setCaption] = useState('');
+  const now = useNow(30_000);
   const quality = saver ? 0.4 : 0.6;
   const config = PURPOSE[purpose];
+
+  // Filters, Snapchat-style: swipe the photo left or right (or tap a thumbnail); the name flashes up.
+  const [look, setLook] = useState<FilterId>('none');
+  // Each change bumps the key so the name fades in again; it hides itself shortly after.
+  const [nameKey, setNameKey] = useState(0);
+  const [showName, setShowName] = useState(false);
+  const pickLook = (id: FilterId) => {
+    setLook(id);
+    setNameKey((k) => k + 1);
+    setShowName(true);
+  };
+  // Only stable setters inside, so the responder made on the first render stays correct.
+  const [swipe] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) < 40) return;
+        setLook((current) => {
+          const i = PHOTO_FILTERS.findIndex((f) => f.id === current);
+          return PHOTO_FILTERS[(i + (g.dx < 0 ? 1 : -1) + PHOTO_FILTERS.length) % PHOTO_FILTERS.length].id;
+        });
+        setNameKey((k) => k + 1);
+        setShowName(true);
+      },
+    }),
+  );
+  useEffect(() => {
+    if (!nameKey) return;
+    const timer = setTimeout(() => setShowName(false), 900);
+    return () => clearTimeout(timer);
+  }, [nameKey]);
 
   useEffect(() => {
     if (!recording) return;
@@ -144,17 +188,38 @@ function CameraFlow({ purpose, onClose, onDone }: { purpose: CameraPurpose; onCl
       return;
     }
     if (!shot) return;
-    onDone({ ...shot, stickers, caption: caption.trim() });
+    onDone({ ...shot, stickers, caption: caption.trim(), filter: shot.kind === 'photo' && look !== 'none' ? look : undefined });
   };
 
   const toggleSticker = (s: Sticker) => setStickers((list) => (list.some((x) => x.id === s.id) ? list.filter((x) => x.id !== s.id) : [...list, s]));
 
-  // Edit: the photo with stickers and a caption, before it's posted or sent.
+  // Edit: filters, stickers and a caption, before it's posted or sent.
   if (shot) {
+    const photo = shot.kind === 'photo';
+    const current = filterById(look);
     return (
-      <View style={styles.root}>
-        {shot.kind === 'photo' ? (
-          <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={[styles.root, styles.isolate]}>
+        {photo ? (
+          <>
+            <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            {/* The layers must sit right beside the photo to blend with it — no wrapper. */}
+            <FilterLayers id={look} />
+            <View style={StyleSheet.absoluteFill} {...swipe.panHandlers} />
+            {showName ? (
+              <Animated.View key={nameKey} entering={FadeIn.duration(120)} exiting={FadeOut.duration(250)} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
+                <Text style={styles.lookName}>{current.name}</Text>
+                <Text variant="smallStrong" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                  {current.note}
+                </Text>
+              </Animated.View>
+            ) : look === 'none' ? (
+              <View pointerEvents="none" style={[styles.swipeHint, { top: insets.top + 64 }]}>
+                <Text variant="smallStrong" style={{ color: '#fff', fontSize: 12 }}>
+                  ← Swipe for filters →
+                </Text>
+              </View>
+            ) : null}
+          </>
         ) : (
           <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: '#1B1424' }]}>
             <Icon name="videocam" size={48} tint="rgba(255,255,255,0.8)" />
@@ -173,15 +238,40 @@ function CameraFlow({ purpose, onClose, onDone }: { purpose: CameraPurpose; onCl
           ))}
         </View>
         <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-          <RoundButton icon="arrow-back" label="Retake" onPress={() => setShot(undefined)} />
+          <RoundButton
+            icon="arrow-back"
+            label="Retake"
+            onPress={() => {
+              setShot(undefined);
+              setLook('none');
+            }}
+          />
           <Text variant="title" style={{ color: '#fff' }}>
             {config.title}
           </Text>
           <RoundButton icon="close" label="Close camera" onPress={onClose} />
         </View>
         <View style={[styles.editPanel, { paddingBottom: Math.max(insets.bottom, 16) + 6 }]}>
+          {photo && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {PHOTO_FILTERS.map((f) => {
+                const on = look === f.id;
+                return (
+                  <Tap key={f.id} scaleTo={0.95} onPress={() => pickLook(f.id)} accessibilityRole="button" accessibilityLabel={`${f.name} filter`} accessibilityState={{ selected: on }} style={styles.lookItem}>
+                    <View style={[styles.lookThumb, on && { borderColor: palette.volt }]}>
+                      <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      <FilterLayers id={f.id} />
+                    </View>
+                    <Text variant="smallStrong" numberOfLines={1} style={{ color: on ? palette.volt : '#fff', fontSize: 10, lineHeight: 13 }}>
+                      {f.name}
+                    </Text>
+                  </Tap>
+                );
+              })}
+            </ScrollView>
+          )}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {campusStickers(purpose).map((s) => {
+            {campusStickers(purpose, now).map((s) => {
               const on = stickers.some((x) => x.id === s.id);
               return (
                 <Tap key={s.id} onPress={() => toggleSticker(s)} style={[styles.stickerChip, on && { backgroundColor: '#fff' }]}>
@@ -350,6 +440,12 @@ function RoundButton({ icon, label, onPress, large }: { icon: IconName; label: s
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
+  // Keeps filter blending inside the photo (Android needs this to blend at all).
+  isolate: { isolation: 'isolate' },
+  lookName: { color: '#fff', fontFamily: fonts.display, fontSize: 40, lineHeight: 46, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12 },
+  swipeHint: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill },
+  lookItem: { alignItems: 'center', gap: 4, width: 64 },
+  lookThumb: { width: 54, height: 68, borderRadius: 12, overflow: 'hidden', isolation: 'isolate', borderWidth: 2, borderColor: 'transparent', backgroundColor: '#000' },
   center: { alignItems: 'center', justifyContent: 'center' },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   round: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
@@ -370,7 +466,7 @@ const styles = StyleSheet.create({
   editPanel: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 12, paddingTop: 14, paddingHorizontal: 16, backgroundColor: 'rgba(0,0,0,0.45)' },
   stickerChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)' },
   captionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  caption: { flex: 1, height: 46, borderRadius: radius.pill, paddingHorizontal: 16, color: '#fff', backgroundColor: 'rgba(255,255,255,0.14)', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
+  caption: { flex: 1, minWidth: 0, height: 46, borderRadius: radius.pill, paddingHorizontal: 16, color: '#fff', backgroundColor: 'rgba(255,255,255,0.14)', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
   pageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, padding: 16 },
   page: { width: '47%', aspectRatio: 0.72, borderRadius: 14, overflow: 'hidden', backgroundColor: '#fff' },
   pageBadge: { position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill },

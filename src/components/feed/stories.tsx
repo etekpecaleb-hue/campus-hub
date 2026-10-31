@@ -26,7 +26,7 @@ export function StoriesRow({ onOpen, inset = 16 }: { onOpen: (index: number) => 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: inset }}>
       <Tap hoverLift scaleTo={0.96} onPress={() => setCamera(true)} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel={mine ? 'Add to your story' : 'Add story'}>
-        <Photo id={mine?.uri ?? photos.tobi} requestWidth={110} requestHeight={120} faces style={{ height: 118 }} fallbackGradient="ember" />
+        <Photo id={mine?.uri ?? photos.tobi} filter={mine?.filter} requestWidth={110} requestHeight={120} faces style={{ height: 118 }} fallbackGradient="ember" />
         <View style={[styles.addBtn, { borderColor: t.surface }]}>
           <LinearGradient colors={brandGlow} style={StyleSheet.absoluteFill} />
           <Icon name="add" size={20} tint="#fff" />

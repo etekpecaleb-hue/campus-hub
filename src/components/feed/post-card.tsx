@@ -305,7 +305,7 @@ function PostMenuHeader({ post }: { post: Post }) {
           {snippet(post.text, 60)}
         </Text>
       </View>
-      {post.media && <Photo id={post.media.photos[0]} requestWidth={96} requestHeight={96} width={44} height={44} radius={10} fallbackGradient="ember" />}
+      {post.media && <Photo id={post.media.photos[0]} filter={post.media.filter} requestWidth={96} requestHeight={96} width={44} height={44} radius={10} fallbackGradient="ember" />}
     </View>
   );
 }
@@ -332,7 +332,7 @@ function PhotoPeek({ post, onClose }: { post: Post; onClose: () => void }) {
               </Text>
             )}
           </View>
-          <Photo id={media.photos[0]} requestWidth={Math.round(w * 2)} requestHeight={Math.round(w * 1.6)} width={w} aspectRatio={5 / 4} radius={radius.xl} fallbackGradient="ember" />
+          <Photo id={media.photos[0]} filter={media.filter} requestWidth={Math.round(w * 2)} requestHeight={Math.round(w * 1.6)} width={w} aspectRatio={5 / 4} radius={radius.xl} fallbackGradient="ember" />
           {!!post.text && (
             <Text numberOfLines={3} style={{ color: 'rgba(255,255,255,0.88)', fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 }}>
               {post.text}
@@ -471,7 +471,7 @@ function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: 
 
   return (
     <DoubleTap onDoubleTap={onDoubleTap} onHold={onPeek}>
-      <Photo id={media.photos[0]} requestWidth={w} requestHeight={Math.round(w * 0.8)} aspectRatio={5 / 4} radius={radius.xl} fallbackGradient="ember">
+      <Photo id={media.photos[0]} filter={media.filter} requestWidth={w} requestHeight={Math.round(w * 0.8)} aspectRatio={5 / 4} radius={radius.xl} fallbackGradient="ember">
         {media.kind === 'video' && (
           <>
             <LinearGradient colors={['transparent', 'rgba(13,12,29,0.65)']} style={StyleSheet.absoluteFill} />
