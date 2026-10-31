@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,7 +30,8 @@ const KIND_TONE: Record<CommunityKind, 'primary' | 'violet' | 'accent'> = { Offi
 const KIND_ICON = { Official: 'shield-checkmark', Interest: 'heart', Organization: 'flag' } as const;
 
 /** Communities you're in (with their groups) plus ones to discover. */
-export function CommunitiesList({ selectedId, onOpen }: { selectedId?: string; onOpen: (communityId: string) => void }) {
+/** `header` scrolls with the list (phones: the search and section switch, so more fits on screen). */
+export function CommunitiesList({ selectedId, onOpen, header }: { selectedId?: string; onOpen: (communityId: string) => void; header?: ReactNode }) {
   const t = useTheme();
   const joined = useChats((s) => s.joined);
   const chats = useChats((s) => s.chats);
@@ -37,7 +39,8 @@ export function CommunitiesList({ selectedId, onOpen }: { selectedId?: string; o
   const discover = communities.filter((c) => !joined[c.id]);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 10 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 10 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      {header && <View style={{ marginHorizontal: -12 }}>{header}</View>}
       <Tap
         scaleTo={0.98}
         onPress={() => toast('Create a community: name it, add groups, invite people', '✨')}

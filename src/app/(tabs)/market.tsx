@@ -181,35 +181,30 @@ function MarketMobile({ tab, setTab }: TabProps) {
         )}
       </View>
 
-      <View style={{ paddingHorizontal: 20, gap: 12 }}>
+      {/* Only the title bar stays put: the tabs, search and filters scroll away with the results, so more fits on screen. */}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomSpace, gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <MarketTabs tab={tab} setTab={setTab} vendorCount={results.total} studentCount={students.total} />
         <SearchBox query={query} setQuery={setQuery} placeholder={PLACEHOLDER[tab]} />
-      </View>
-
-      {tab === 'shop' ? (
-        <View style={{ paddingVertical: 7 }}>
-          <ShopFilters shop={shop} />
+        <View style={{ marginHorizontal: -20 }}>
+          {tab === 'shop' ? (
+            <ShopFilters shop={shop} />
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollChips}>
+              {tab === 'stores' ? (
+                <CategoryChips filter={filter} setFilter={setFilter} />
+              ) : (
+                <>
+                  <ListingChips category={students.category} setCategory={students.setCategory} />
+                  <Chip
+                    label={SORTS.find((s) => s.key === students.sort)?.label ?? 'Newest'}
+                    icon="swap-vertical"
+                    onPress={() => students.setSort(SORTS[(SORTS.findIndex((s) => s.key === students.sort) + 1) % SORTS.length].key)}
+                  />
+                </>
+              )}
+            </ScrollView>
+          )}
         </View>
-      ) : (
-        <View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {tab === 'stores' ? (
-              <CategoryChips filter={filter} setFilter={setFilter} />
-            ) : (
-              <>
-                <ListingChips category={students.category} setCategory={students.setCategory} />
-                <Chip
-                  label={SORTS.find((s) => s.key === students.sort)?.label ?? 'Newest'}
-                  icon="swap-vertical"
-                  onPress={() => students.setSort(SORTS[(SORTS.findIndex((s) => s.key === students.sort) + 1) % SORTS.length].key)}
-                />
-              </>
-            )}
-          </ScrollView>
-        </View>
-      )}
-
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomSpace, gap: 12 }} showsVerticalScrollIndicator={false}>
         {tab === 'shop' ? (
           <ShopResults shop={shop} query={query} onSeeStores={seeStores} />
         ) : tab === 'stores' ? (
@@ -412,7 +407,7 @@ function Empty({ query, students, other, otherLabel, onOther }: { query: string;
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cartBtn: {
     flexDirection: 'row',
@@ -436,6 +431,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, fontFamily: fonts.medium, fontSize: 15, height: '100%', outlineWidth: 0 },
   chips: { paddingHorizontal: 20, paddingVertical: 14, gap: 8 },
+  scrollChips: { paddingHorizontal: 20, paddingVertical: 2, gap: 8 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 48, paddingHorizontal: 24 },

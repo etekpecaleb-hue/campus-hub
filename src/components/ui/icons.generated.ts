@@ -59,6 +59,7 @@ export const ICONS = {
   "checkmark-done": {"viewBox":"0 0 512 512","shapes":[["path",{"fill":"none","stroke":"currentColor","strokeLinecap":"round","strokeLinejoin":"round","strokeWidth":"32","d":"M464 128L240 384l-96-96M144 384l-96-96M368 128L232 284"}]]},
   "chevron-back": {"viewBox":"0 0 512 512","shapes":[["path",{"fill":"none","stroke":"currentColor","strokeLinecap":"round","strokeLinejoin":"round","strokeWidth":"48","d":"M328 112L184 256l144 144"}]]},
   "chevron-down": {"viewBox":"0 0 512 512","shapes":[["path",{"fill":"none","stroke":"currentColor","strokeLinecap":"round","strokeLinejoin":"round","strokeWidth":"48","d":"M112 184l144 144 144-144"}]]},
+  "chevron-expand": {"viewBox":"0 0 512 512","shapes":[["path",{"d":"M136 208l120-104 120 104M136 304l120 104 120-104","fill":"none","stroke":"currentColor","strokeWidth":"48","strokeLinecap":"round","strokeLinejoin":"round"}]]},
   "chevron-forward": {"viewBox":"0 0 512 512","shapes":[["path",{"fill":"none","stroke":"currentColor","strokeLinecap":"round","strokeLinejoin":"round","strokeWidth":"48","d":"M184 112l144 144-144 144"}]]},
   "chevron-up": {"viewBox":"0 0 512 512","shapes":[["path",{"fill":"none","stroke":"currentColor","strokeLinecap":"round","strokeLinejoin":"round","strokeWidth":"48","d":"M112 328l144-144 144 144"}]]},
   "close": {"viewBox":"0 0 512 512","shapes":[["path",{"d":"M289.94 256l95-95A24 24 0 00351 127l-95 95-95-95a24 24 0 00-34 34l95 95-95 95a24 24 0 1034 34l95-95 95 95a24 24 0 0034-34z"}]]},

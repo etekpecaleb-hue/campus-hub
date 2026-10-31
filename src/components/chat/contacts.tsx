@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -16,7 +16,8 @@ import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 /** Your phone contacts matched to Campus Hub, people you may know, and invites. */
-export function ContactsView({ onMessage, query }: { onMessage: (personId: string) => void; query: string }) {
+/** `header` scrolls with the list (phones: the search and section switch, so more fits on screen). */
+export function ContactsView({ onMessage, query, header }: { onMessage: (personId: string) => void; query: string; header?: ReactNode }) {
   const t = useTheme();
   const allowed = useChats((s) => s.contactsAllowed);
   const allow = useChats((s) => s.allowContacts);
@@ -26,7 +27,8 @@ export function ContactsView({ onMessage, query }: { onMessage: (personId: strin
 
   if (!allowed) {
     return (
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 140 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingTop: header ? 0 : 14, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
+        {header && <View style={{ marginHorizontal: -14 }}>{header}</View>}
         <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.permission}>
           <View style={[styles.glow, { backgroundColor: palette.ember, width: 240, height: 240, right: -80, top: -110, opacity: 0.5 }]} />
           <Stripes color="rgba(255,255,255,0.045)" />
@@ -49,7 +51,8 @@ export function ContactsView({ onMessage, query }: { onMessage: (personId: strin
   const suggestions = peopleYouMayKnow.filter((s) => match(people[s.personId].name));
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 6 }} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 6 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      {header && <View style={{ marginHorizontal: -12 }}>{header}</View>}
       <Section title={`On Campus Hub · ${onHub.length}`} />
       {onHub.map((c, i) => {
         const p = people[c.personId!];

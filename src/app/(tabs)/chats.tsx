@@ -141,13 +141,22 @@ export default function ChatsScreen() {
     />
   );
 
+  // Phones keep only the title bar fixed: the search and section switch scroll away with the list,
+  // so more chats fit on screen. Scroll back to the top to reach them.
+  const listTop = isDesktop ? undefined : (
+    <View style={{ paddingHorizontal: 16, gap: 10, paddingBottom: 10 }}>
+      {search}
+      {tabs}
+    </View>
+  );
+
   const body =
     section === 'chats' ? (
-      <ChatList selectedId={selected?.type === 'chat' ? selected.id : undefined} onOpen={openChat} query={query} />
+      <ChatList selectedId={selected?.type === 'chat' ? selected.id : undefined} onOpen={openChat} query={query} header={listTop} />
     ) : section === 'communities' ? (
-      <CommunitiesList selectedId={selected?.type === 'community' ? selected.id : undefined} onOpen={openCommunity} />
+      <CommunitiesList selectedId={selected?.type === 'community' ? selected.id : undefined} onOpen={openCommunity} header={listTop} />
     ) : (
-      <ContactsView onMessage={message} query={query} />
+      <ContactsView onMessage={message} query={query} header={listTop} />
     );
 
   if (isDesktop) {
@@ -186,10 +195,6 @@ export default function ChatsScreen() {
   return (
     <Screen>
       {header}
-      <View style={{ paddingHorizontal: 16, gap: 10, paddingBottom: 10 }}>
-        {search}
-        {tabs}
-      </View>
       {body}
       <Tap haptic scaleTo={0.9} onPress={() => setSection('contacts')} accessibilityLabel="New chat" style={[styles.fab, { bottom: bottomSpace - 18 }]}>
         <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -222,7 +227,7 @@ function EmptyPane({ onContacts }: { onContacts: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
   info: { width: 380, borderLeftWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: radius.pill, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: '100%', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },

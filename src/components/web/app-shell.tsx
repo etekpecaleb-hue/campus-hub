@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { THEME_ICON, THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -22,7 +23,7 @@ import { useCarts } from '@/store/cart';
 import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder, useOrders } from '@/store/orders';
-import { PLAN_LABEL, useSettings, type ThemePref } from '@/store/settings';
+import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -65,8 +66,6 @@ const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', 
 const EXPANDED_W = 264;
 const RAIL_W = 84;
 
-const THEME_NEXT: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
-const THEME_ICON: Record<ThemePref, IconName> = { system: 'contrast-outline', light: 'sunny-outline', dark: 'moon-outline' };
 
 /**
  * Desktop website frame: persistent sidebar + top bar around every page.
@@ -97,8 +96,6 @@ function Sidebar() {
   const pathname = usePathname();
   const active = useActiveOrder();
   const plan = useSettings((s) => s.plan);
-  const themePref = useSettings((s) => s.themePref);
-  const setThemePref = useSettings((s) => s.setThemePref);
   const saved = useOrders((s) => s.orders.reduce((n, o) => n + o.quote.savings, 0));
   const unreadChats = useUnreadChats();
   const setSidebar = useSettings((s) => s.setSidebar);
@@ -231,12 +228,13 @@ function Sidebar() {
               </View>
             )}
           </Tap>
-          <Tap
-            onPress={() => setThemePref(THEME_NEXT[themePref])}
-            accessibilityLabel={`Theme: ${themePref}`}
-            style={[styles.iconBtn, { backgroundColor: t.surfaceAlt }]}>
-            <Icon name={THEME_ICON[themePref]} size={18} />
-          </Tap>
+          <ThemeMenu
+            trigger={(open, pref) => (
+              <Tap onPress={open} accessibilityLabel={`Appearance: ${THEME_LABEL[pref]}`} style={[styles.iconBtn, { backgroundColor: t.surfaceAlt }]}>
+                <Icon name={THEME_ICON[pref]} size={18} />
+              </Tap>
+            )}
+          />
         </View>
       </View>
     </Animated.View>

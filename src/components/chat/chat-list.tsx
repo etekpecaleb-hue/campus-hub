@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
@@ -172,7 +172,7 @@ function MenuHeader({ chat }: { chat: Chat }) {
 
 type Filter = 'all' | 'unread' | 'favourites' | 'groups' | 'direct';
 
-export function ChatList({ selectedId, onOpen, query }: { selectedId?: string; onOpen: (chatId: string) => void; query: string }) {
+export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: string; onOpen: (chatId: string) => void; query: string; header?: ReactNode }) {
   const t = useTheme();
   const chats = useChats((s) => s.chats);
   const blocked = useChats((s) => s.blocked);
@@ -329,30 +329,37 @@ export function ChatList({ selectedId, onOpen, query }: { selectedId?: string; o
           ? { emoji: '❤️', text: 'No favourites yet — long-press a chat to add it' }
           : { emoji: '💬', text: 'No chats here yet' };
 
+  const chrome =
+    archiveOpen && !searching ? (
+      <View style={styles.archiveHead}>
+        <Tap onPress={() => setArchiveOpen(false)} accessibilityRole="button" accessibilityLabel="Back to all chats" hitSlop={8} style={[styles.back, { backgroundColor: t.surfaceAlt }]}>
+          <Icon name="arrow-back" size={18} color="text" />
+        </Tap>
+        <View style={{ flex: 1 }}>
+          <Text variant="title">Archived</Text>
+          <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+            Chats stay here when new messages arrive. Long-press one to unarchive it.
+          </Text>
+        </View>
+      </View>
+    ) : (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={{ flexGrow: 0, flexShrink: 0 }}>
+        <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+        <Chip label={`Unread ${unreadCount || ''}`.trim()} selected={filter === 'unread'} onPress={() => setFilter('unread')} />
+        <Chip label="Favourites" selected={filter === 'favourites'} onPress={() => setFilter('favourites')} />
+        <Chip label="Groups" selected={filter === 'groups'} onPress={() => setFilter('groups')} />
+        <Chip label="Direct" selected={filter === 'direct'} onPress={() => setFilter('direct')} />
+      </ScrollView>
+    );
+  // With a header (phones), the header and the filters scroll away with the list; otherwise the filters stay put.
+  const scrollTop = header !== undefined;
+
   return (
     <View style={{ flex: 1 }}>
-      {archiveOpen && !searching ? (
-        <View style={styles.archiveHead}>
-          <Tap onPress={() => setArchiveOpen(false)} accessibilityRole="button" accessibilityLabel="Back to all chats" hitSlop={8} style={[styles.back, { backgroundColor: t.surfaceAlt }]}>
-            <Icon name="arrow-back" size={18} color="text" />
-          </Tap>
-          <View style={{ flex: 1 }}>
-            <Text variant="title">Archived</Text>
-            <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-              Chats stay here when new messages arrive. Long-press one to unarchive it.
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={{ flexGrow: 0, flexShrink: 0 }}>
-          <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-          <Chip label={`Unread ${unreadCount || ''}`.trim()} selected={filter === 'unread'} onPress={() => setFilter('unread')} />
-          <Chip label="Favourites" selected={filter === 'favourites'} onPress={() => setFilter('favourites')} />
-          <Chip label="Groups" selected={filter === 'groups'} onPress={() => setFilter('groups')} />
-          <Chip label="Direct" selected={filter === 'direct'} onPress={() => setFilter('direct')} />
-        </ScrollView>
-      )}
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+      {!scrollTop && chrome}
+      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {scrollTop && header}
+        {scrollTop && chrome}
         {!archiveOpen && !searching && filter === 'all' && archived.length > 0 && (
           <Tap scaleTo={0.99} onPress={() => setArchiveOpen(true)} accessibilityRole="button" accessibilityLabel={`Archived chats, ${archived.length}`} style={styles.row}>
             <View style={styles.archiveIcon}>

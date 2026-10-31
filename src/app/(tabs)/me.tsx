@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { PlanCard } from '@/components/plans/plan-card';
+import { THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,12 +29,10 @@ import { clockTime, naira } from '@/lib/format';
 import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
 import { useSession } from '@/store/session';
-import { useSettings, type ThemePref } from '@/store/settings';
+import { useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const THEME_NEXT: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
-const THEME_LABEL: Record<ThemePref, string> = { system: 'Automatic', light: 'Light', dark: 'Dark' };
 
 export default function MeScreen() {
   const { isDesktop, bottomSpace } = useLayout();
@@ -155,7 +154,7 @@ function PlanSection() {
 
 function SettingsSection() {
   const t = useTheme();
-  const { dataSaver, toggleDataSaver, themePref, setThemePref } = useSettings();
+  const { dataSaver, toggleDataSaver } = useSettings();
   const clock = useClock();
   const now = useNow(30_000);
   const drift = describeDrift(clock.offsetMs);
@@ -176,7 +175,11 @@ function SettingsSection() {
           right={<Toggle value={dataSaver} onValueChange={toggleDataSaver} />}
         />
         <Divider style={{ marginLeft: 60 }} />
-        <MenuRow icon="contrast-outline" label="Appearance" detail={THEME_LABEL[themePref]} onPress={() => setThemePref(THEME_NEXT[themePref])} />
+        <ThemeMenu
+          trigger={(open, pref) => (
+            <MenuRow icon="contrast-outline" label="Appearance" detail={THEME_LABEL[pref]} onPress={open} right={<Icon name="chevron-expand" size={16} color="textFaint" />} />
+          )}
+        />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow
           icon="time-outline"
