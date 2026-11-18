@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { callFor } from '@/components/call/call-host';
 import { ChatAvatar, chatTitle } from '@/components/chat/chat-list';
+import { AddMembersSheet, GroupSettingsSheet } from '@/components/chat/group-sheets';
 import { BookCover } from '@/components/library/book-cover';
 import { ReportSheet } from '@/components/report-sheet';
 import { shareLink } from '@/components/share-sheet';
@@ -19,11 +20,11 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import { abouts, communityById, firstName, groupDetails, groupMembers, groupsInCommon, people, personName, phoneContactFor } from '@/data/chat';
+import { abouts, communityById, firstName, groupDetails, groupsInCommon, people, personName, phoneContactFor } from '@/data/chat';
 import { docById } from '@/data/library';
 import { inviteLink, profileLink } from '@/lib/share';
 import { useCall } from '@/store/calls';
-import { useChats, type Chat } from '@/store/chats';
+import { useChats, useGroupMembers, useGroupSettings, type Chat } from '@/store/chats';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -228,7 +229,15 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
   const community = chat.communityId ? communityById(chat.communityId) : undefined;
   const announcements = chat.kind === 'announcement';
   const details = groupDetails[chat.id];
-  const members = groupMembers[chat.id] ?? [...(community?.admins ?? []).map((personId) => ({ personId, admin: true })), { personId: 'me' }];
+  const listed = useGroupMembers(chat.id);
+  const members = listed.length ? listed : [...(community?.admins ?? []).map((personId) => ({ personId, admin: true })), { personId: 'me' }];
+  const settings = useGroupSettings(chat.id);
+  const amAdmin = members.some((m) => m.personId === 'me' && m.admin);
+  const [sheet, setSheet] = useState<'add' | 'rules' | null>(null);
+  const addPeople = () =>
+    settings.addMembers === 'admins' && !amAdmin
+      ? toast(`Only admins can add people here — ask ${members.filter((m) => m.admin).map((m) => firstName(m.personId)).join(' or ')}`, '🛡️')
+      : setSheet('add');
   const [query, setQuery] = useState('');
   const [reporting, setReporting] = useState(false);
   const startCall = useCall((s) => s.start);
@@ -267,7 +276,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         actions={[
           { icon: 'call-outline', label: 'Audio', onPress: () => startCall(callFor(chat, 'voice')) },
           { icon: 'videocam-outline', label: 'Video', onPress: () => startCall(callFor(chat, 'video')) },
-          ...(announcements ? [] : [{ icon: 'person-add-outline' as IconName, label: 'Add', onPress: () => toast('Pick people from your contacts to add', '➕') }]),
+          ...(announcements ? [] : [{ icon: 'person-add-outline' as IconName, label: 'Add', onPress: addPeople }]),
           { icon: 'search-outline', label: 'Search', onPress: () => searchChat() },
         ]}
       />
@@ -295,8 +304,12 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         <ActionLine
           icon="settings-outline"
           label="Group permissions"
-          detail={announcements ? 'Only admins can send messages' : 'Members can send messages · only admins edit group info'}
-          onPress={() => toast('Admins choose who can send, edit info and add members', '⚙️')}
+          detail={
+            announcements
+              ? 'Only admins can send messages'
+              : `${settings.send === 'admins' ? 'Only admins send' : 'Everyone can send'} · ${settings.editInfo === 'admins' ? 'admins edit info' : 'anyone edits info'}${settings.approveJoins ? ' · admins approve new members' : ''}`
+          }
+          onPress={() => (announcements ? toast('Only community admins post here', '📣') : setSheet('rules'))}
         />
         <Divider />
         <ToggleRow icon="lock-closed-outline" label="Chat lock" value={!!chat.locked} onChange={(v) => updateChat(chat.id, { locked: v })} />
@@ -309,7 +322,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         </View>
         {!announcements && (
           <>
-            <ActionLine icon="person-add" label="Add members" accent onPress={() => toast('Pick people from your contacts to add', '➕')} />
+            <ActionLine icon="person-add" label="Add members" accent onPress={addPeople} />
             <ActionLine
               icon="link"
               label="Invite via link"
@@ -368,6 +381,8 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         who={`The ${announcements ? 'channel' : 'group'}’s admins`}
         onReport={() => toast('Report sent — campus safety reviews it within 24 hours', '🛡️')}
       />
+      {sheet === 'add' && <AddMembersSheet chat={chat} onClose={() => setSheet(null)} />}
+      {sheet === 'rules' && <GroupSettingsSheet chat={chat} onClose={() => setSheet(null)} />}
     </>
   );
 }
@@ -424,8 +439,8 @@ function DisappearingRow({ chat }: { chat: Chat }) {
 
 function CommonGroup({ chatId, onPress }: { chatId: string; onPress: () => void }) {
   const chat = useChats((s) => s.chats.find((c) => c.id === chatId));
+  const members = useGroupMembers(chatId);
   if (!chat) return null;
-  const members = groupMembers[chatId] ?? [];
   return (
     <Tap scaleTo={0.99} onPress={onPress} style={styles.member}>
       <ChatAvatar chat={chat} size={42} />

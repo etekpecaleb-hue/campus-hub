@@ -156,7 +156,7 @@ export default function ChatsScreen() {
     ) : section === 'communities' ? (
       <CommunitiesList selectedId={selected?.type === 'community' ? selected.id : undefined} onOpen={openCommunity} header={listTop} />
     ) : (
-      <ContactsView onMessage={message} query={query} header={listTop} />
+      <ContactsView onMessage={message} onOpenChat={openChat} query={query} header={listTop} />
     );
 
   if (isDesktop) {

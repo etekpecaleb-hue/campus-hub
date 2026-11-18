@@ -187,6 +187,11 @@ export const communities: Community[] = [
 
 export const communityById = (id: string) => communities.find((c) => c.id === id);
 
+/** A community a student just created joins the built-in ones; the chat store re-renders screens. */
+export function addCommunity(community: Community) {
+  communities.unshift(community);
+}
+
 /** Which community a group chat belongs to (if any). */
 export function communityForChat(chatId: string) {
   return communities.find((c) => c.groups.some((g) => g.chatId === chatId));

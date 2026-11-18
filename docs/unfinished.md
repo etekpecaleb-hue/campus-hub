@@ -32,10 +32,10 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 - [x] Voice and video call screens (conversation header, chat info for people and groups, order runner call)
 - [x] Search inside a chat (chat info for people and groups)
 - [x] Profile photo full screen (`chat-info.tsx`)
-- [ ] Add members, group admin settings, invite link (`chat-info.tsx`)
+- [x] New groups, add members, group permissions (who sends, edits, adds; approve joins), invite link (`chat-info.tsx`)
 - [x] Report a person or group with reasons (`chat-info.tsx`)
 - [x] Message the admins of an announcement channel (`conversation.tsx`)
-- [ ] Create a community (`communities.tsx`)
+- [x] Create a community (`communities.tsx`)
 - [x] Mute or unmute every chat in a community (`communities.tsx`)
 - [x] Invite a contact — the share sheet offers SMS and WhatsApp (`contacts.tsx`)
 

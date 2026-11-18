@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { FilterId } from '@/components/ui/photo-filters';
 
-import { communityById, people, type CommunityGroup } from '@/data/chat';
+import { addCommunity, communityById, firstName, groupMembers, people, type CommunityGroup, type CommunityKind, type GroupMember } from '@/data/chat';
 import { runnerById } from '@/data/runners';
 import { useProfile } from '@/store/profile';
 import { photos } from '@/data/photos';
@@ -35,6 +35,19 @@ export type Message = {
 };
 
 export type ChatKind = 'dm' | 'group' | 'announcement';
+
+/** What members may do in a group; admins can always do everything. */
+export type GroupSettings = {
+  send: 'all' | 'admins';
+  editInfo: 'all' | 'admins';
+  addMembers: 'all' | 'admins';
+  /** New members wait for an admin to let them in. */
+  approveJoins: boolean;
+};
+
+const DEFAULT_SETTINGS: GroupSettings = { send: 'all', editInfo: 'admins', addMembers: 'all', approveJoins: false };
+/** Official class groups keep tighter rules. */
+const SEEDED_SETTINGS: Record<string, Partial<GroupSettings>> = { 'grp-csc300l': { addMembers: 'admins', approveJoins: true } };
 
 export type Chat = {
   id: string;
@@ -199,6 +212,15 @@ type ChatState = {
   updateChat: (chatId: string, patch: Partial<Chat>) => void;
   toggleBlock: (personId: string) => void;
   clearChat: (chatId: string) => void;
+  /** Group membership once it changes here (created groups, people added); otherwise data/chat's. */
+  members: Record<string, GroupMember[]>;
+  groupSettings: Record<string, Partial<GroupSettings>>;
+  /** You're the admin of a group you create. Returns its chat id. */
+  createGroup: (name: string, emoji: string, personIds: string[]) => string;
+  addMembers: (chatId: string, personIds: string[]) => void;
+  updateGroupSettings: (chatId: string, patch: Partial<GroupSettings>) => void;
+  /** A new community you run, with an Announcements channel and a general group. Returns its id. */
+  createCommunity: (input: { name: string; description: string; emoji: string; kind: CommunityKind }) => string;
   /** The chat whose in-chat search bar is open (opened from chat info). */
   searching: string | null;
   setSearching: (chatId: string | null) => void;
@@ -374,6 +396,52 @@ export const useChats = create<ChatState>((set, get) => {
         return { messages: { ...s.messages, [chatId]: [...list.slice(0, index), message, ...list.slice(index)] } };
       }),
     toggleBlock: (personId) => set((s) => ({ blocked: { ...s.blocked, [personId]: !s.blocked[personId] } })),
+    members: {},
+    groupSettings: {},
+    createGroup: (name, emoji, personIds) => {
+      const id = `grp-${Date.now().toString(36)}`;
+      const chat: Chat = { id, kind: 'group', title: name, emoji, members: personIds.length + 1, unread: 0 };
+      set((s) => ({
+        chats: [chat, ...s.chats],
+        members: { ...s.members, [id]: [{ personId: 'me', admin: true }, ...personIds.map((personId) => ({ personId }))] },
+        messages: { ...s.messages, [id]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: `You created “${name}” and added ${personIds.map(firstName).join(', ')}` }] },
+      }));
+      return id;
+    },
+    addMembers: (chatId, personIds) =>
+      set((s) => {
+        const current = s.members[chatId] ?? groupMembers[chatId] ?? [];
+        const fresh = personIds.filter((p) => !current.some((m) => m.personId === p));
+        if (!fresh.length) return s;
+        return {
+          members: { ...s.members, [chatId]: [...current, ...fresh.map((personId) => ({ personId }))] },
+          chats: s.chats.map((c) => (c.id === chatId ? { ...c, members: (c.members ?? current.length) + fresh.length } : c)),
+          messages: { ...s.messages, [chatId]: [...(s.messages[chatId] ?? []), { id: mid(), from: 'system', kind: 'system', at: Date.now(), text: `You added ${fresh.map(firstName).join(', ')}` }] },
+        };
+      }),
+    updateGroupSettings: (chatId, patch) => set((s) => ({ groupSettings: { ...s.groupSettings, [chatId]: { ...s.groupSettings[chatId], ...patch } } })),
+    createCommunity: ({ name, description, emoji, kind }) => {
+      const id = `com-${Date.now().toString(36)}`;
+      const announcements: CommunityGroup = { chatId: `ann-${id}`, name: 'Announcements', members: 1, emoji: '📣', announcements: true };
+      const general: CommunityGroup = { chatId: `grp-${id}`, name: `${name} · General`, members: 1, emoji };
+      addCommunity({ id, name, kind, photo: photos.crowd, emoji, members: 1, description, admins: ['me'], groups: [announcements, general] });
+      const now = Date.now();
+      set((s) => ({
+        chats: [
+          { id: announcements.chatId, kind: 'announcement', title: 'Announcements', emoji: '📣', communityId: id, members: 1, unread: 0 },
+          { id: general.chatId, kind: 'group', title: general.name, emoji, communityId: id, members: 1, unread: 0 },
+          ...s.chats,
+        ],
+        joined: { ...s.joined, [id]: true },
+        members: { ...s.members, [announcements.chatId]: [{ personId: 'me', admin: true }], [general.chatId]: [{ personId: 'me', admin: true }] },
+        messages: {
+          ...s.messages,
+          [announcements.chatId]: [{ id: mid(), from: 'system', kind: 'system', at: now, text: `You created “${name}”. Post updates here — only admins can.` }],
+          [general.chatId]: [{ id: mid(), from: 'system', kind: 'system', at: now, text: 'Say hi 👋🏾 Share the invite link from community info to bring people in.' }],
+        },
+      }));
+      return id;
+    },
     searching: null,
     setSearching: (searching) => set({ searching }),
     logCall: (chatId, text) => push(chatId, { id: mid(), from: 'system', kind: 'system', text, at: Date.now() }, false),
@@ -399,6 +467,19 @@ export const useChats = create<ChatState>((set, get) => {
 /** New messages, or marked unread by you. */
 export function isUnread(chat: Chat) {
   return chat.unread > 0 || !!chat.markedUnread;
+}
+
+/** A group's members: changed here (created, people added), or as data/chat has them. */
+export function useGroupMembers(chatId: string): GroupMember[] {
+  const changed = useChats((s) => s.members[chatId]);
+  return changed ?? groupMembers[chatId] ?? NO_MEMBERS;
+}
+const NO_MEMBERS: GroupMember[] = [];
+
+/** A group's rules with the defaults filled in. */
+export function useGroupSettings(chatId: string): GroupSettings {
+  const changed = useChats((s) => s.groupSettings[chatId]);
+  return { ...DEFAULT_SETTINGS, ...SEEDED_SETTINGS[chatId], ...changed };
 }
 
 /** Chats with unread messages (the number on the Chats tab). Muted and archived chats don't count. */

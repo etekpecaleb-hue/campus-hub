@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NewCommunitySheet } from '@/components/chat/group-sheets';
 import { EventRow } from '@/components/events/event-card';
 import { shareLink } from '@/components/share-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
@@ -37,6 +38,7 @@ export function CommunitiesList({ selectedId, onOpen, header }: { selectedId?: s
   const t = useTheme();
   const joined = useChats((s) => s.joined);
   const chats = useChats((s) => s.chats);
+  const [creating, setCreating] = useState(false);
   const mine = communities.filter((c) => joined[c.id]);
   const discover = communities.filter((c) => !joined[c.id]);
 
@@ -45,7 +47,7 @@ export function CommunitiesList({ selectedId, onOpen, header }: { selectedId?: s
       {header && <View style={{ marginHorizontal: -12 }}>{header}</View>}
       <Tap
         scaleTo={0.98}
-        onPress={() => toast('Create a community: name it, add groups, invite people', '✨')}
+        onPress={() => setCreating(true)}
         style={[styles.newRow, { borderColor: t.border }]}>
         <View style={styles.newIcon}>
           <LinearGradient colors={brandGlow} style={StyleSheet.absoluteFill} />
@@ -58,6 +60,7 @@ export function CommunitiesList({ selectedId, onOpen, header }: { selectedId?: s
           </Text>
         </View>
       </Tap>
+      {creating && <NewCommunitySheet onClose={() => setCreating(false)} onCreated={onOpen} />}
 
       {mine.map((c) => {
         const groupChats = c.groups.filter((g) => chats.some((ch) => ch.id === g.chatId));

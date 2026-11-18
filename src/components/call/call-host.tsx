@@ -22,7 +22,8 @@ type Phase = 'calling' | 'ringing' | 'connected' | 'no-answer';
 /** A call to a chat: the person in a DM (they pick up if online), or everyone in a group. */
 export function callFor(chat: Chat, kind: CallKind): Call {
   const person = chat.personId ? people[chat.personId] : undefined;
-  const members = chat.kind === 'dm' ? undefined : (groupMembers[chat.id] ?? []).map((m) => m.personId).filter((id) => id !== 'me');
+  const listed = useChats.getState().members[chat.id] ?? groupMembers[chat.id] ?? [];
+  const members = chat.kind === 'dm' ? undefined : listed.map((m) => m.personId).filter((id) => id !== 'me');
   return {
     kind,
     title: chatTitle(chat),

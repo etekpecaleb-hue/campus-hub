@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { NewGroupSheet } from '@/components/chat/group-sheets';
 import { shareLink } from '@/components/share-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -20,18 +21,39 @@ import { useTheme } from '@/theme/use-theme';
 
 /** Your phone contacts matched to Campus Hub, people you may know, and invites. */
 /** `header` scrolls with the list (phones: the search and section switch, so more fits on screen). */
-export function ContactsView({ onMessage, query, header }: { onMessage: (personId: string) => void; query: string; header?: ReactNode }) {
+export function ContactsView({ onMessage, onOpenChat, query, header }: { onMessage: (personId: string) => void; onOpenChat: (chatId: string) => void; query: string; header?: ReactNode }) {
   const t = useTheme();
   const allowed = useChats((s) => s.contactsAllowed);
   const allow = useChats((s) => s.allowContacts);
   const [added, setAdded] = useState<Record<string, boolean>>({});
+  const [newGroup, setNewGroup] = useState(false);
   const q = query.trim().toLowerCase();
   const match = (name: string) => !q || name.toLowerCase().includes(q);
+
+  // Starting a group works whether or not you’ve shared your contacts.
+  const newGroupRow = (
+    <>
+      <Tap scaleTo={0.99} onPress={() => setNewGroup(true)} accessibilityRole="button" style={styles.newGroup}>
+        <View style={[styles.newGroupIcon, { backgroundColor: t.primary }]}>
+          <Icon name="people" size={20} tint="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="title">New group</Text>
+          <Text variant="small" color="textMuted">
+            Study group, hostel floor, project team
+          </Text>
+        </View>
+        <Icon name="chevron-forward" size={16} color="textMuted" />
+      </Tap>
+      {newGroup && <NewGroupSheet onClose={() => setNewGroup(false)} onCreated={onOpenChat} />}
+    </>
+  );
 
   if (!allowed) {
     return (
       <ScrollView contentContainerStyle={{ padding: 14, paddingTop: header ? 0 : 14, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
         {header && <View style={{ marginHorizontal: -14 }}>{header}</View>}
+        {newGroupRow}
         <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.permission}>
           <View style={[styles.glow, { backgroundColor: palette.ember, width: 240, height: 240, right: -80, top: -110, opacity: 0.5 }]} />
           <Stripes color="rgba(255,255,255,0.045)" />
@@ -56,6 +78,7 @@ export function ContactsView({ onMessage, query, header }: { onMessage: (personI
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 6 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {header && <View style={{ marginHorizontal: -12 }}>{header}</View>}
+      {newGroupRow}
       <Section title={`On Campus Hub · ${onHub.length}`} />
       {onHub.map((c, i) => {
         const p = people[c.personId!];
@@ -153,6 +176,8 @@ function Section({ title }: { title: string }) {
 }
 
 const styles = StyleSheet.create({
+  newGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingVertical: 10 },
+  newGroupIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   permission: { borderRadius: radius.xxl, padding: 22, gap: 12, overflow: 'hidden' },
   glow: { position: 'absolute', borderRadius: 999 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingVertical: 8, borderRadius: radius.lg },

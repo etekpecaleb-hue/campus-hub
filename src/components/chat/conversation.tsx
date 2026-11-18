@@ -38,7 +38,7 @@ import { useNow } from '@/hooks/use-now';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { useCall, type CallKind } from '@/store/calls';
-import { useChats, type Message } from '@/store/chats';
+import { useChats, useGroupMembers, useGroupSettings, type Message } from '@/store/chats';
 import { useOrders } from '@/store/orders';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -74,6 +74,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const toggleBlock = useChats((s) => s.toggleBlock);
   const openDm = useChats((s) => s.openDm);
   const startCall = useCall((s) => s.start);
+  const groupMembersList = useGroupMembers(chatId);
+  const groupRules = useGroupSettings(chatId);
   const starMessage = useChats((s) => s.starMessage);
   const pinMessage = useChats((s) => s.pinMessage);
   const editMessage = useChats((s) => s.editMessage);
@@ -137,6 +139,10 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
 
   const community = chat.communityId ? communityById(chat.communityId) : undefined;
   const isAnnouncements = chat.kind === 'announcement';
+  // Announcements are for community admins; a group can be set to admins-only too.
+  const amAdmin = isAnnouncements ? !!community?.admins.includes('me') : groupMembersList.some((m) => m.personId === 'me' && m.admin);
+  const adminOnly = !amAdmin && (isAnnouncements || (chat.kind === 'group' && groupRules.send === 'admins'));
+  const adminToAsk = isAnnouncements ? community?.admins[0] : groupMembersList.find((m) => m.admin)?.personId;
   const call = (kind: CallKind) => {
     if (chat.personId && blockedMap[chat.personId]) return toast(`Unblock ${firstName(chat.personId)} to call`, '🚫');
     startCall(callFor(chat, kind));
@@ -430,16 +436,15 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             You left this group, so you can’t send messages here.
           </Text>
         </View>
-      ) : isAnnouncements ? (
+      ) : adminOnly ? (
         <View style={[styles.adminOnly, { borderColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <Icon name="megaphone-outline" size={16} color="textMuted" />
+          <Icon name={isAnnouncements ? 'megaphone-outline' : 'shield-checkmark-outline'} size={16} color="textMuted" />
           <Text variant="small" color="textMuted" style={{ flex: 1 }}>
-            Only community admins can post in Announcements.
+            {isAnnouncements ? 'Only community admins can post in Announcements.' : 'Only admins can send messages in this group.'}
           </Text>
           <Tap
             onPress={() => {
-              const admin = community?.admins[0];
-              if (admin) router.push(`/chat/${openDm(admin)}`);
+              if (adminToAsk) router.push(`/chat/${openDm(adminToAsk)}`);
             }}
             accessibilityRole="button">
             <Text variant="smallStrong" color="primary">
