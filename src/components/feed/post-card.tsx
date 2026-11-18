@@ -467,9 +467,14 @@ function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: 
           <>
             <LinearGradient colors={['transparent', 'rgba(13,12,29,0.65)']} style={StyleSheet.absoluteFill} />
             <View style={styles.playWrap}>
-              <View style={styles.play}>
+              {/* Videos play in Clips, full screen. */}
+              <Tap
+                onPress={() => router.push({ pathname: '/clips', params: media.clipId ? { start: media.clipId } : {} })}
+                accessibilityRole="button"
+                accessibilityLabel="Play in Clips"
+                style={styles.play}>
                 <Icon name="play" size={30} tint="#fff" />
-              </View>
+              </Tap>
               {saver && (
                 <Text variant="caption" style={{ color: '#fff', marginTop: 8 }}>
                   Data Saver · tap to play

@@ -21,7 +21,7 @@ import { useSettings } from '@/store/settings';
 import { fonts, palette, radius } from '@/theme/tokens';
 
 /** What the camera was opened for — it changes the title, the modes and the last button. */
-export type CameraPurpose = 'post' | 'story' | 'chat' | 'scan';
+export type CameraPurpose = 'post' | 'story' | 'chat' | 'scan' | 'clip';
 export type Sticker = { id: string; label: string };
 /** `filter` is the look picked after taking a photo; it's drawn over the photo wherever it appears. */
 export type Capture = { uri: string; kind: 'photo' | 'video'; stickers: Sticker[]; caption: string; pages?: string[]; filter?: FilterId };
@@ -31,6 +31,7 @@ const PURPOSE: Record<CameraPurpose, { title: string; done: string; icon: IconNa
   story: { title: 'Your story', done: 'Share to story', icon: 'sparkles', video: true },
   chat: { title: 'Send in a chat', done: 'Choose chat', icon: 'paper-plane', video: true },
   scan: { title: 'Scan notes', done: 'Save as PDF', icon: 'document-text', video: false },
+  clip: { title: 'New clip', done: 'Post clip', icon: 'film', video: true },
 };
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -78,7 +79,8 @@ function CameraFlow({ purpose, onClose, onDone }: { purpose: CameraPurpose; onCl
   const [facing, setFacing] = useState<CameraType>('back');
   const [flash, setFlash] = useState<FlashMode>('off');
   const [zoomed, setZoomed] = useState(false);
-  const [video, setVideo] = useState(false);
+  // Clips open in video mode (the web camera only takes photos — pick a video from the gallery there).
+  const [video, setVideo] = useState(purpose === 'clip' && Platform.OS !== 'web');
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);

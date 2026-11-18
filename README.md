@@ -32,6 +32,7 @@ npx expo start       # phones via Expo Go (scan the QR code)
 | Sign-up & verification | `/onboarding/*` | Phone + code (SMS or WhatsApp), school email or matric + ID review, profile, interests, auto-joined spaces. Profile → Sign out replays it. |
 | Home | `/` | Smart pre-order around your timetable, trending, events, deals. Desktop has a bento layout and side rail. |
 | Feed | `/feed` | Stories, posts, polls, events, listings, trending; `?tag=` filters. |
+| Clips | `/clips` | Short campus videos (the Posts \| Clips switch in Feed): swipe up, tap for sound, double-tap to like, comments, save, send to a chat, "Order from …" on vendor clips, topic filters, post your own from the camera (or pick a video on the web). Only the clip on screen and its neighbours load; Data Saver waits for a tap and phones get the 360p file. `?start=` opens at a clip. |
 | Product page | `/product/[id]` | A product inside its seller's store: photos, price and discount, condition (New / UK-used / Used), stock, specs, delivery and escrow promise, then more from the same shelf and store. |
 | Market | `/market`, `/vendor/[id]`, `/checkout`, `/order/[id]`, `/orders` | **Shop** (product-first: a mall front with deals and a row per department, then department, shelf, condition, deals and open-now filters), **Stores** and **Students** tabs (`?tab=stores|students`, `?category=`, `?shelf=`). One cart per store; each checks out as its own delivery. Orders track live; payment is held until the student confirms. Deliveries: choose your runner or "Pick for me", scan the seal at the door (or refuse a broken seal for a full refund), rate the runner. Pickups: show a 4-digit code. |
 | Student selling | `/sell`, `/listing/[id]` | Verified students list items; "Buy safely" holds the money until the meet-up code. |
@@ -65,7 +66,7 @@ src/
     ui/             design-system pieces: Text, Button, Field, Toggle, Icon, Photo, Stripes…
     web/            desktop shell: sidebar, top bar, Page, Grid, side rails
     business/       vendor dashboard pieces
-    chat/ feed/ events/ listings/ library/ onboarding/ pay/ plans/
+    chat/ clips/ feed/ events/ listings/ library/ onboarding/ pay/ plans/
   data/             mock data (vendors, people, communities, events, dues, plans…)
   store/            zustand stores (cart, orders, chats, events, listings, notifications…)
   lib/              pure logic: pricing, network clock, opening hours, search, events

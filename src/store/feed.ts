@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { Clip } from '@/data/clips';
 import type { Comment } from '@/data/comments';
 import type { Post } from '@/data/feed';
 
@@ -32,6 +33,15 @@ type FeedState = {
   /** Comments you reported — hidden for you. */
   hiddenComments: Record<string, true>;
   hideComment: (commentId: string) => void;
+  /** Clips you posted this session, newest first. Returns the new clip's id. */
+  myClips: Clip[];
+  addClip: (clip: Pick<Clip, 'caption' | 'video'>) => string;
+  /** Hearts you gave clips. */
+  liked: Record<string, true>;
+  toggleLike: (id: string) => void;
+  /** People you followed here (on top of the ones you already follow). */
+  follows: Record<string, true>;
+  follow: (authorId: string) => void;
 };
 
 /** Adds `key` to a set-like record, or removes it when it's already there. */
@@ -75,4 +85,16 @@ export const useFeed = create<FeedState>((set) => ({
   toggleCommentLike: (commentId) => set((s) => ({ likedComments: flip(s.likedComments, commentId) })),
   hiddenComments: {},
   hideComment: (commentId) => set((s) => ({ hiddenComments: { ...s.hiddenComments, [commentId]: true } })),
+  myClips: [],
+  addClip: ({ caption, video }) => {
+    const id = `clip-me-${Date.now().toString(36)}`;
+    set((s) => ({
+      myClips: [{ id, authorId: 'me', caption, sound: 'Original sound — you', video, topics: ['campus'], likes: 0, comments: 0, shares: 0, views: 0, at: Date.now() }, ...s.myClips],
+    }));
+    return id;
+  },
+  liked: {},
+  toggleLike: (id) => set((s) => ({ liked: flip(s.liked, id) })),
+  follows: {},
+  follow: (authorId) => set((s) => ({ follows: { ...s.follows, [authorId]: true } })),
 }));

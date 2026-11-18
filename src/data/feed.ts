@@ -49,6 +49,8 @@ export type Post = {
     more?: number;
     /** The camera filter the author picked. */
     filter?: FilterId;
+    /** Videos open in Clips at this clip. */
+    clipId?: string;
   };
   poll?: { question?: string; options: { label: string; votes: number }[]; endsIn: string };
   event?: { id: string; title: string; when: string; where: string; price: number; going: number };
@@ -145,7 +147,7 @@ export const posts: Post[] = [
     authorId: 'dance-club',
     time: '5h',
     text: 'Rehearsals for Friday’s culture night are getting SERIOUS 🔥💃🏾 Who is coming? #CultureNight',
-    media: { kind: 'video', photos: [photos.dance], duration: '0:42' },
+    media: { kind: 'video', photos: [photos.dance], duration: '0:42', clipId: 'clip-dance' },
     likes: 2100,
     comments: 167,
     reposts: 210,
@@ -187,6 +189,9 @@ export const posts: Post[] = [
     reposts: 75,
   },
 ];
+
+/** Who you follow from the start: friends, your class rep and your clubs. */
+export const following = new Set(['me', 'amaka', 'chidi', 'tech-society', 'femi', 'cvu-football']);
 
 export type Story = { id: string; authorId: string; label: string; photo: string; seen?: boolean };
 

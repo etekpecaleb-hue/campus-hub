@@ -17,7 +17,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { posts } from '@/data/feed';
+import { following, posts } from '@/data/feed';
 import { SideRail } from '@/components/web/side-rail';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
@@ -27,7 +27,6 @@ import { useTheme } from '@/theme/use-theme';
 
 type Tab = 'foryou' | 'trending' | 'spaces' | 'following';
 
-const FOLLOWING = new Set(['me', 'amaka', 'chidi', 'tech-society', 'femi', 'cvu-football']);
 
 export default function FeedScreen() {
   const t = useTheme();
@@ -63,7 +62,7 @@ export default function FeedScreen() {
     if (savedOnly) return all.filter((p) => savedIds[p.id]);
     if (tab === 'trending') all = all.filter((p) => p.trendingRank).sort((a, b) => a.trendingRank! - b.trendingRank!);
     if (tab === 'spaces') all = all.filter((p) => p.space);
-    if (tab === 'following') all = all.filter((p) => FOLLOWING.has(p.authorId));
+    if (tab === 'following') all = all.filter((p) => following.has(p.authorId));
     if (tag) all = all.filter((p) => p.text.toLowerCase().includes(tag.toLowerCase()));
     return all;
   }, [tab, tag, mine, muted, savedOnly, savedIds]);
@@ -177,6 +176,7 @@ export default function FeedScreen() {
                 <Text variant="display">Campus feed</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Chip label="Clips" icon="film-outline" onPress={() => router.push('/clips')} />
                 <Chip label="Saved" icon={savedOnly ? 'bookmark' : 'bookmark-outline'} selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
                 <Badge label="Live" tone="accent" icon="radio" />
               </View>
@@ -204,9 +204,15 @@ export default function FeedScreen() {
     <Screen>
       <View style={styles.mobileHead}>
         <ProfileButton />
-        <Text variant="h1" style={{ flex: 1 }}>
-          Feed
-        </Text>
+        {/* Posts | Clips: the short-video feed opens full screen. */}
+        <View style={styles.switch}>
+          <Text variant="h2">Posts</Text>
+          <Tap onPress={() => router.push('/clips')} accessibilityRole="button" accessibilityLabel="Clips" hitSlop={8}>
+            <Text variant="h2" color="textFaint">
+              Clips
+            </Text>
+          </Tap>
+        </View>
         <CircleButton icon="search" label="Search the feed" onPress={() => router.push('/search')} />
         <CircleButton icon={savedOnly ? 'bookmark' : 'bookmark-outline'} label="Saved posts" onPress={() => setSavedOnly(!savedOnly)} />
         <CircleButton icon="heart-outline" label="Activity" dot onPress={() => router.push('/notifications')} />
@@ -229,6 +235,7 @@ const styles = StyleSheet.create({
   deskScroll: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 56 },
   deskColumn: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 18 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  switch: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 14 },
   mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
   tagBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: radius.lg },
   end: { alignItems: 'center', gap: 6, paddingVertical: 28 },
