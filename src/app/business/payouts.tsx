@@ -1,9 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BizPage, Panel } from '@/components/business/ui';
 import { Avatar } from '@/components/ui/avatar';
+import { InviteStaffSheet } from '@/components/business/vendor-sheets';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -20,6 +22,8 @@ import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export default function BusinessPayouts() {
+  const [inviting, setInviting] = useState(false);
+  const invites = useBusiness((s) => s.staffInvites);
   const t = useTheme();
   const { isDesktop } = useLayout();
   const orders = useBusiness((s) => s.orders);
@@ -115,7 +119,7 @@ export default function BusinessPayouts() {
         </Panel>
       </Grid>
 
-      <Panel title="Your team" action={<Button title="Add staff" size="sm" variant="secondary" icon="person-add-outline" onPress={() => toast('Invite staff by phone number — they only see what their role allows', '👥')} />}>
+      <Panel title="Your team" action={<Button title="Add staff" size="sm" variant="secondary" icon="person-add-outline" onPress={() => setInviting(true)} />}>
         <View style={[styles.inline, { flexWrap: 'wrap', gap: 16 }]}>
           {staff.map((s) => (
             <View key={s.name} style={[styles.inline, { minWidth: isDesktop ? 240 : '100%' }]}>
@@ -128,7 +132,20 @@ export default function BusinessPayouts() {
               </View>
             </View>
           ))}
+          {invites.map((s) => (
+            <View key={s.id} style={[styles.inline, { minWidth: isDesktop ? 240 : '100%' }]}>
+              <Avatar initials={s.name.slice(0, 2).toUpperCase()} size={40} gradient="dusk" />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{s.name}</Text>
+                <Text variant="small" color="textMuted">
+                  {s.role} · {s.phone}
+                </Text>
+              </View>
+              <Badge label="Invite sent" tone="warning" />
+            </View>
+          ))}
         </View>
+        {inviting && <InviteStaffSheet onClose={() => setInviting(false)} />}
       </Panel>
     </BizPage>
   );

@@ -66,8 +66,9 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Vendor portal
 
-- [ ] Notifications bell (`business/shell.tsx`)
-- [ ] Invite staff, change payout account (`business/payouts.tsx`)
+- [x] Notifications bell: new orders, reviews, payouts (`business/shell.tsx`)
+- [x] Invite staff with a role (`business/payouts.tsx`)
+- [ ] Change payout account — needs a PIN and a BVN check, so it waits for the backend (`business/payouts.tsx`)
 
 ## Website
 

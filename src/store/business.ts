@@ -11,6 +11,10 @@ import { DEFAULT_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/l
  */
 export type VendorOrderStatus = 'new' | 'preparing' | 'ready' | 'with_runner' | 'completed' | 'declined';
 
+export type StaffRole = 'Cashier' | 'Kitchen' | 'Manager';
+/** Someone invited to help run the store; they join with a code sent by SMS. */
+export type StaffInvite = { id: string; name: string; phone: string; role: StaffRole };
+
 export type VendorOrder = {
   id: string;
   code: string;
@@ -145,6 +149,8 @@ type BusinessState = {
   addItem: (item: MenuItem, section: string) => void;
   setAdPlan: (plan: AdPlanId | null) => void;
   addBoost: (itemName: string, days: number) => void;
+  staffInvites: StaffInvite[];
+  inviteStaff: (invite: Omit<StaffInvite, 'id'>) => void;
   /** Simulates a student placing an order (prototype heartbeat). */
   simulateOrder: () => VendorOrder | null;
   /** Mirrors an order the student placed in the student app. */
@@ -195,6 +201,8 @@ export const useBusiness = create<BusinessState>((set, get) => ({
   addItem: (item, section) => set((s) => ({ extraItems: [...s.extraItems, { item, section }] })),
   setAdPlan: (adPlan) => set({ adPlan }),
   addBoost: (itemName, days) => set((s) => ({ boosts: [...s.boosts, { itemName, days }] })),
+  staffInvites: [],
+  inviteStaff: (invite) => set((s) => ({ staffInvites: [...s.staffInvites, { ...invite, id: `inv-${s.staffInvites.length + 1}` }] })),
   simulateOrder: () => {
     if (!get().storeOpen) return null;
     const vendor = vendorById(BUSINESS_VENDOR_ID)!;

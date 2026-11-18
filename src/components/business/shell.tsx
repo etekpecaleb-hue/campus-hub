@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname, type Href } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
+import { VendorNotificationsSheet } from '@/components/business/vendor-sheets';
 import { useRail } from '@/components/web/side-rail';
 import { BUSINESS_VENDOR_ID, owner } from '@/data/business';
 import { vendorById } from '@/data/vendors';
@@ -232,6 +233,8 @@ function BusinessTopBar() {
   const pathname = usePathname();
   const busy = useBusiness((s) => s.busy);
   const toggleBusy = useBusiness((s) => s.toggleBusy);
+  const freshOrders = useBusiness((s) => s.orders.filter((o) => o.status === 'new').length);
+  const [bellOpen, setBellOpen] = useState(false);
   return (
     <View style={[styles.topbar, { borderColor: t.border, backgroundColor: t.background }]}>
       <View style={{ flex: 1 }}>
@@ -252,9 +255,17 @@ function BusinessTopBar() {
         </Text>
       </Tap>
       <StoreSwitch />
-      <Tap onPress={() => toast('2 new reviews · 1 payout sent', '🔔')} style={[styles.iconBtn, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel="Notifications">
+      <Tap onPress={() => setBellOpen(true)} style={[styles.iconBtn, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel={freshOrders ? `Notifications, ${freshOrders} new orders` : 'Notifications'}>
         <Icon name="notifications-outline" size={19} />
+        {freshOrders > 0 && (
+          <View style={[styles.bellBadge, { backgroundColor: t.primary }]}>
+            <Text variant="caption" style={{ color: '#fff', fontSize: 9, letterSpacing: 0 }}>
+              {freshOrders}
+            </Text>
+          </View>
+        )}
       </Tap>
+      {bellOpen && <VendorNotificationsSheet onClose={() => setBellOpen(false)} />}
       <Avatar initials={owner.initials} size={40} gradient="ember" />
     </View>
   );
@@ -312,6 +323,7 @@ const styles = StyleSheet.create({
   topbar: { height: 76, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 28, borderBottomWidth: StyleSheet.hairlineWidth },
   pillBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  bellBadge: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   storeSwitch: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 12, paddingRight: 6, borderRadius: radius.pill },
   dot: { width: 8, height: 8, borderRadius: 4 },
   mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
