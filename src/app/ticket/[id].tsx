@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { ChatPickerModal } from '@/components/chat/chat-picker';
+import { DirectionsSheet } from '@/components/events/directions-sheet';
 import { TicketPass } from '@/components/events/ticket-pass';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -10,10 +12,13 @@ import { Header, Screen } from '@/components/ui/layout';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
+import { firstName } from '@/data/chat';
 import { eventById } from '@/data/events';
 import { useEventTiming } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
+import { calendarLink } from '@/lib/events';
 import { clockTime } from '@/lib/format';
+import { useChats } from '@/store/chats';
 import { useEvents } from '@/store/events';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -25,6 +30,11 @@ export default function TicketScreen() {
   const ticket = useEvents((s) => s.tickets.find((tk) => tk.id === id));
   const event = ticket ? eventById(ticket.eventId) : undefined;
   const timing = useEventTiming(event);
+  const transfer = useEvents((s) => s.transfer);
+  const send = useChats((s) => s.send);
+  const chats = useChats((s) => s.chats);
+  const [directions, setDirections] = useState(false);
+  const [transferring, setTransferring] = useState(false);
 
   useEffect(() => {
     if (fresh === '1') toast('Saved to My tickets — it works offline', '🎟️');
@@ -42,20 +52,37 @@ export default function TicketScreen() {
     );
   }
 
-  const actions: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: 'calendar-outline', label: 'Add to calendar', onPress: () => toast(`${event.title} added to your calendar`, '📅') },
-    { icon: 'navigate-outline', label: 'Directions', onPress: () => toast(`Walking route to ${event.venue} opens on the campus map`, '🗺️') },
-    {
-      icon: 'swap-horizontal-outline',
-      label: 'Transfer',
-      onPress: () => toast('Pick a friend — they get a fresh code and this one stops working', '🔁'),
-    },
-    { icon: 'information-circle-outline', label: 'Event details', onPress: () => router.push(`/event/${event.id}`) },
-  ];
+  const details = { icon: 'information-circle-outline' as IconName, label: 'Event details', onPress: () => router.push(`/event/${event.id}`) };
+  const actions: { icon: IconName; label: string; onPress: () => void }[] = ticket.transferredTo
+    ? [details]
+    : [
+        { icon: 'calendar-outline', label: 'Add to calendar', onPress: () => Linking.openURL(calendarLink(event, timing.start)) },
+        { icon: 'navigate-outline', label: 'Directions', onPress: () => setDirections(true) },
+        { icon: 'swap-horizontal-outline', label: 'Transfer', onPress: () => setTransferring(true) },
+        details,
+      ];
+
+  /** The friend gets a fresh code; this one stops working at the gate. */
+  const sendTo = (chatId: string) => {
+    const personId = chats.find((c) => c.id === chatId)?.personId;
+    setTransferring(false);
+    if (!personId) return;
+    transfer(ticket.id, personId);
+    send(chatId, { kind: 'text', text: `🎟️ I’ve sent you my ticket for ${event.title} (${timing.date}, ${timing.time}). It’s in your Campus Hub tickets with a fresh code.` });
+    toast(`Ticket sent to ${firstName(personId)}`, '🎟️');
+  };
 
   const body = (
     <View style={{ gap: 18, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-      <Animated.View entering={FadeInDown.duration(220)}>
+      {ticket.transferredTo && (
+        <View style={[styles.note, { backgroundColor: t.primarySoft }]}>
+          <Icon name="swap-horizontal" size={16} color="primary" />
+          <Text variant="small" style={{ flex: 1 }}>
+            You sent this ticket to <Text variant="smallStrong">{firstName(ticket.transferredTo)}</Text>. Their copy has a fresh code — this one no longer opens the gate.
+          </Text>
+        </View>
+      )}
+      <Animated.View entering={FadeInDown.duration(220)} style={ticket.transferredTo ? { opacity: 0.35 } : undefined} pointerEvents={ticket.transferredTo ? 'none' : 'auto'}>
         <TicketPass ticket={ticket} event={event} timing={timing} />
       </Animated.View>
       <View style={styles.actions}>
@@ -76,6 +103,8 @@ export default function TicketScreen() {
           Saved on this phone, so it opens with no data at the gate. Bought {clockTime(ticket.boughtAt)} · {ticket.id}
         </Text>
       </View>
+      {directions && <DirectionsSheet venue={event.venue} placeId={event.placeId} onClose={() => setDirections(false)} />}
+      {transferring && <ChatPickerModal title="Send your ticket to…" only={(c) => c.kind === 'dm' && !!c.personId} onClose={() => setTransferring(false)} onPick={sendTo} />}
     </View>
   );
 

@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PaymentOverlay, PaymentPicker, paymentTitle, type PayStage } from '@/components/pay/payment';
+import { savePdf } from '@/components/pdf';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,15 +15,16 @@ import { Icon } from '@/components/ui/icon';
 import { Divider, Header, Screen } from '@/components/ui/layout';
 import { Stripes } from '@/components/ui/stripes';
 import { Text } from '@/components/ui/text';
-import { toast } from '@/components/ui/toast';
 import { communityById, people } from '@/data/chat';
 import { duesById, duesTotal, type Dues } from '@/data/dues';
 import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
 import { zonedDate } from '@/lib/clock';
 import { clockTime, compact, naira } from '@/lib/format';
+import { duesReceiptHtml } from '@/lib/receipt';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
+import { useProfile } from '@/store/profile';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -51,6 +53,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
   const receipt = useEvents((s) => s.dues[dues.id]);
+  const payer = useProfile((s) => `${s.firstName} ${s.lastName}`);
   const payDues = useEvents((s) => s.payDues);
   const [payment, setPayment] = useState<PaymentMethod>('transfer');
   const [stage, setStage] = useState<PayStage>('idle');
@@ -211,7 +214,13 @@ function DuesDetail({ dues }: { dues: Dues }) {
         </Text>
       </Card>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button title="Save receipt" icon="download-outline" variant="secondary" size="sm" onPress={() => toast('Receipt saved as PDF', '🧾')} />
+        <Button
+          title="Save receipt"
+          icon="download-outline"
+          variant="secondary"
+          size="sm"
+          onPress={() => savePdf(duesReceiptHtml({ dues, community: community?.name ?? 'Campus Hub', receipt, payer, method: paymentTitle(receipt.payment) }), 'Save receipt')}
+        />
         <Button title="Back to community" icon="people-outline" variant="ghost" size="sm" onPress={() => router.push(`/community/${dues.communityId}`)} />
       </View>
     </Animated.View>

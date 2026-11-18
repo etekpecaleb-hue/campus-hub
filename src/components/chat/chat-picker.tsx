@@ -7,15 +7,15 @@ import { Glass } from '@/components/ui/glass';
 import { Icon } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
-import { useChats } from '@/store/chats';
+import { useChats, type Chat } from '@/store/chats';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 /** Bottom sheet listing your chats (announcement channels excluded) to share something into. */
-export function ChatPicker({ title, onPick, onClose }: { title: string; onPick: (chatId: string) => void; onClose: () => void }) {
+export function ChatPicker({ title, onPick, onClose, only }: { title: string; onPick: (chatId: string) => void; onClose: () => void; only?: (chat: Chat) => boolean }) {
   const t = useTheme();
   // Select the stable array, filter outside — a selector returning a new array re-renders forever.
-  const chats = useChats((s) => s.chats).filter((c) => c.kind !== 'announcement');
+  const chats = useChats((s) => s.chats).filter((c) => c.kind !== 'announcement' && (!only || only(c)));
   return (
     <Animated.View entering={FadeIn.duration(150)} style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: t.overlay }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />

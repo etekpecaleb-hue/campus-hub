@@ -29,6 +29,8 @@ export type CampusEvent = {
   start: number;
   durationMin: number;
   venue: string;
+  /** The spot on the campus map, when the venue is on it (for walking directions). */
+  placeId?: string;
   going: number;
   capacity: number;
   /** Friends who are going — the strongest reason students show up. */
@@ -62,6 +64,7 @@ export const events: CampusEvent[] = [
     start: 20 * 60,
     durationMin: 180,
     venue: 'Amina Hall Common Room',
+    placeId: 'amina',
     going: 85,
     capacity: 120,
     friends: ['dayo', 'seyi'],
@@ -82,6 +85,7 @@ export const events: CampusEvent[] = [
     start: 16 * 60,
     durationMin: 120,
     venue: 'Sports Complex',
+    placeId: 'sports',
     going: 1100,
     capacity: 3000,
     friends: ['tunde', 'dayo', 'chidi'],
@@ -197,6 +201,7 @@ export const events: CampusEvent[] = [
     start: 10 * 60,
     durationMin: 360,
     venue: 'Faculty of Science Hall',
+    placeId: 'science',
     going: 430,
     capacity: 800,
     friends: ['chidi', 'kemi', 'femi'],

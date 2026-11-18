@@ -17,6 +17,8 @@ export type Ticket = {
   payment?: PaymentMethod;
   /** Device timestamp; shown through `clockTime` like every other stored time. */
   boughtAt: number;
+  /** Sent to a friend: they get a fresh code and this one stops working at the gate. */
+  transferredTo?: string;
 };
 
 export type DuesReceipt = { receipt: string; total: number; payment: PaymentMethod; paidAt: number };
@@ -27,6 +29,7 @@ type EventsState = {
   dues: Record<string, DuesReceipt>;
   buy: (ticket: Omit<Ticket, 'id' | 'code' | 'boughtAt'>) => string;
   toggleInterested: (eventId: string) => void;
+  transfer: (ticketId: string, personId: string) => void;
   payDues: (duesId: string, prefix: string, total: number, payment: PaymentMethod) => DuesReceipt;
 };
 
@@ -51,6 +54,8 @@ export const useEvents = create<EventsState>((set) => ({
   ],
   interested: { 'culture-night': true },
   dues: {},
+
+  transfer: (ticketId, personId) => set((s) => ({ tickets: s.tickets.map((tk) => (tk.id === ticketId ? { ...tk, transferredTo: personId } : tk)) })),
 
   buy: (input) => {
     const id = `TK-${chunk(4)}`;

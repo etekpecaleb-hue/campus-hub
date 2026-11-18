@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DirectionsSheet } from '@/components/events/directions-sheet';
 import { FriendsGoing } from '@/components/events/event-card';
 import { shareLink } from '@/components/share-sheet';
 import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
@@ -69,6 +70,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
   const [qty, setQty] = useState(1);
   // Starts on what you picked in Profile → Payment methods.
   const [payment, setPayment] = useState<PaymentMethod>(() => usePayments.getState().preferred);
+  const [directions, setDirections] = useState(false);
   const [stage, setStage] = useState<PayStage>('idle');
 
   const mine = tickets.filter((tk) => tk.eventId === event.id);
@@ -153,7 +155,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
     <Card padded={false}>
       <Fact icon="calendar" title={`${timing.date}, ${timing.time} – ${fmtTime(event.start + event.durationMin)}`} detail={timing.live ? 'Happening right now' : `Starts ${timing.startsIn}`} detailTone={timing.live ? 'danger' : 'primary'} />
       <Divider style={{ marginLeft: 60 }} />
-      <Fact icon="location" title={event.venue} detail="Directions on the campus map" onPress={() => toast(`Walking route to ${event.venue} opens on the campus map`, '🗺️')} />
+      <Fact icon="location" title={event.venue} detail="Directions" onPress={() => setDirections(true)} />
       <Divider style={{ marginLeft: 60 }} />
       <Fact
         icon="people"
@@ -167,6 +169,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
           <Fact icon="shirt" title={`Dress code: ${event.dressCode}`} detail="Strictly encouraged, never enforced" />
         </>
       )}
+      {directions && <DirectionsSheet venue={event.venue} placeId={event.placeId} onClose={() => setDirections(false)} />}
     </Card>
   );
 

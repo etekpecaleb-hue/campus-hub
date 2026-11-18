@@ -1,5 +1,6 @@
+import { campus } from '@/data/campus';
 import type { CampusEvent } from '@/data/events';
-import { zonedDate } from '@/lib/clock';
+import { useClock, zonedDate } from '@/lib/clock';
 import { fmtTime } from '@/lib/hours';
 import { buyerFee, type BuyerFee } from '@/lib/pricing';
 import type { Plan } from '@/store/settings';
@@ -61,6 +62,29 @@ export function eventTiming(e: CampusEvent, now = zonedDate()): EventTiming {
     startsIn,
     minutes,
   };
+}
+
+/**
+ * A Google Calendar "add event" link — opens the Calendar app on phones and the site on the web.
+ * `start` comes from eventTiming(), whose local getters read campus wall-clock time, so the
+ * times go out as campus local time with the campus time zone.
+ */
+export function calendarLink(e: CampusEvent, start: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const end = new Date(start.getTime() + e.durationMin * 60_000);
+  const params: Record<string, string> = {
+    action: 'TEMPLATE',
+    text: e.title,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    ctz: useClock.getState().timeZone,
+    location: `${e.venue}, ${campus.name}, ${campus.city}`,
+    details: e.about,
+  };
+  const query = Object.entries(params)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join('&');
+  return `https://calendar.google.com/calendar/render?${query}`;
 }
 
 export const MAX_TICKETS_PER_ORDER = 4;

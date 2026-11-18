@@ -54,10 +54,10 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Events and tickets
 
-- [ ] Directions on the campus map (`event/[id].tsx`, `ticket/[id].tsx`)
-- [ ] Add to calendar (`ticket/[id].tsx`)
-- [ ] Transfer a ticket to a friend (`ticket/[id].tsx`)
-- [ ] Dues receipt as PDF (`dues/[id].tsx`)
+- [x] Directions: the walking route on the campus map, and Google Maps (`event/[id].tsx`, `ticket/[id].tsx`)
+- [x] Add to calendar (Google Calendar, campus time zone) (`ticket/[id].tsx`)
+- [x] Transfer a ticket to a friend (`ticket/[id].tsx`)
+- [x] Dues receipt as PDF (`dues/[id].tsx`)
 
 ## Library
 
