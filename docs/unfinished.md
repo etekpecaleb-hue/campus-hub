@@ -71,7 +71,7 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Website
 
-- [ ] Footer pages: About, Careers, Privacy, Terms and the rest (`welcome.tsx`)
+- [x] Footer: About CaChiCloud opens cachicloud.com; Privacy and Terms pages (plain-language drafts — have a lawyer review them before launch)
 
 ## Needs the backend (Phase 2)
 

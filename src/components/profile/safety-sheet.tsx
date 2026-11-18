@@ -102,6 +102,13 @@ export function SafetySheet({ onClose }: { onClose: () => void }) {
         ))}
       </SheetSection>
 
+      <SheetSection title="Privacy & terms">
+        <View style={styles.chips}>
+          <Chip label="Privacy" icon="lock-closed-outline" onPress={() => { onClose(); router.push('/privacy'); }} />
+          <Chip label="Terms of use" icon="document-text-outline" onPress={() => { onClose(); router.push('/terms'); }} />
+        </View>
+      </SheetSection>
+
       <SheetSection title="Emergency">
         <View style={[styles.card, { backgroundColor: t.dangerSoft }]}>
           <Icon name="warning" size={20} color="danger" />

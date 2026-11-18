@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -13,7 +13,6 @@ import { Stepper } from '@/components/ui/stepper';
 import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
-import { toast } from '@/components/ui/toast';
 import { campus } from '@/data/campus';
 import { COMMISSION_RATE, adPlans } from '@/data/business';
 import { people } from '@/data/chat';
@@ -706,7 +705,7 @@ function FinalCta() {
 
 function Footer({ wide }: { wide: boolean }) {
   const t = useTheme();
-  const cols: { title: string; links: { label: string; href?: Href }[] }[] = [
+  const cols: { title: string; links: { label: string; href?: Href; url?: string }[] }[] = [
     { title: 'Join', links: [{ label: 'Students', href: '/onboarding' }, { label: 'Vendors', href: '/join/vendor' }, { label: 'Campus Runners', href: '/join/runner' }] },
     {
       title: 'Log in',
@@ -716,7 +715,7 @@ function Footer({ wide }: { wide: boolean }) {
         { label: 'Runner portal', href: { pathname: '/login', params: { portal: 'runner' } } },
       ],
     },
-    { title: 'Company', links: [{ label: 'About CaChiCloud' }, { label: 'Privacy' }, { label: 'Terms' }] },
+    { title: 'Company', links: [{ label: 'About CaChiCloud', url: 'https://cachicloud.com' }, { label: 'Privacy', href: '/privacy' }, { label: 'Terms', href: '/terms' }] },
   ];
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }}>
@@ -733,7 +732,7 @@ function Footer({ wide }: { wide: boolean }) {
               {c.title}
             </Text>
             {c.links.map((l) => (
-              <Tap key={l.label} onPress={() => (l.href ? router.push(l.href) : toast(`${l.label} page coming with the public launch`, '📄'))}>
+              <Tap key={l.label} onPress={() => (l.href ? router.push(l.href) : l.url && Linking.openURL(l.url))}>
                 <Text variant="smallStrong" color="textMuted">
                   {l.label}
                 </Text>
