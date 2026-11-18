@@ -8,6 +8,7 @@ import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming
 import { ChatPickerModal } from '@/components/chat/chat-picker';
 import { CommentsSheet } from '@/components/feed/comments-sheet';
 import { RichText } from '@/components/feed/rich-text';
+import { ReportSheet } from '@/components/report-sheet';
 import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -32,16 +33,6 @@ const hasStory = new Set(stories.filter((s) => !s.seen).map((s) => s.authorId));
 
 /** Opening one sheet while another is still closing trips iOS; give the first a moment to go. */
 const later = (open: () => void) => setTimeout(open, 250);
-
-const REPORT_REASONS: Omit<SheetAction, 'onPress'>[] = [
-  { icon: 'cash-outline', label: 'Scam or fraud', detail: 'Fake sellers, “pay first” tricks, fake jobs' },
-  { icon: 'school-outline', label: 'Exam malpractice', detail: 'Leaked papers or “expo” for sale' },
-  { icon: 'sad-outline', label: 'Bullying or harassment' },
-  { icon: 'warning-outline', label: 'Violence or threats' },
-  { icon: 'eye-off-outline', label: 'Nudity or sexual content' },
-  { icon: 'megaphone-outline', label: 'False information' },
-  { icon: 'ellipsis-horizontal', label: 'Something else' },
-];
 
 export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) => void }) {
   const t = useTheme();
@@ -265,24 +256,14 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
 
       {/* Outside the card: a press inside a Modal still bubbles to the card's Pressable. */}
       <ActionSheet visible={menuOpen} onClose={() => setMenuOpen(false)} header={<PostMenuHeader post={post} />} actions={menuOpen ? menuActions() : []} />
-      <ActionSheet
+      <ReportSheet
         visible={reporting}
         onClose={() => setReporting(false)}
-        header={
-          <View style={{ gap: 2, paddingBottom: 4 }}>
-            <Text variant="h3">Why are you reporting this?</Text>
-            <Text variant="small" color="textMuted">
-              Reports are anonymous — {author.name} won’t know it was you.
-            </Text>
-          </View>
-        }
-        actions={REPORT_REASONS.map((r) => ({
-          ...r,
-          onPress: () => {
-            hide(post.id, 'reported');
-            toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');
-          },
-        }))}
+        who={author.name}
+        onReport={() => {
+          hide(post.id, 'reported');
+          toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');
+        }}
       />
       {sharing && (
         <ChatPickerModal

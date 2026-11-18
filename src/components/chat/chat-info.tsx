@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatAvatar, chatTitle } from '@/components/chat/chat-list';
 import { BookCover } from '@/components/library/book-cover';
+import { ReportSheet } from '@/components/report-sheet';
 import { shareLink } from '@/components/share-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Divider } from '@/components/ui/layout';
 import { Photo } from '@/components/ui/photo';
+import { PhotoViewer } from '@/components/ui/photo-viewer';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
@@ -76,11 +78,14 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
   const common = groupsInCommon(personId).filter((id) => allChats.some((c) => c.id === id));
   const name = firstName(personId);
   const student = !person?.badge;
+  const photo = chat.photo ?? person?.avatar;
+  const [viewing, setViewing] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   return (
     <>
       <Animated.View entering={FadeInDown.duration(220)} style={[styles.hero, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Tap onPress={() => toast('Profile photo opens full screen', '🖼️')} scaleTo={0.97} accessibilityLabel="View profile photo">
+        <Tap onPress={() => setViewing(true)} disabled={!photo} scaleTo={0.97} accessibilityLabel="View profile photo">
           <Avatar photo={chat.photo ?? person?.avatar} initials={person?.initials ?? '?'} size={112} gradient="flame" ring={!!chat.online} />
         </Tap>
         <Text style={[styles.name, { color: t.text }]}>{person?.name ?? chat.title}</Text>
@@ -170,7 +175,7 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
           }}
         />
         <Divider />
-        <ActionLine icon="flag-outline" label={`Report ${name}`} danger onPress={() => toast(`Report sent. Our safety team reviews it within 24 hours — ${name} isn’t told who reported`, '🛡️')} />
+        <ActionLine icon="flag-outline" label={`Report ${name}`} danger onPress={() => setReporting(true)} />
         <Divider />
         <ActionLine
           icon="trash-outline"
@@ -194,6 +199,13 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
           }}
         />
       </Section>
+      {viewing && photo && <PhotoViewer photo={photo} title={person?.name ?? chat.title} onClose={() => setViewing(false)} />}
+      <ReportSheet
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        who={name}
+        onReport={() => toast(`Report sent — campus safety reviews it within 24 hours. You can also block ${name}.`, '🛡️')}
+      />
     </>
   );
 }
@@ -209,6 +221,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
   const details = groupDetails[chat.id];
   const members = groupMembers[chat.id] ?? [...(community?.admins ?? []).map((personId) => ({ personId, admin: true })), { personId: 'me' }];
   const [query, setQuery] = useState('');
+  const [reporting, setReporting] = useState(false);
   const shown = members.filter((m) => !query || personName(m.personId).toLowerCase().includes(query.toLowerCase()));
 
   return (
@@ -332,8 +345,14 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
           />
         )}
         <Divider />
-        <ActionLine icon="flag-outline" label={`Report ${announcements ? 'channel' : 'group'}`} danger onPress={() => toast('Report sent to our safety team', '🛡️')} />
+        <ActionLine icon="flag-outline" label={`Report ${announcements ? 'channel' : 'group'}`} danger onPress={() => setReporting(true)} />
       </Section>
+      <ReportSheet
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        who={`The ${announcements ? 'channel' : 'group'}’s admins`}
+        onReport={() => toast('Report sent — campus safety reviews it within 24 hours', '🛡️')}
+      />
     </>
   );
 }

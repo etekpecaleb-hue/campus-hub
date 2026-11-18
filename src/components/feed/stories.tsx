@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { CampusCamera, type Capture } from '@/components/camera/campus-camera';
 import { Avatar } from '@/components/ui/avatar';
@@ -12,6 +12,7 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { authors, stories } from '@/data/feed';
 import { photos } from '@/data/photos';
+import { useChats } from '@/store/chats';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -72,63 +73,106 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
   const progress = useSharedValue(0);
   const cardW = Math.min(width, 420, (height - 40) * (9 / 16));
   const cardH = Math.min(height, cardW * (16 / 9));
+  const send = useChats((s) => s.send);
+  const openDm = useChats((s) => s.openDm);
+  const [reply, setReply] = useState('');
+  // Typing a reply pauses the story, like Instagram; it carries on where it stopped.
+  const [paused, setPaused] = useState(false);
+  const shown = useRef(-1);
+  const first = author.name.split(' ')[0];
 
   useEffect(() => {
-    progress.set(0);
-    progress.set(withTiming(1, { duration: STORY_MS, easing: Easing.linear }));
-    const timer = setTimeout(() => (index < stories.length - 1 ? onIndex(index + 1) : onClose()), STORY_MS);
+    if (shown.current !== index) {
+      shown.current = index;
+      progress.set(0);
+    }
+    if (paused) {
+      cancelAnimation(progress);
+      return;
+    }
+    const remaining = STORY_MS * (1 - progress.get());
+    progress.set(withTiming(1, { duration: remaining, easing: Easing.linear }));
+    const timer = setTimeout(() => (index < stories.length - 1 ? onIndex(index + 1) : onClose()), remaining);
     return () => clearTimeout(timer);
-  }, [index, onIndex, onClose, progress]);
+  }, [index, paused, onIndex, onClose, progress]);
+
+  /** Story replies and reactions land in the person's DM. */
+  const sendToAuthor = (text: string, note: string) => {
+    send(openDm(story.authorId), { kind: 'text', text });
+    toast(note, '📨');
+  };
+  const submitReply = () => {
+    const value = reply.trim();
+    if (!value) return;
+    sendToAuthor(`Replied to your story: “${value}”`, `Reply sent to ${first}`);
+    setReply('');
+    Keyboard.dismiss();
+  };
 
   const bar = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
 
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={styles.viewer}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close story" />
-      <Animated.View key={story.id} entering={FadeIn.duration(220)} style={[styles.storyCard, { width: cardW, height: cardH }]}>
-        <Photo id={story.photo} requestWidth={Math.round(cardW)} requestHeight={Math.round(cardH)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
-        <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent', 'transparent', 'rgba(0,0,0,0.6)']} style={StyleSheet.absoluteFill} />
+      {/* Lifts the story so the reply box clears the keyboard on phones. */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'position'} pointerEvents="box-none">
+        <Animated.View key={story.id} entering={FadeIn.duration(220)} style={[styles.storyCard, { width: cardW, height: cardH }]}>
+          <Photo id={story.photo} requestWidth={Math.round(cardW)} requestHeight={Math.round(cardH)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
+          <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent', 'transparent', 'rgba(0,0,0,0.6)']} style={StyleSheet.absoluteFill} />
 
-        <View style={styles.bars}>
-          {stories.map((s, i) => (
-            <View key={s.id} style={styles.barTrack}>
-              {i < index && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }]} />}
-              {i === index && <Animated.View style={[styles.barFill, bar]} />}
+          <View style={styles.bars}>
+            {stories.map((s, i) => (
+              <View key={s.id} style={styles.barTrack}>
+                {i < index && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }]} />}
+                {i === index && <Animated.View style={[styles.barFill, bar]} />}
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.storyHead}>
+            <Avatar photo={author.avatar} initials={author.initials} size={36} />
+            <View style={{ flex: 1 }}>
+              <Text variant="smallStrong" style={{ color: '#fff' }}>
+                {author.name}
+              </Text>
+              <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
+                2h · {author.meta}
+              </Text>
             </View>
-          ))}
-        </View>
-
-        <View style={styles.storyHead}>
-          <Avatar photo={author.avatar} initials={author.initials} size={36} />
-          <View style={{ flex: 1 }}>
-            <Text variant="smallStrong" style={{ color: '#fff' }}>
-              {author.name}
-            </Text>
-            <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
-              2h · {author.meta}
-            </Text>
+            <Tap onPress={onClose} accessibilityLabel="Close story" hitSlop={10}>
+              <Icon name="close" size={26} tint="#fff" />
+            </Tap>
           </View>
-          <Tap onPress={onClose} accessibilityLabel="Close story" hitSlop={10}>
-            <Icon name="close" size={26} tint="#fff" />
-          </Tap>
-        </View>
 
-        <View style={styles.taps}>
-          <Pressable style={{ flex: 1 }} onPress={() => (index > 0 ? onIndex(index - 1) : null)} accessibilityLabel="Previous story" />
-          <Pressable style={{ flex: 2 }} onPress={() => (index < stories.length - 1 ? onIndex(index + 1) : onClose())} accessibilityLabel="Next story" />
-        </View>
-
-        <View style={styles.reply}>
-          <View style={styles.replyInput}>
-            <Text variant="small" style={{ color: 'rgba(255,255,255,0.8)' }}>
-              Reply to {author.name.split(' ')[0]}…
-            </Text>
+          <View style={styles.taps}>
+            <Pressable style={{ flex: 1 }} onPress={() => (index > 0 ? onIndex(index - 1) : null)} accessibilityLabel="Previous story" />
+            <Pressable style={{ flex: 2 }} onPress={() => (index < stories.length - 1 ? onIndex(index + 1) : onClose())} accessibilityLabel="Next story" />
           </View>
-          <Tap haptic onPress={() => toast(`You reacted to ${author.name.split(' ')[0]}'s story`, '🔥')} accessibilityLabel="React">
-            <Text style={{ fontFamily: fonts.bold, fontSize: 26 }}>🔥</Text>
-          </Tap>
-        </View>
-      </Animated.View>
+
+          <View style={styles.reply}>
+            <TextInput
+              value={reply}
+              onChangeText={setReply}
+              onFocus={() => setPaused(true)}
+              onBlur={() => setPaused(false)}
+              onSubmitEditing={submitReply}
+              placeholder={`Reply to ${first}…`}
+              placeholderTextColor="rgba(255,255,255,0.8)"
+              returnKeyType="send"
+              style={styles.replyInput}
+            />
+            {reply.trim() ? (
+              <Tap haptic onPress={submitReply} accessibilityRole="button" accessibilityLabel="Send reply">
+                <Icon name="send" size={24} tint="#fff" />
+              </Tap>
+            ) : (
+              <Tap haptic onPress={() => sendToAuthor('🔥 Reacted to your story', `You reacted to ${first}’s story`)} accessibilityRole="button" accessibilityLabel="React">
+                <Text style={{ fontFamily: fonts.bold, fontSize: 26 }}>🔥</Text>
+              </Tap>
+            )}
+          </View>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Animated.View>
   );
 }
@@ -159,11 +203,15 @@ const styles = StyleSheet.create({
   reply: { position: 'absolute', left: 12, right: 12, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   replyInput: {
     flex: 1,
+    minWidth: 0,
     height: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.6)',
-    justifyContent: 'center',
     paddingHorizontal: 16,
+    color: '#fff',
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    outlineWidth: 0,
   },
 });

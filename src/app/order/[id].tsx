@@ -1,18 +1,21 @@
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { CampusMap } from '@/components/campus-map';
 import { RunnerAvatar, RunnerBadge, RunnerOffers, RunnerStats } from '@/components/runners/runner-ui';
 import { ScanSheet } from '@/components/scan/scan-sheet';
+import { ActionSheet } from '@/components/ui/action-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { CircleButton, Divider, Header, Screen } from '@/components/ui/layout';
+import { Photo } from '@/components/ui/photo';
 import { PulseDot } from '@/components/ui/pulse-dot';
 import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
@@ -484,6 +487,21 @@ function DoorCard({ order }: { order: Order }) {
 function RefundCard({ order }: { order: Order }) {
   const t = useTheme();
   const vendor = vendorById(order.vendorId)!;
+  const openSupport = useChats((s) => s.openSupport);
+  const [sealPhoto, setSealPhoto] = useState<string>();
+  const [unwell, setUnwell] = useState(false);
+
+  /** A photo of the broken seal for the safety team — the camera on phones, a file on the web. */
+  const addSealPhoto = async () => {
+    const camera = Platform.OS !== 'web' && (await ImagePicker.requestCameraPermissionsAsync()).granted;
+    const res = camera
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.5 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5 });
+    if (!res.canceled && res.assets[0]) {
+      setSealPhoto(res.assets[0].uri);
+      toast('Photo added to your report', '📸');
+    }
+  };
   return (
     <Animated.View entering={FadeInDown.duration(220)}>
       <Card style={{ gap: 12, borderColor: t.success, borderWidth: 1.5 }}>
@@ -510,12 +528,41 @@ function RefundCard({ order }: { order: Order }) {
             </Text>
           </View>
         ))}
+        {sealPhoto && (
+          <View style={styles.inline}>
+            <Photo id={sealPhoto} requestWidth={128} width={64} height={64} radius={10} />
+            <Text variant="small" color="textMuted" style={{ flex: 1 }}>
+              Seal photo added — the safety team sees it with your report.
+            </Text>
+          </View>
+        )}
         <View style={[styles.inline, { flexWrap: 'wrap', gap: 8 }]}>
-          <Button title="Add a photo of the seal" icon="camera" size="sm" variant="secondary" onPress={() => toast('Photo added to your report', '📸')} />
-          <Button title="I feel unwell" icon="medkit" size="sm" variant="inverse" onPress={() => toast('Connecting you to the campus clinic now', '🏥')} />
+          <Button title={sealPhoto ? 'Replace the photo' : 'Add a photo of the seal'} icon="camera" size="sm" variant="secondary" onPress={addSealPhoto} />
+          <Button title="I feel unwell" icon="medkit" size="sm" variant="inverse" onPress={() => setUnwell(true)} />
           <Button title="Order again" icon="refresh" size="sm" variant="ghost" onPress={() => router.replace(`/vendor/${vendor.id}`)} />
         </View>
       </Card>
+      <ActionSheet
+        visible={unwell}
+        onClose={() => setUnwell(false)}
+        header={
+          <View style={{ gap: 2, paddingBottom: 4 }}>
+            <Text variant="h3">Get help now</Text>
+            <Text variant="small" color="textMuted">
+              If it’s serious — trouble breathing, swelling, fainting — call 112 straight away.
+            </Text>
+          </View>
+        }
+        actions={[
+          { icon: 'call', label: 'Call 112', detail: 'Nigeria’s emergency number', danger: true, onPress: () => Linking.openURL('tel:112') },
+          {
+            icon: 'chatbubbles-outline',
+            label: 'Chat with support now',
+            detail: 'They’ll stay with you and pass details to the campus clinic',
+            onPress: () => router.push(`/chat/${openSupport(`feeling unwell after order ${order.id}`)}`),
+          },
+        ]}
+      />
     </Animated.View>
   );
 }

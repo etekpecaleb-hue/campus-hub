@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { shareLink } from '@/components/share-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -11,6 +12,8 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { people, peopleYouMayKnow, phoneContacts } from '@/data/chat';
+import { me } from '@/data/user';
+import { inviteLink } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -121,7 +124,20 @@ export function ContactsView({ onMessage, query, header }: { onMessage: (personI
               {c.phone}
             </Text>
           </View>
-          <Button title="Invite" size="sm" variant="secondary" icon="share-outline" onPress={() => toast(`Invite sent to ${c.name} by SMS`, '💌')} />
+          <Button
+            title="Invite"
+            size="sm"
+            variant="secondary"
+            icon="share-outline"
+            // The share sheet lets you pick SMS or WhatsApp; numbers stay on your phone.
+            onPress={() =>
+              shareLink({
+                title: 'Join me on Campus Hub',
+                text: `Hey ${c.name.replace(/[^\p{L} ]/gu, '').trim().split(' ')[0]}! I’m on Campus Hub — RSU’s app for food, deliveries, chats and past questions. Join me:`,
+                url: inviteLink(me.id),
+              })
+            }
+          />
         </View>
       ))}
     </ScrollView>

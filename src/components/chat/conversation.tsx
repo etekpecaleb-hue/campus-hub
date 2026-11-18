@@ -70,6 +70,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const react = useChats((s) => s.react);
   const blockedMap = useChats((s) => s.blocked);
   const toggleBlock = useChats((s) => s.toggleBlock);
+  const openDm = useChats((s) => s.openDm);
   const starMessage = useChats((s) => s.starMessage);
   const pinMessage = useChats((s) => s.pinMessage);
   const editMessage = useChats((s) => s.editMessage);
@@ -345,7 +346,12 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
           <Text variant="small" color="textMuted" style={{ flex: 1 }}>
             Only community admins can post in Announcements.
           </Text>
-          <Tap onPress={() => toast('Message the admins from the community page', '📣')}>
+          <Tap
+            onPress={() => {
+              const admin = community?.admins[0];
+              if (admin) router.push(`/chat/${openDm(admin)}`);
+            }}
+            accessibilityRole="button">
             <Text variant="smallStrong" color="primary">
               Message admins
             </Text>

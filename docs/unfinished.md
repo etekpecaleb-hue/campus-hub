@@ -24,20 +24,20 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 ## Feed
 
 - [x] Comments: open, read, write, like and reply (`post-card.tsx` ×2, "View all comments")
-- [ ] Story reactions go to the person's DM (`stories.tsx`)
+- [x] Story replies and reactions go to the person's DM (typing pauses the story) (`stories.tsx`)
 
 ## Chats
 
 - [x] The message box stays above the keyboard on phones
 - [ ] Voice and video call screens (conversation header, chat info for people and groups, order runner call)
 - [ ] Search inside a chat (chat info for people and groups)
-- [ ] Profile photo full screen (`chat-info.tsx`)
+- [x] Profile photo full screen (`chat-info.tsx`)
 - [ ] Add members, group admin settings, invite link (`chat-info.tsx`)
-- [ ] Report a person or group with reasons (`chat-info.tsx`)
-- [ ] Message the admins of an announcement channel (`conversation.tsx`)
+- [x] Report a person or group with reasons (`chat-info.tsx`)
+- [x] Message the admins of an announcement channel (`conversation.tsx`)
 - [ ] Create a community (`communities.tsx`)
 - [x] Mute or unmute every chat in a community (`communities.tsx`)
-- [ ] Invite a contact by SMS (`contacts.tsx`)
+- [x] Invite a contact — the share sheet offers SMS and WhatsApp (`contacts.tsx`)
 
 ## Profile
 
@@ -49,8 +49,8 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 - [x] Support chat ×2 (`order/[id].tsx`)
 - [x] Chat with any runner, not only Emeka (`order/[id].tsx`)
-- [ ] Add a photo to a problem report (`order/[id].tsx`)
-- [ ] Campus clinic contact (`order/[id].tsx`)
+- [x] Add a photo to a problem report (`order/[id].tsx`)
+- [x] "I feel unwell": call 112 or chat with support, who pass details to the clinic (`order/[id].tsx`)
 
 ## Events and tickets
 
