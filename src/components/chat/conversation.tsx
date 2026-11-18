@@ -16,6 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusCamera } from '@/components/camera/campus-camera';
+import { callFor } from '@/components/call/call-host';
 import { ChatAvatar, chatTitle, formatChatTime, messageSummary, StatusTicks } from '@/components/chat/chat-list';
 import { ChatPicker } from '@/components/chat/chat-picker';
 import { BookCover } from '@/components/library/book-cover';
@@ -36,6 +37,7 @@ import { vendorById } from '@/data/vendors';
 import { useNow } from '@/hooks/use-now';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
+import { useCall, type CallKind } from '@/store/calls';
 import { useChats, type Message } from '@/store/chats';
 import { useOrders } from '@/store/orders';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
@@ -71,6 +73,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const blockedMap = useChats((s) => s.blocked);
   const toggleBlock = useChats((s) => s.toggleBlock);
   const openDm = useChats((s) => s.openDm);
+  const startCall = useCall((s) => s.start);
   const starMessage = useChats((s) => s.starMessage);
   const pinMessage = useChats((s) => s.pinMessage);
   const editMessage = useChats((s) => s.editMessage);
@@ -103,6 +106,10 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
 
   const community = chat.communityId ? communityById(chat.communityId) : undefined;
   const isAnnouncements = chat.kind === 'announcement';
+  const call = (kind: CallKind) => {
+    if (chat.personId && blockedMap[chat.personId]) return toast(`Unblock ${firstName(chat.personId)} to call`, '🚫');
+    startCall(callFor(chat, kind));
+  };
   const pending = messages.filter((msg) => msg.status === 'pending').length;
   const subtitle = typing
     ? `${firstName(typing)} is typing…`
@@ -234,12 +241,17 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             </Text>
           </View>
         </Tap>
-        <Tap onPress={() => toast('Video calls come later — voice notes work even on 2G', '📹')} style={styles.headerBtn} accessibilityLabel="Video call">
-          <Icon name="videocam-outline" size={22} />
-        </Tap>
-        <Tap onPress={() => toast('Voice calls come later — voice notes work even on 2G', '📞')} style={styles.headerBtn} accessibilityLabel="Voice call">
-          <Icon name="call-outline" size={20} />
-        </Tap>
+        {/* Nobody calls an announcements channel; a blocked person can't be called. */}
+        {!isAnnouncements && (
+          <>
+            <Tap onPress={() => call('video')} style={styles.headerBtn} accessibilityLabel="Video call">
+              <Icon name="videocam-outline" size={22} />
+            </Tap>
+            <Tap onPress={() => call('voice')} style={styles.headerBtn} accessibilityLabel="Voice call">
+              <Icon name="call-outline" size={20} />
+            </Tap>
+          </>
+        )}
         <Tap
           onPress={() => {
             setOnline(!online);

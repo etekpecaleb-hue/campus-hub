@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CallHost } from '@/components/call/call-host';
 import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
 import { describeDrift, useClockSync } from '@/lib/clock';
@@ -65,6 +66,7 @@ export default function RootLayout() {
             <Stack.Screen name="order/[id]" options={{ gestureEnabled: false }} />
             <Stack.Screen name="orders" />
           </Stack>
+          <CallHost />
           <ToastHost />
         </AppShell>
       </ThemeProvider>

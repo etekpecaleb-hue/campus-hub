@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { callFor } from '@/components/call/call-host';
 import { ChatAvatar, chatTitle } from '@/components/chat/chat-list';
 import { BookCover } from '@/components/library/book-cover';
 import { ReportSheet } from '@/components/report-sheet';
@@ -21,6 +22,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { abouts, communityById, firstName, groupDetails, groupMembers, groupsInCommon, people, personName, phoneContactFor } from '@/data/chat';
 import { docById } from '@/data/library';
 import { inviteLink, profileLink } from '@/lib/share';
+import { useCall } from '@/store/calls';
 import { useChats, type Chat } from '@/store/chats';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -78,6 +80,7 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
   const common = groupsInCommon(personId).filter((id) => allChats.some((c) => c.id === id));
   const name = firstName(personId);
   const student = !person?.badge;
+  const startCall = useCall((s) => s.start);
   const photo = chat.photo ?? person?.avatar;
   const [viewing, setViewing] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -108,8 +111,8 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
 
       <ActionRow
         actions={[
-          { icon: 'call-outline', label: 'Audio', onPress: () => toast('Voice calls come later — voice notes work on 2G', '📞') },
-          { icon: 'videocam-outline', label: 'Video', onPress: () => toast('Video calls come later', '📹') },
+          { icon: 'call-outline', label: 'Audio', onPress: () => (blocked ? toast(`Unblock ${name} to call`, '🚫') : startCall(callFor(chat, 'voice'))) },
+          { icon: 'videocam-outline', label: 'Video', onPress: () => (blocked ? toast(`Unblock ${name} to call`, '🚫') : startCall(callFor(chat, 'video'))) },
           { icon: 'search-outline', label: 'Search', onPress: () => toast('Search inside this chat', '🔎') },
           {
             icon: 'share-social-outline',
@@ -222,6 +225,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
   const members = groupMembers[chat.id] ?? [...(community?.admins ?? []).map((personId) => ({ personId, admin: true })), { personId: 'me' }];
   const [query, setQuery] = useState('');
   const [reporting, setReporting] = useState(false);
+  const startCall = useCall((s) => s.start);
   const shown = members.filter((m) => !query || personName(m.personId).toLowerCase().includes(query.toLowerCase()));
 
   return (
@@ -250,8 +254,8 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
 
       <ActionRow
         actions={[
-          { icon: 'call-outline', label: 'Audio', onPress: () => toast('Group voice calls come later', '📞') },
-          { icon: 'videocam-outline', label: 'Video', onPress: () => toast('Group video calls come later', '📹') },
+          { icon: 'call-outline', label: 'Audio', onPress: () => startCall(callFor(chat, 'voice')) },
+          { icon: 'videocam-outline', label: 'Video', onPress: () => startCall(callFor(chat, 'video')) },
           ...(announcements ? [] : [{ icon: 'person-add-outline' as IconName, label: 'Add', onPress: () => toast('Pick people from your contacts to add', '➕') }]),
           { icon: 'search-outline', label: 'Search', onPress: () => toast('Search inside this group', '🔎') },
         ]}

@@ -199,6 +199,8 @@ type ChatState = {
   updateChat: (chatId: string, patch: Partial<Chat>) => void;
   toggleBlock: (personId: string) => void;
   clearChat: (chatId: string) => void;
+  /** Logs an ended call in the chat, like WhatsApp ("📞 Voice call · 2:14"). */
+  logCall: (chatId: string, text: string) => void;
   deleteChat: (chatId: string) => void;
   /** Undo for deleteChat: puts the chat back where it was. */
   restoreChat: (chat: Chat, index: number) => void;
@@ -369,6 +371,7 @@ export const useChats = create<ChatState>((set, get) => {
         return { messages: { ...s.messages, [chatId]: [...list.slice(0, index), message, ...list.slice(index)] } };
       }),
     toggleBlock: (personId) => set((s) => ({ blocked: { ...s.blocked, [personId]: !s.blocked[personId] } })),
+    logCall: (chatId, text) => push(chatId, { id: mid(), from: 'system', kind: 'system', text, at: Date.now() }, false),
     clearChat: (chatId) =>
       set((s) => ({ messages: { ...s.messages, [chatId]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'Chat cleared' }] } })),
     deleteChat: (chatId) => set((s) => ({ chats: s.chats.filter((c) => c.id !== chatId) })),

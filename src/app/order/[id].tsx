@@ -27,6 +27,7 @@ import { me } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
+import { useCall } from '@/store/calls';
 import { useChats } from '@/store/chats';
 import { FLOW, STATUS_COPY, useOrders, type Order } from '@/store/orders';
 import { useSettings } from '@/store/settings';
@@ -343,6 +344,7 @@ function etaLabel(order: Order) {
 
 function RunnerCard({ runner }: { runner: RunnerProfile }) {
   const openDm = useChats((s) => s.openDm);
+  const startCall = useCall((s) => s.start);
   return (
     <Animated.View entering={FadeInDown.duration(220)} layout={LinearTransition}>
       <Card style={styles.riderCard}>
@@ -362,7 +364,11 @@ function RunnerCard({ runner }: { runner: RunnerProfile }) {
           label="Message runner"
           onPress={() => router.push(`/chat/${openDm(runner.id)}`)}
         />
-        <CircleButton icon="call-outline" label="Call runner" onPress={() => toast('Calling through a masked number', '📞')} />
+        <CircleButton
+          icon="call-outline"
+          label="Call runner"
+          onPress={() => startCall({ kind: 'voice', title: runner.name, photo: runner.photo, initials: runner.initials, masked: true, willAnswer: true })}
+        />
       </Card>
     </Animated.View>
   );

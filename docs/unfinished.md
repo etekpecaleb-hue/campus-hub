@@ -29,7 +29,7 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 ## Chats
 
 - [x] The message box stays above the keyboard on phones
-- [ ] Voice and video call screens (conversation header, chat info for people and groups, order runner call)
+- [x] Voice and video call screens (conversation header, chat info for people and groups, order runner call)
 - [ ] Search inside a chat (chat info for people and groups)
 - [x] Profile photo full screen (`chat-info.tsx`)
 - [ ] Add members, group admin settings, invite link (`chat-info.tsx`)
