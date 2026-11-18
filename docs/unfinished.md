@@ -61,8 +61,8 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Library
 
-- [ ] Downloads for offline reading (`library.tsx`)
-- [ ] Upload a document (`library.tsx`)
+- [x] Downloads for offline reading (`library.tsx`)
+- [x] Upload a document (and scanned pages) for review (`library.tsx`)
 
 ## Vendor portal
 

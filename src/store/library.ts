@@ -1,7 +1,21 @@
 import { create } from 'zustand';
 
-import { FREE_DOWNLOADS_PER_MONTH } from '@/data/library';
+import { FREE_DOWNLOADS_PER_MONTH, type DocType } from '@/data/library';
 import { useSettings } from '@/store/settings';
+
+/** Something you shared — a file or scanned pages — waiting for your class rep or department to check it. */
+export type Upload = {
+  id: string;
+  title: string;
+  course: string;
+  type: DocType;
+  /** Device timestamp. */
+  at: number;
+  source: 'file' | 'scan';
+  pages?: number;
+  sizeMB?: number;
+  status: 'review' | 'live';
+};
 
 type LibraryState = {
   downloaded: Record<string, boolean>;
@@ -12,9 +26,15 @@ type LibraryState = {
   /** Returns false when the Free plan's monthly quota is used up. */
   download: (docId: string) => boolean;
   remove: (docId: string) => void;
+  /** Undo for remove: puts a download back without counting it against the month. */
+  restore: (docId: string) => void;
   toggleSave: (docId: string) => void;
   setProgress: (docId: string, value: number) => void;
+  uploads: Upload[];
+  addUpload: (upload: Omit<Upload, 'id' | 'at' | 'status'>) => void;
 };
+
+let seq = 0;
 
 export const useLibrary = create<LibraryState>((set, get) => ({
   downloaded: { 'csc305-notes': true, 'gst301-text': true },
@@ -30,6 +50,9 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     return true;
   },
   remove: (docId) => set((s) => ({ downloaded: { ...s.downloaded, [docId]: false } })),
+  restore: (docId) => set((s) => ({ downloaded: { ...s.downloaded, [docId]: true } })),
   toggleSave: (docId) => set((s) => ({ saved: { ...s.saved, [docId]: !s.saved[docId] } })),
   setProgress: (docId, value) => set((s) => ({ progress: { ...s.progress, [docId]: Math.max(s.progress[docId] ?? 0, value) } })),
+  uploads: [],
+  addUpload: (upload) => set((s) => ({ uploads: [{ ...upload, id: `up-${Date.now().toString(36)}${(seq++).toString(36)}`, at: Date.now(), status: 'review' }, ...s.uploads] })),
 }));

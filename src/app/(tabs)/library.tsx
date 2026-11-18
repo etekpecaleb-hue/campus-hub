@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -6,6 +7,9 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BookCover } from '@/components/library/book-cover';
 import { BookTile } from '@/components/library/book-tile';
+import { DownloadsSheet } from '@/components/library/downloads-sheet';
+import { UploadSheet } from '@/components/library/upload-sheet';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -34,6 +38,7 @@ export default function LibraryScreen() {
   const [course, setCourse] = useState<string | null>(null);
   const progress = useLibrary((s) => s.progress);
   const downloaded = useLibrary((s) => s.downloaded);
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
   const filtering = !!query.trim() || type !== 'All' || !!course;
 
   const results = useMemo(() => {
@@ -225,11 +230,12 @@ export default function LibraryScreen() {
             Past questions, notes & textbooks
           </Text>
         </View>
-        <CircleButton icon="cloud-download-outline" label="Your downloads" onPress={() => toast(`${downloaded.length} files saved for offline reading`, '📥')} />
+        <CircleButton icon="cloud-download-outline" label="Your downloads" onPress={() => setDownloadsOpen(true)} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 26, paddingBottom: bottomSpace }} showsVerticalScrollIndicator={false}>
         {content}
       </ScrollView>
+      {downloadsOpen && <DownloadsSheet onClose={() => setDownloadsOpen(false)} />}
     </Screen>
   );
 }
@@ -288,6 +294,32 @@ function Hero({ query, setQuery }: { query: string; setQuery: (q: string) => voi
 function UploadCard() {
   const t = useTheme();
   const [scanning, setScanning] = useState(false);
+  // What's being shared: a picked file, or pages from the scanner.
+  const [sharing, setSharing] = useState<{ file?: { name: string; sizeMB?: number }; pages?: number; title?: string } | null>(null);
+  const uploads = useLibrary((s) => s.uploads);
+
+  const pickFile = async () => {
+    const res = await DocumentPicker.getDocumentAsync({
+      type: [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'image/*',
+      ],
+      copyToCacheDirectory: true,
+    });
+    const asset = res.canceled ? undefined : res.assets[0];
+    if (!asset) return;
+    const sizeMB = asset.size ? asset.size / 1_048_576 : undefined;
+    if (sizeMB && sizeMB > MAX_UPLOAD_MB) {
+      toast(`That file is over ${MAX_UPLOAD_MB} MB — compress it or split it first`, '📦');
+      return;
+    }
+    setSharing({ file: { name: asset.name, sizeMB } });
+  };
+
   return (
     <View style={[styles.upload, { borderColor: t.primary, backgroundColor: t.primarySoft }]}>
       <Text variant="title">Share your notes, earn on Campus Hub 💸</Text>
@@ -297,21 +329,46 @@ function UploadCard() {
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Button title="Scan notes" icon="scan" variant="brand" size="sm" onPress={() => setScanning(true)} />
-        <Button title="Upload a document" icon="cloud-upload-outline" variant="secondary" size="sm" onPress={() => toast('Uploads are compressed and checked before going live', '📤')} />
+        <Button title="Upload a document" icon="cloud-upload-outline" variant="secondary" size="sm" onPress={pickFile} />
       </View>
+      {uploads.length > 0 && (
+        <View style={{ gap: 10, marginTop: 4 }}>
+          <Text variant="caption" color="textMuted">
+            Your uploads
+          </Text>
+          {uploads.map((u) => (
+            <View key={u.id} style={styles.uploadRow}>
+              <Icon name={u.source === 'scan' ? 'scan' : 'document-text-outline'} size={20} color="primary" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>
+                  {u.title}
+                </Text>
+                <Text variant="small" color="textMuted" numberOfLines={1}>
+                  {u.course} · {u.type}
+                  {u.pages ? ` · ${u.pages} page${u.pages === 1 ? '' : 's'}` : ''}
+                </Text>
+              </View>
+              <Badge label={u.status === 'live' ? 'Live' : 'In review'} tone={u.status === 'live' ? 'success' : 'warning'} />
+            </View>
+          ))}
+        </View>
+      )}
       <CampusCamera
         visible={scanning}
         purpose="scan"
         onClose={() => setScanning(false)}
         onDone={(capture) => {
           setScanning(false);
-          const pages = capture.pages?.length ?? 1;
-          toast(`Saved ${pages} page${pages === 1 ? '' : 's'} as “${capture.caption || 'Scanned notes'}.pdf” — sent for your class rep to verify`, '📄');
+          setSharing({ pages: capture.pages?.length ?? 1, title: capture.caption });
         }}
       />
+      {sharing && <UploadSheet file={sharing.file} pages={sharing.pages} initialTitle={sharing.title} onClose={() => setSharing(null)} />}
     </View>
   );
 }
+
+/** Bigger files are slow and costly to download on campus data. */
+const MAX_UPLOAD_MB = 25;
 
 function Block({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -347,5 +404,6 @@ const styles = StyleSheet.create({
   twoCol: { flexDirection: 'row', gap: 28 },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   upload: { borderRadius: radius.xl, borderWidth: 1, borderStyle: 'dashed', padding: 16, gap: 8, marginTop: 6 },
+  uploadRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 32 },
 });
