@@ -27,6 +27,7 @@ import { naira } from '@/lib/format';
 import { MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, quote } from '@/lib/pricing';
 import { useCart, useCartDetails, useCarts } from '@/store/cart';
 import { useOrders, type PaymentMethod, type RunnerChoice } from '@/store/orders';
+import { usePayments } from '@/store/payments';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -52,7 +53,8 @@ export default function CheckoutScreen() {
   const [fulfillment, setFulfillment] = useState<Fulfillment>(vendor?.fulfillment.includes('delivery') ? 'delivery' : 'pickup');
   const [dropSpot, setDropSpot] = useState(me.defaultDropSpot);
   const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : live && !live.open ? `When they open · ${live.opensAt}` : 'ASAP');
-  const [payment, setPayment] = useState<PaymentMethod>('card');
+  // Starts on what you picked in Profile → Payment methods.
+  const [payment, setPayment] = useState<PaymentMethod>(() => usePayments.getState().preferred);
   const [runnerChoice, setRunnerChoice] = useState<RunnerChoice>('auto');
   const [note, setNote] = useState('');
   const [stage, setStage] = useState<PayStage>('idle');

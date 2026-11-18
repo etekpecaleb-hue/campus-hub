@@ -10,8 +10,7 @@ import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { photos } from '@/data/photos';
-import { me } from '@/data/user';
+import { initialsOf, useProfile } from '@/store/profile';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -25,6 +24,9 @@ const QUICK: { icon: IconName; label: string; hint?: string; href?: Href }[] = [
 export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) => void }) {
   const t = useTheme();
   const [text, setText] = useState('');
+  const myPhoto = useProfile((s) => s.photo);
+  const firstName = useProfile((s) => s.firstName);
+  const initials = useProfile((s) => initialsOf(s.firstName, s.lastName));
   const [camera, setCamera] = useState(false);
   const [photo, setPhoto] = useState<Capture>();
 
@@ -39,12 +41,12 @@ export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) =
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
       <View style={styles.row}>
-        <Avatar photo={photos.tobi} initials={me.initials} size={44} />
+        <Avatar photo={myPhoto} initials={initials} size={44} />
         <TextInput
           value={text}
           onChangeText={setText}
           multiline
-          placeholder={`What’s happening on campus, ${me.firstName}?`}
+          placeholder={`What’s happening on campus, ${firstName}?`}
           placeholderTextColor={t.textFaint}
           style={[styles.input, { color: t.text }]}
         />

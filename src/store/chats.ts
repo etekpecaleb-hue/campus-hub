@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import type { FilterId } from '@/components/ui/photo-filters';
 
 import { communityById, people, type CommunityGroup } from '@/data/chat';
+import { runnerById } from '@/data/runners';
+import { useProfile } from '@/store/profile';
 import { photos } from '@/data/photos';
 
 export type MessageStatus = 'pending' | 'sent' | 'delivered' | 'read';
@@ -158,7 +160,10 @@ const REPLIES: Record<string, string[]> = {
   chidi: ['Bet. Jollof Stack is winning this 🚀'],
   zainab: ['I can drop it at Amina Hall by 5 😊'],
   emeka: ['On my way 🛵'],
+  support: ['Thanks — I’m checking with the vendor and runner now. Hold on a moment 🙏🏾', 'Got it. I’ve flagged it and you’ll hear back within 10 minutes.'],
 };
+/** Any runner without lines of their own. */
+const RUNNER_REPLIES = ['On my way 🛵', 'At the vendor now — your bag is being sealed', 'Almost there, 2 minutes!'];
 
 type NewMessage = Omit<Message, 'id' | 'at' | 'from' | 'status'>;
 
@@ -174,6 +179,8 @@ type ChatState = {
   markRead: (chatId: string) => void;
   setOnline: (online: boolean) => void;
   openDm: (personId: string) => string;
+  /** The Campus Hub Support chat; `about` ("order CH-2291", "a payment") starts it with context. */
+  openSupport: (about?: string) => string;
   joinGroup: (communityId: string, group: CommunityGroup) => string;
   joinCommunity: (communityId: string) => void;
   react: (chatId: string, messageId: string, emoji: string) => void;
@@ -225,7 +232,7 @@ export const useChats = create<ChatState>((set, get) => {
     if (chat?.kind !== 'dm' || !chat.personId) return;
     const personId = chat.personId;
     setTimeout(() => setStatus(chatId, ids, 'read'), 1800);
-    const replies = REPLIES[personId];
+    const replies = REPLIES[personId] ?? (runnerById(personId) ? RUNNER_REPLIES : undefined);
     if (!replies?.length) return;
     setTimeout(() => set((s) => ({ typing: { ...s.typing, [chatId]: personId } })), 2200);
     setTimeout(() => {
@@ -277,6 +284,19 @@ export const useChats = create<ChatState>((set, get) => {
         messages: { ...s.messages, [chat.id]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'Messages queue offline and send when you’re back online.' }] },
       }));
       return chat.id;
+    },
+
+    openSupport: (about) => {
+      const chatId = get().openDm('support');
+      const name = useProfile.getState().firstName;
+      const greeting = about
+        ? `Hi ${name} 👋🏾 I’m Ada from Campus Hub Support. What’s happening with ${about}?`
+        : `Hi ${name} 👋🏾 I’m Ada from Campus Hub Support. How can we help today?`;
+      // Greet once per topic: opening support again for the same order doesn't repeat it.
+      if (!get().messages[chatId]?.some((m) => m.from === 'support' && m.text === greeting)) {
+        push(chatId, { id: mid(), from: 'support', kind: 'text', text: greeting, at: Date.now() }, false);
+      }
+      return chatId;
     },
 
     joinGroup: (communityId, group) => {

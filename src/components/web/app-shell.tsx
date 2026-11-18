@@ -23,6 +23,7 @@ import { useCarts } from '@/store/cart';
 import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder, useOrders } from '@/store/orders';
+import { initialsOf, useProfile } from '@/store/profile';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -97,6 +98,7 @@ function Sidebar() {
   const active = useActiveOrder();
   const plan = useSettings((s) => s.plan);
   const saved = useOrders((s) => s.orders.reduce((n, o) => n + o.quote.savings, 0));
+  const profile = useProfile();
   const unreadChats = useUnreadChats();
   const setSidebar = useSettings((s) => s.setSidebar);
 
@@ -216,11 +218,11 @@ function Sidebar() {
           ))}
         <View style={[styles.inline, { gap: 10 }, !expanded && { flexDirection: 'column' }]}>
           <Tap onPress={() => router.navigate('/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel="Your profile">
-            <Avatar initials={me.initials} size={36} />
+            <Avatar photo={profile.photo} initials={initialsOf(profile.firstName, profile.lastName)} size={36} />
             {expanded && (
               <View style={{ flex: 1 }}>
                 <Text variant="smallStrong" numberOfLines={1}>
-                  {me.firstName} {me.lastName}
+                  {profile.firstName} {profile.lastName}
                 </Text>
                 <Text variant="small" color="textMuted" style={{ fontSize: 12 }} numberOfLines={1}>
                   {me.department} · {me.level}
@@ -250,7 +252,8 @@ function TopBar() {
   const unread = useUnreadNotifications();
   const pathname = usePathname();
   const [query, setQuery] = useState('');
-  const hostel = placeById(me.hostelPlaceId);
+  const hostel = placeById(useProfile((s) => s.hostelPlaceId));
+  const room = useProfile((s) => s.room);
 
   const submit = () => {
     const q = query.trim();
@@ -284,7 +287,7 @@ function TopBar() {
           <Icon name="location" size={14} color="primary" />
           <Text variant="smallStrong">{hostel.name}</Text>
           <Text variant="small" color="textMuted">
-            · {me.room}
+            · {room}
           </Text>
         </View>
       )}

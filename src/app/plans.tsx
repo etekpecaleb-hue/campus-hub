@@ -23,6 +23,7 @@ import { COMPARISON, FAQ, monthlyCost, planInfo, planPrice, PLANS, type Billing,
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
 import { useOrders, type PaymentMethod } from '@/store/orders';
+import { usePayments } from '@/store/payments';
 import { PLAN_LABEL, useSettings, type Plan } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -294,7 +295,8 @@ function PlanCheckout({ target, billing, onClose }: { target: PlanInfo; billing:
   const current = useSettings((s) => s.plan);
   const setPlan = useSettings((s) => s.setPlan);
   const savedSoFar = useOrders((s) => s.orders.reduce((n, o) => n + o.quote.savings, 0));
-  const [payment, setPayment] = useState<PaymentMethod>('card');
+  // Starts on what you picked in Profile → Payment methods.
+  const [payment, setPayment] = useState<PaymentMethod>(() => usePayments.getState().preferred);
   const [stage, setStage] = useState<PayStage>('idle');
   const amount = planPrice(target, billing);
   const downgrade = target.key === 'free';

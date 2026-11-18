@@ -1,10 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { PlanCard } from '@/components/plans/plan-card';
+import { EditProfileSheet } from '@/components/profile/edit-profile-sheet';
+import { PaymentMethodsSheet } from '@/components/profile/payment-methods-sheet';
+import { SafetySheet } from '@/components/profile/safety-sheet';
 import { shareLink } from '@/components/share-sheet';
 import { THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { Avatar } from '@/components/ui/avatar';
@@ -31,6 +34,7 @@ import { profileLink } from '@/lib/share';
 import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
 import { useSession } from '@/store/session';
+import { initialsOf, useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -58,6 +62,8 @@ export default function MeScreen() {
 function ProfileHeader() {
   const t = useTheme();
   const { isDesktop } = useLayout();
+  const profile = useProfile();
+  const [editing, setEditing] = useState(false);
   const orders = useOrders((s) => s.orders);
   const saved = orders.reduce((n, o) => n + o.quote.savings, 0);
   const coverH = isDesktop ? 200 : 140;
@@ -80,21 +86,22 @@ function ProfileHeader() {
       </Photo>
       <View style={[styles.profileBody, { paddingHorizontal: isDesktop ? 28 : 16 }]}>
         <View style={[styles.avatarWrap, { marginTop: -avatar / 2 }]}>
-          <Avatar photo={photos.tobi} initials={me.initials} size={avatar} ring />
+          <Avatar photo={profile.photo} initials={initialsOf(profile.firstName, profile.lastName)} size={avatar} ring />
         </View>
         <View style={[styles.identity, isDesktop && styles.identityDesk]}>
           <View style={{ flex: 1, gap: 6 }}>
             <View style={styles.inline}>
               <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 32 : 26, color: t.text }}>
-                {me.firstName} {me.lastName}
+                {profile.firstName} {profile.lastName}
               </Text>
               <Icon name="shield-checkmark" size={20} tint={t.primary} />
             </View>
             <Text color="textMuted">
-              @tobi.dev · {me.department} · {me.level} · {placeById(me.hostelPlaceId).name}
+              @tobi.dev · {me.department} · {me.level} · {placeById(profile.hostelPlaceId).name}
             </Text>
+            {!!profile.bio && <Text>{profile.bio}</Text>}
             <View style={[styles.inline, { flexWrap: 'wrap', gap: 6 }]}>
-              {me.interests.map((i) => (
+              {profile.interests.map((i) => (
                 <View key={i} style={[styles.interest, { backgroundColor: t.primarySoft }]}>
                   <Text variant="smallStrong" color="primary" style={{ fontSize: 12 }}>
                     #{i}
@@ -104,8 +111,8 @@ function ProfileHeader() {
             </View>
           </View>
           <View style={[styles.inline, { gap: 8 }]}>
-            <Button title="Edit profile" icon="create-outline" size="sm" variant="secondary" onPress={() => toast('Editing your name, photo and hostel arrives with real accounts', '✏️')} />
-            <Button title="Share" icon="share-social-outline" size="sm" variant="brand" onPress={() => shareLink({ title: `${me.firstName} ${me.lastName} on Campus Hub`, text: `Find me on Campus Hub — ${me.department}, ${me.level}`, url: profileLink(me.id) })} />
+            <Button title="Edit profile" icon="create-outline" size="sm" variant="secondary" onPress={() => setEditing(true)} />
+            <Button title="Share" icon="share-social-outline" size="sm" variant="brand" onPress={() => shareLink({ title: `${profile.firstName} ${profile.lastName} on Campus Hub`, text: `Find me on Campus Hub — ${me.department}, ${me.level}`, url: profileLink(me.id) })} />
           </View>
         </View>
         <View style={[styles.stats, { borderColor: t.border }]}>
@@ -116,6 +123,7 @@ function ProfileHeader() {
           <Stat value={naira(saved)} label="Saved" highlight />
         </View>
       </View>
+      {editing && <EditProfileSheet onClose={() => setEditing(false)} />}
     </Animated.View>
   );
 }
@@ -157,6 +165,7 @@ function PlanSection() {
 function SettingsSection() {
   const t = useTheme();
   const { dataSaver, toggleDataSaver } = useSettings();
+  const [sheet, setSheet] = useState<'payments' | 'safety' | null>(null);
   const clock = useClock();
   const now = useNow(30_000);
   const drift = describeDrift(clock.offsetMs);
@@ -196,11 +205,11 @@ function SettingsSection() {
           }}
         />
         <Divider style={{ marginLeft: 60 }} />
-        <MenuRow icon="card-outline" label="Payment methods" detail="Cards, bank transfer, USSD" onPress={() => toast('Saved cards & bank accounts live here', '💳')} />
+        <MenuRow icon="card-outline" label="Payment methods" detail="Cards, bank transfer, USSD" onPress={() => setSheet('payments')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="briefcase-outline" label="Switch to vendor dashboard" detail="Iya Basira’s Kitchen · prototype" onPress={() => router.push('/business')} />
         <Divider style={{ marginLeft: 60 }} />
-        <MenuRow icon="shield-outline" label="Safety & help" detail="Report, block, support" onPress={() => toast('Report, block & support centre', '🛟')} />
+        <MenuRow icon="shield-outline" label="Safety & help" detail="Support chat, report, blocked people" onPress={() => setSheet('safety')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow
           icon="log-out-outline"
@@ -212,6 +221,8 @@ function SettingsSection() {
           }}
         />
       </View>
+      {sheet === 'payments' && <PaymentMethodsSheet onClose={() => setSheet(null)} />}
+      {sheet === 'safety' && <SafetySheet onClose={() => setSheet(null)} />}
     </View>
   );
 }

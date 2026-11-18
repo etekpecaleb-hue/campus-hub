@@ -8,6 +8,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { naira } from '@/lib/format';
 import type { PaymentMethod } from '@/store/orders';
+import { usePayments } from '@/store/payments';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -22,6 +23,10 @@ export const paymentTitle = (key: PaymentMethod) => PAYMENT_OPTIONS.find((p) => 
 /** Card / transfer / USSD radio list used by every checkout (orders, tickets, dues). */
 export function PaymentPicker({ value, onChange }: { value: PaymentMethod; onChange: (key: PaymentMethod) => void }) {
   const t = useTheme();
+  // The card row shows your default saved card (Profile → Payment methods).
+  const cards = usePayments((s) => s.cards);
+  const defaultId = usePayments((s) => s.defaultCardId);
+  const card = cards.find((c) => c.id === defaultId);
   return (
     <Card padded={false}>
       {PAYMENT_OPTIONS.map((p, i) => {
@@ -36,7 +41,7 @@ export function PaymentPicker({ value, onChange }: { value: PaymentMethod; onCha
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{p.title}</Text>
                 <Text variant="small" color="textMuted">
-                  {p.detail}
+                  {p.key === 'card' ? (card ? `${card.brand} •••• ${card.last4}` : 'Enter your card details') : p.detail}
                 </Text>
               </View>
               <View style={[styles.radio, { borderColor: selected ? t.primary : t.border }]}>

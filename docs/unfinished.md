@@ -41,14 +41,14 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Profile
 
-- [ ] Edit profile: name, photo, bio, hostel (`me.tsx`)
-- [ ] Payment methods (`me.tsx`)
-- [ ] Safety & help centre: blocked people, report a problem, safety tips, campus security (`me.tsx`)
+- [x] Edit profile: name, photo, bio, hostel (`me.tsx`)
+- [x] Payment methods (`me.tsx`)
+- [x] Safety & help centre: blocked people, report a problem, safety tips, campus security (`me.tsx`)
 
 ## Orders
 
-- [ ] Support chat ×2 (`order/[id].tsx`)
-- [ ] Chat with any runner, not only Emeka (`order/[id].tsx`)
+- [x] Support chat ×2 (`order/[id].tsx`)
+- [x] Chat with any runner, not only Emeka (`order/[id].tsx`)
 - [ ] Add a photo to a problem report (`order/[id].tsx`)
 - [ ] Campus clinic contact (`order/[id].tsx`)
 

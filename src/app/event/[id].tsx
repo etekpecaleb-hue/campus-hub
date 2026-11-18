@@ -32,6 +32,7 @@ import { fmtTime } from '@/lib/hours';
 import { eventLink } from '@/lib/share';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
+import { usePayments } from '@/store/payments';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -66,7 +67,8 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
 
   const [tierId, setTierId] = useState(event.tiers[0].id);
   const [qty, setQty] = useState(1);
-  const [payment, setPayment] = useState<PaymentMethod>('card');
+  // Starts on what you picked in Profile → Payment methods.
+  const [payment, setPayment] = useState<PaymentMethod>(() => usePayments.getState().preferred);
   const [stage, setStage] = useState<PayStage>('idle');
 
   const mine = tickets.filter((tk) => tk.eventId === event.id);

@@ -1,12 +1,20 @@
 import { authors, type Author } from './feed';
 import { photos } from './photos';
+import { runners } from './runners';
 
 /** Everyone you can chat with: feed authors plus a few people who don't post publicly. */
 export const people: Record<string, Author> = {
   ...authors,
+  // Runners you can message from an order — the chat stays in the app and numbers stay masked.
+  ...Object.fromEntries(
+    runners
+      .filter((r) => !authors[r.id])
+      .map((r): [string, Author] => [r.id, { id: r.id, name: r.name, handle: `@${r.id}.runs`, initials: r.initials, avatar: r.photo, meta: `Campus Runner · ${r.detail}` }]),
+  ),
   dayo: { id: 'dayo', name: 'Dayo Bankole', handle: '@dayo.b', initials: 'DB', meta: 'Roommate · CSC 300L' },
   emeka: { id: 'emeka', name: 'Emeka O.', handle: '@emeka.runs', initials: 'EO', meta: 'Campus Runner · Mech. Eng 300L' },
   fos: { id: 'fos', name: 'Faculty of Science', handle: '@rsu.science', initials: 'FS', badge: 'official', meta: 'Faculty office' },
+  support: { id: 'support', name: 'Campus Hub Support', handle: '@campushub', initials: 'CH', badge: 'official', meta: 'Usually replies in 2 minutes · 7am–11pm' },
 };
 
 export const personName = (id: string) => (id === 'me' ? 'You' : (people[id]?.name ?? 'Someone'));

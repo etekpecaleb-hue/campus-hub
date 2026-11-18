@@ -39,6 +39,7 @@ import { useCart } from '@/store/cart';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useSession } from '@/store/session';
 import { isActive, useActiveOrder, useOrders } from '@/store/orders';
+import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, gradients, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -69,7 +70,8 @@ function HomeMobile() {
   const dataSaver = useSettings((s) => s.dataSaver);
   const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
   const { bottomSpace } = useLayout();
-  const hostel = placeById(me.hostelPlaceId);
+  const firstName = useProfile((s) => s.firstName);
+  const hostel = placeById(useProfile((s) => s.hostelPlaceId));
   const statusOf = useOpenNow();
   const popular = vendors
     .filter((v) => !v.sponsored)
@@ -86,7 +88,7 @@ function HomeMobile() {
             <Text variant="small" color="textMuted">
               {greeting()},
             </Text>
-            <Text variant="h3">{me.firstName} 👋</Text>
+            <Text variant="h3">{firstName} 👋</Text>
           </View>
           <CircleButton
             icon={dataSaver ? 'leaf' : 'leaf-outline'}
@@ -201,7 +203,8 @@ function HomeDesktop() {
   const rail = useRail('home');
   const active = useActiveOrder();
   const plan = useSettings((s) => s.plan);
-  const hostel = placeById(me.hostelPlaceId);
+  const firstName = useProfile((s) => s.firstName);
+  const hostel = placeById(useProfile((s) => s.hostelPlaceId));
   const statusOf = useOpenNow();
   const popular = vendors
     .filter((v) => !v.sponsored)
@@ -270,7 +273,7 @@ function HomeDesktop() {
     <Page>
       <PageHeader
         eyebrow={`${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`}
-        title={`${greeting()}, ${me.firstName} 👋`}
+        title={`${greeting()}, ${firstName} 👋`}
         subtitle={`Here’s what’s happening at ${campus.name} today.`}
       />
       {isWide ? (

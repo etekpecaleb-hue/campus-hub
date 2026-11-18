@@ -6,8 +6,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
-import { photos } from '@/data/photos';
-import { me } from '@/data/user';
+import { initialsOf, useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -20,6 +19,8 @@ export function ProfileButton({ size = 40, hint }: { size?: number; hint?: boole
   const t = useTheme();
   const seen = useSettings((s) => s.profileHintSeen);
   const seeHint = useSettings((s) => s.seeProfileHint);
+  const photo = useProfile((s) => s.photo);
+  const initials = useProfile((s) => initialsOf(s.firstName, s.lastName));
   const open = () => {
     seeHint();
     router.push('/me');
@@ -28,7 +29,7 @@ export function ProfileButton({ size = 40, hint }: { size?: number; hint?: boole
   return (
     <View style={{ zIndex: 20 }}>
       <Tap onPress={open} accessibilityRole="button" accessibilityLabel="Your profile, orders and settings" hitSlop={6}>
-        <Avatar photo={photos.tobi} initials={me.initials} size={size} ring />
+        <Avatar photo={photo} initials={initials} size={size} ring />
       </Tap>
       {hint && !seen && (
         <Animated.View entering={FadeIn.delay(600).duration(220)} style={[styles.hint, { top: size + 10, backgroundColor: t.inverse }]}>

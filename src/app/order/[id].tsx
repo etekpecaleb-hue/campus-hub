@@ -45,6 +45,7 @@ export default function OrderScreen() {
   const assignRunner = useOrders((s) => s.assignRunner);
   const arrive = useOrders((s) => s.arrive);
   const favourites = useSettings((s) => s.favouriteRunners);
+  const openSupport = useChats((s) => s.openSupport);
   const t = useTheme();
   const { isDesktop } = useLayout();
   // The map marker starts at the end once the runner has arrived or the order is finished.
@@ -267,7 +268,7 @@ export default function OrderScreen() {
                 </Text>
               </Tap>
               <View style={{ flex: 1 }} />
-              <Button title="Get help" icon="help-buoy-outline" variant="secondary" size="sm" onPress={() => toast('Support chat opens here', '🛟')} />
+              <Button title="Get help" icon="help-buoy-outline" variant="secondary" size="sm" onPress={() => router.push(`/chat/${openSupport(`order ${order.id}`)}`)} />
             </View>
             <View style={styles.deskCols}>
               <View style={{ flex: 1.35, gap: 20, minWidth: 0 }}>
@@ -301,7 +302,7 @@ export default function OrderScreen() {
         title={`Order ${order.id}`}
         subtitle={vendor.name}
         onBack={goBack}
-        right={<CircleButton icon="help-buoy-outline" label="Get help" onPress={() => toast('Support chat opens here', '🛟')} />}
+        right={<CircleButton icon="help-buoy-outline" label="Get help" onPress={() => router.push(`/chat/${openSupport(`order ${order.id}`)}`)} />}
       />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         {successBanner}
@@ -356,7 +357,7 @@ function RunnerCard({ runner }: { runner: RunnerProfile }) {
         <CircleButton
           icon="chatbubble-ellipses-outline"
           label="Message runner"
-          onPress={() => (runner.id === 'emeka' ? router.push(`/chat/${openDm('emeka')}`) : toast(`Chat with ${runner.name} opens here — numbers stay masked`, '💬'))}
+          onPress={() => router.push(`/chat/${openDm(runner.id)}`)}
         />
         <CircleButton icon="call-outline" label="Call runner" onPress={() => toast('Calling through a masked number', '📞')} />
       </Card>
