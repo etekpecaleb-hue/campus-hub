@@ -199,6 +199,9 @@ type ChatState = {
   updateChat: (chatId: string, patch: Partial<Chat>) => void;
   toggleBlock: (personId: string) => void;
   clearChat: (chatId: string) => void;
+  /** The chat whose in-chat search bar is open (opened from chat info). */
+  searching: string | null;
+  setSearching: (chatId: string | null) => void;
   /** Logs an ended call in the chat, like WhatsApp ("📞 Voice call · 2:14"). */
   logCall: (chatId: string, text: string) => void;
   deleteChat: (chatId: string) => void;
@@ -371,6 +374,8 @@ export const useChats = create<ChatState>((set, get) => {
         return { messages: { ...s.messages, [chatId]: [...list.slice(0, index), message, ...list.slice(index)] } };
       }),
     toggleBlock: (personId) => set((s) => ({ blocked: { ...s.blocked, [personId]: !s.blocked[personId] } })),
+    searching: null,
+    setSearching: (searching) => set({ searching }),
     logCall: (chatId, text) => push(chatId, { id: mid(), from: 'system', kind: 'system', text, at: Date.now() }, false),
     clearChat: (chatId) =>
       set((s) => ({ messages: { ...s.messages, [chatId]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'Chat cleared' }] } })),

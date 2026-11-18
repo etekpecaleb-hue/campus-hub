@@ -81,6 +81,12 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
   const name = firstName(personId);
   const student = !person?.badge;
   const startCall = useCall((s) => s.start);
+  const setSearching = useChats((s) => s.setSearching);
+  // Back in the conversation, the search bar is waiting.
+  const searchChat = () => {
+    setSearching(chat.id);
+    onClose();
+  };
   const photo = chat.photo ?? person?.avatar;
   const [viewing, setViewing] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -113,7 +119,7 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
         actions={[
           { icon: 'call-outline', label: 'Audio', onPress: () => (blocked ? toast(`Unblock ${name} to call`, '🚫') : startCall(callFor(chat, 'voice'))) },
           { icon: 'videocam-outline', label: 'Video', onPress: () => (blocked ? toast(`Unblock ${name} to call`, '🚫') : startCall(callFor(chat, 'video'))) },
-          { icon: 'search-outline', label: 'Search', onPress: () => toast('Search inside this chat', '🔎') },
+          { icon: 'search-outline', label: 'Search', onPress: () => searchChat() },
           {
             icon: 'share-social-outline',
             label: 'Share',
@@ -226,6 +232,11 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [reporting, setReporting] = useState(false);
   const startCall = useCall((s) => s.start);
+  const setSearching = useChats((s) => s.setSearching);
+  const searchChat = () => {
+    setSearching(chat.id);
+    onClose();
+  };
   const shown = members.filter((m) => !query || personName(m.personId).toLowerCase().includes(query.toLowerCase()));
 
   return (
@@ -257,7 +268,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
           { icon: 'call-outline', label: 'Audio', onPress: () => startCall(callFor(chat, 'voice')) },
           { icon: 'videocam-outline', label: 'Video', onPress: () => startCall(callFor(chat, 'video')) },
           ...(announcements ? [] : [{ icon: 'person-add-outline' as IconName, label: 'Add', onPress: () => toast('Pick people from your contacts to add', '➕') }]),
-          { icon: 'search-outline', label: 'Search', onPress: () => toast('Search inside this group', '🔎') },
+          { icon: 'search-outline', label: 'Search', onPress: () => searchChat() },
         ]}
       />
 

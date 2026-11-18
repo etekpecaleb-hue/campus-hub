@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, {
   FadeIn,
@@ -90,11 +90,42 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const [forwarding, setForwarding] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
+  // Search inside the chat: matches are highlighted; the arrows step through them, newest first.
+  const searchOpen = useChats((s) => s.searching === chatId);
+  const setSearching = useChats((s) => s.setSearching);
+  const [query, setQuery] = useState('');
+  const [pick, setPick] = useState<number | null>(null);
+  const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const rowY = useRef<Record<string, number>>({});
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     markRead(chatId);
   }, [chatId, messages.length, markRead]);
+
+  const q = searchOpen ? query.trim().toLowerCase() : '';
+  const matches = q ? messages.filter((m) => !m.deleted && m.kind !== 'system' && (m.text ?? '').toLowerCase().includes(q)) : [];
+  const at = matches.length ? Math.min(pick ?? matches.length - 1, matches.length - 1) : -1;
+  const currentMatch = at >= 0 ? matches[at].id : undefined;
+  const closeSearch = () => {
+    setSearching(null);
+    setQuery('');
+    setPick(null);
+  };
+
+  // Focus the search box once the bar is up (autoFocus gets lost mid-transition).
+  useEffect(() => {
+    if (!searchOpen) return;
+    const timer = setTimeout(() => searchInput.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [searchOpen]);
+
+  // Bring the current match into view (the DOM on the web, where onLayout misses moves).
+  useEffect(() => {
+    if (!currentMatch) return;
+    if (Platform.OS === 'web') document.getElementById(`msg-${currentMatch}`)?.scrollIntoView({ block: 'center' });
+    else scrollRef.current?.scrollTo({ y: Math.max(0, (rowY.current[currentMatch] ?? 0) - 160), animated: true });
+  }, [currentMatch]);
 
   if (!chat) {
     return (
@@ -263,6 +294,40 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         </Tap>
       </View>
 
+      {searchOpen && (
+        <View style={[styles.searchBar, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <Icon name="search" size={16} color="textMuted" />
+          <TextInput
+            ref={searchInput}
+            value={query}
+            onChangeText={(v) => {
+              setQuery(v);
+              setPick(null);
+            }}
+            placeholder="Search this chat"
+            placeholderTextColor={t.textFaint}
+            returnKeyType="search"
+            style={[styles.searchInput, { color: t.text }]}
+          />
+          {!!q && (
+            <Text variant="small" color="textMuted">
+              {matches.length ? `${at + 1} of ${matches.length}` : 'No results'}
+            </Text>
+          )}
+          <Tap onPress={() => setPick(Math.max(0, at - 1))} disabled={at <= 0} hitSlop={6} accessibilityRole="button" accessibilityLabel="Older match">
+            <Icon name="chevron-up" size={20} color={at > 0 ? 'text' : 'textFaint'} />
+          </Tap>
+          <Tap onPress={() => setPick(Math.min(matches.length - 1, at + 1))} disabled={at < 0 || at >= matches.length - 1} hitSlop={6} accessibilityRole="button" accessibilityLabel="Newer match">
+            <Icon name="chevron-down" size={20} color={at >= 0 && at < matches.length - 1 ? 'text' : 'textFaint'} />
+          </Tap>
+          <Tap onPress={closeSearch} hitSlop={6} accessibilityRole="button" accessibilityLabel="Close search">
+            <Text variant="smallStrong" color="primary">
+              Done
+            </Text>
+          </Tap>
+        </View>
+      )}
+
       {!online && (
         <Animated.View entering={FadeInDown} style={[styles.offline, { backgroundColor: t.warningSoft }]}>
           <Icon name="cloud-offline" size={16} color="warning" />
@@ -300,7 +365,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={styles.messages}
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => !searchOpen && scrollRef.current?.scrollToEnd({ animated: true })}
           showsVerticalScrollIndicator={false}>
           {messages.map((msg, i) => {
             const prev = messages[i - 1];
@@ -308,7 +373,12 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             const mine = msg.from === 'me';
             const showSender = chat.kind !== 'dm' && !mine && msg.from !== 'system' && prev?.from !== msg.from;
             return (
-              <View key={msg.id}>
+              <View
+                key={msg.id}
+                nativeID={`msg-${msg.id}`}
+                onLayout={(e) => {
+                  rowY.current[msg.id] = e.nativeEvent.layout.y;
+                }}>
                 {showDay && (
                   <View style={[styles.dayPill, { backgroundColor: t.surface, borderColor: t.border }]}>
                     <Text variant="caption" color="textMuted" style={{ fontSize: 10 }}>
@@ -323,7 +393,15 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
                     </Text>
                   </View>
                 ) : (
-                  <Bubble msg={msg} mine={mine} showSender={showSender} onLongPress={() => setMenuFor(msg)} onDoubleTap={() => !msg.deleted && react(chatId, msg.id, '❤️')} />
+                  <Bubble
+                    msg={msg}
+                    mine={mine}
+                    showSender={showSender}
+                    query={q}
+                    current={msg.id === currentMatch}
+                    onLongPress={() => setMenuFor(msg)}
+                    onDoubleTap={() => !msg.deleted && react(chatId, msg.id, '❤️')}
+                  />
                 )}
               </View>
             );
@@ -535,12 +613,17 @@ function Bubble({
   msg,
   mine,
   showSender,
+  query,
+  current,
   onLongPress,
   onDoubleTap,
 }: {
   msg: Message;
   mine: boolean;
   showSender: boolean;
+  /** In-chat search: matching words are highlighted; `current` is the match the arrows are on. */
+  query?: string;
+  current?: boolean;
   onLongPress: () => void;
   onDoubleTap: () => void;
 }) {
@@ -571,6 +654,7 @@ function Bubble({
           style={[
             styles.bubble,
             mine && !msg.deleted ? [styles.mine, { backgroundColor: t.primary }] : [styles.theirs, { backgroundColor: t.surface, borderColor: t.border }],
+            current && { borderWidth: 2, borderColor: t.warning },
           ]}>
           {showSender && (
             <Text variant="smallStrong" style={{ color: senderColor(msg.from), fontSize: 12 }}>
@@ -606,7 +690,11 @@ function Bubble({
               {msg.kind === 'voice' && <VoiceNote mine={mine} duration={msg.duration ?? '0:10'} />}
               {msg.kind === 'doc' && msg.docId && <DocAttachment docId={msg.docId} mine={mine} />}
               {msg.kind === 'order' && msg.orderId && <OrderAttachment orderId={msg.orderId} mine={mine} />}
-              {!!msg.text && <Text style={{ color: fg, fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 }}>{msg.text}</Text>}
+              {!!msg.text && (
+                <Text style={{ color: fg, fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 }}>
+                  <Highlighted text={msg.text} query={query} />
+                </Text>
+              )}
             </>
           )}
           <View style={styles.meta}>
@@ -712,6 +800,36 @@ function OrderAttachment({ orderId, mine }: { orderId: string; mine: boolean }) 
   );
 }
 
+/** The search words picked out inside a message. */
+function Highlighted({ text, query }: { text: string; query?: string }) {
+  if (!query) return <>{text}</>;
+  const parts: { s: string; hit: boolean }[] = [];
+  const lower = text.toLowerCase();
+  for (let i = 0; i < text.length; ) {
+    const j = lower.indexOf(query, i);
+    if (j < 0) {
+      parts.push({ s: text.slice(i), hit: false });
+      break;
+    }
+    if (j > i) parts.push({ s: text.slice(i, j), hit: false });
+    parts.push({ s: text.slice(j, j + query.length), hit: true });
+    i = j + query.length;
+  }
+  return (
+    <>
+      {parts.map((p, k) =>
+        p.hit ? (
+          <Text key={k} style={styles.hit}>
+            {p.s}
+          </Text>
+        ) : (
+          p.s
+        ),
+      )}
+    </>
+  );
+}
+
 function TypingBubble() {
   const t = useTheme();
   return (
@@ -780,6 +898,9 @@ const styles = StyleSheet.create({
   headerInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   headerBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   offline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchInput: { flex: 1, minWidth: 0, height: 36, fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
+  hit: { backgroundColor: 'rgba(255,212,0,0.6)', color: '#0D0C1D', borderRadius: 3 },
   messages: { padding: 14, gap: 4, paddingBottom: 20 },
   dayPill: { alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, marginVertical: 10 },
   system: { alignSelf: 'center', maxWidth: '85%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md, marginVertical: 6 },
