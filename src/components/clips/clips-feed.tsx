@@ -26,6 +26,7 @@ import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { compact } from '@/lib/format';
+import '@/lib/web-video';
 import { postLink, snippet } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { useFeed } from '@/store/feed';
@@ -52,15 +53,6 @@ const RAIL_GAP = 14;
 const SIDE_W = 380;
 
 const backToFeed = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
-
-// expo-video's web player doesn't catch play()'s promise, so a clip scrolled away (or swapped for a
-// sharper file) before it starts logs "play() request was interrupted". That's normal in a feed.
-if (Platform.OS === 'web' && typeof window !== 'undefined') {
-  window.addEventListener('unhandledrejection', (e) => {
-    const reason: unknown = e.reason;
-    if (reason instanceof DOMException && reason.name === 'AbortError' && reason.message.includes('play()')) e.preventDefault();
-  });
-}
 
 /**
  * Clips: short campus videos, one per screen, laid out like TikTok — slim tabs on top, the actions

@@ -1,23 +1,33 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/ui/avatar';
+import { chatTitle } from '@/components/chat/chat-list';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { Octagon } from '@/components/ui/octagon';
+import { Photo } from '@/components/ui/photo';
 import { PulseDot } from '@/components/ui/pulse-dot';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
-import { chatTitle } from '@/components/chat/chat-list';
+import { toast } from '@/components/ui/toast';
+import { feedFor, mutedOnJoin } from '@/data/call-feeds';
 import { groupMembers, people } from '@/data/chat';
+import { useLayout } from '@/hooks/use-layout';
+import '@/lib/web-video';
 import { useCall, type Call, type CallKind } from '@/store/calls';
 import { useChats, type Chat } from '@/store/chats';
+import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
-import { fonts, inkGlow, palette } from '@/theme/tokens';
+import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 
 type Phase = 'calling' | 'ringing' | 'connected' | 'no-answer';
+
+/** A group call shows up to this many people besides you; the rest are in the people list. */
+const MAX_TILES = 5;
 
 /** A call to a chat: the person in a DM (they pick up if online), or everyone in a group. */
 export function callFor(chat: Chat, kind: CallKind): Call {
@@ -29,6 +39,7 @@ export function callFor(chat: Chat, kind: CallKind): Call {
     title: chatTitle(chat),
     photo: chat.photo ?? person?.avatar,
     initials: person?.initials ?? chat.emoji ?? '👥',
+    personId: chat.personId,
     members: members?.length ? members : undefined,
     chatId: chat.id,
     willAnswer: chat.kind !== 'dm' || !!chat.online,
@@ -48,9 +59,30 @@ export function CallHost() {
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+type CallProps = {
+  call: Call;
+  phase: Phase;
+  status: string;
+  muted: boolean;
+  onMute: () => void;
+  speaker: boolean;
+  onSpeaker: () => void;
+  camera: boolean;
+  /** Your camera is on and allowed, so your picture shows. */
+  cameraLive: boolean;
+  onCamera: () => void;
+  facing: CameraType;
+  onFlip: () => void;
+  /** Group calls: how many of the people rung have joined so far. */
+  joined: number;
+  onVideo: () => void;
+  onEnd: () => void;
+  onRetry: () => void;
+};
+
 function CallScreen({ call }: { call: Call }) {
-  const insets = useSafeAreaInsets();
   const end = useCall((s) => s.end);
+  const start = useCall((s) => s.start);
   const logCall = useChats((s) => s.logCall);
   const saver = useSettings((s) => s.dataSaver);
   const [attempt, setAttempt] = useState(0);
@@ -60,6 +92,8 @@ function CallScreen({ call }: { call: Call }) {
   const [speaker, setSpeaker] = useState(call.kind === 'video');
   // Data Saver starts video calls with your camera off.
   const [camera, setCamera] = useState(call.kind === 'video' && !saver);
+  const [facing, setFacing] = useState<CameraType>('front');
+  const [joined, setJoined] = useState(0);
   const [perm, requestPerm] = useCameraPermissions();
   const group = !!call.members?.length;
 
@@ -79,20 +113,39 @@ function CallScreen({ call }: { call: Call }) {
     return () => clearInterval(tick);
   }, [phase]);
 
+  // Group calls fill up one person at a time once someone answers.
+  useEffect(() => {
+    if (phase !== 'connected' || !group) return;
+    if (joined >= Math.min(call.members!.length, MAX_TILES)) return;
+    const timer = setTimeout(() => setJoined((n) => n + 1), joined === 0 ? 300 : 1500);
+    return () => clearTimeout(timer);
+  }, [phase, group, joined, call.members]);
+
+  // A video call that starts with the camera on asks for it once (the phone or the browser asks).
+  useEffect(() => {
+    if (call.kind !== 'video' || !camera || !perm || perm.granted || !perm.canAskAgain) return;
+    requestPerm().then((p) => {
+      if (!p.granted) setCamera(false);
+    });
+  }, [call.kind, camera, perm, requestPerm]);
+
   const kind = call.kind === 'video' ? 'Video' : 'Voice';
-  const hangUp = () => {
+  const onEnd = () => {
     if (call.chatId) logCall(call.chatId, phase === 'connected' ? `${call.kind === 'video' ? '📹' : '📞'} ${kind} call · ${clock(seconds)}` : `📞 ${kind} call — no answer`);
     end();
   };
-  const toggleCamera = async () => {
-    if (!camera && !perm?.granted && !(await requestPerm()).granted) return;
+  const onCamera = async () => {
+    if (!camera && !perm?.granted && !(await requestPerm()).granted) {
+      toast('Allow the camera to turn your video on', '📷');
+      return;
+    }
     setCamera(!camera);
   };
 
   const status =
     phase === 'connected'
       ? group
-        ? `${clock(seconds)} · ${Math.min(3, call.members!.length)} joined`
+        ? `${clock(seconds)} · ${joined + 1} in the call`
         : clock(seconds)
       : phase === 'no-answer'
         ? 'No answer'
@@ -104,36 +157,69 @@ function CallScreen({ call }: { call: Call }) {
             ? 'Calling through a masked number…'
             : 'Calling…';
 
+  const props: CallProps = {
+    call,
+    phase,
+    status,
+    muted,
+    onMute: () => setMuted(!muted),
+    speaker,
+    onSpeaker: () => setSpeaker(!speaker),
+    camera,
+    cameraLive: camera && !!perm?.granted,
+    onCamera,
+    facing,
+    onFlip: () => setFacing(facing === 'front' ? 'back' : 'front'),
+    joined,
+    // From a voice call to video, like WhatsApp: same call, camera on.
+    onVideo: () => {
+      start({ ...call, kind: 'video' });
+      if (!camera) onCamera();
+    },
+    onEnd,
+    onRetry: () => {
+      setPhase('calling');
+      setAttempt((a) => a + 1);
+    },
+  };
+  return call.kind === 'video' ? <VideoCall {...props} /> : <VoiceCall {...props} />;
+}
+
+// ── Voice ───────────────────────────────────────────────────────────────────
+
+function VoiceCall(p: CallProps) {
+  const insets = useSafeAreaInsets();
+  const group = !!p.call.members?.length;
   return (
-    <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 20) + 8 }]}>
-      <View style={styles.top}>
-        <Avatar photo={call.photo} initials={call.initials} size={group ? 96 : 132} gradient="flame" />
-        <Text style={styles.name} numberOfLines={1}>
-          {call.title}
+    <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.voice, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 20) + 8 }]}>
+      <View style={styles.voiceTop}>
+        <Octagon photo={p.call.photo} initials={p.call.initials} size={group ? 110 : 148} ring={p.phase === 'connected' || p.phase === 'no-answer' ? 'none' : 'new'} />
+        <Text style={styles.voiceName} numberOfLines={1}>
+          {p.call.title}
         </Text>
-        <View style={styles.status}>
-          {phase !== 'connected' && phase !== 'no-answer' && <PulseDot color={palette.volt} size={8} />}
+        <View style={styles.inline}>
+          {p.phase !== 'connected' && p.phase !== 'no-answer' && <PulseDot color={palette.volt} size={8} />}
           <Text variant="bodyStrong" style={{ color: 'rgba(255,255,255,0.85)' }}>
-            {status}
+            {p.status}
           </Text>
         </View>
-        {phase === 'connected' && (
+        {p.phase === 'connected' && (
           <Text variant="small" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            {call.kind === 'video' && camera ? 'Video uses about 5 MB a minute' : 'Voice uses about 0.5 MB a minute — fine on 3G'}
+            Voice uses about 0.5 MB a minute — fine on 3G
           </Text>
         )}
       </View>
 
       {group && (
-        <View style={styles.members}>
-          {call.members!.slice(0, 6).map((id, i) => {
-            const p = people[id];
-            const joined = phase === 'connected' && i < 3;
+        <View style={styles.voiceMembers}>
+          {p.call.members!.slice(0, 6).map((id, i) => {
+            const person = people[id];
+            const inCall = p.phase === 'connected' && i < p.joined;
             return (
-              <Animated.View key={id} entering={FadeIn.duration(220)} style={[styles.member, !joined && { opacity: 0.45 }]}>
-                <Avatar photo={p?.avatar} initials={p?.initials ?? '?'} size={54} gradient="flame" />
+              <Animated.View key={id} entering={FadeIn.duration(220)} style={[styles.voiceMember, !inCall && { opacity: 0.45 }]}>
+                <Octagon photo={person?.avatar} initials={person?.initials ?? '?'} size={58} />
                 <Text variant="small" numberOfLines={1} style={{ color: '#fff', fontSize: 12 }}>
-                  {p?.name.split(' ')[0] ?? 'Member'}
+                  {person?.name.split(' ')[0] ?? 'Member'}
                 </Text>
               </Animated.View>
             );
@@ -141,33 +227,398 @@ function CallScreen({ call }: { call: Call }) {
         </View>
       )}
 
-      {call.kind === 'video' && camera && perm?.granted && Platform.OS !== 'web' && (
-        <View style={[styles.self, { top: insets.top + 16 }]}>
-          <CameraView style={StyleSheet.absoluteFill} facing="front" />
-        </View>
-      )}
-
-      {phase === 'no-answer' ? (
-        <View style={styles.controls}>
-          <Control icon="refresh" label="Call again" onPress={() => {
-            setPhase('calling');
-            setAttempt((a) => a + 1);
-          }} />
-          <Control icon="close" label="Close" danger onPress={hangUp} />
+      {p.phase === 'no-answer' ? (
+        <View style={styles.voiceControls}>
+          <RoundControl icon="refresh" label="Call again" onPress={p.onRetry} labelled />
+          <RoundControl icon="close" label="Close" danger onPress={p.onEnd} labelled />
         </View>
       ) : (
-        <View style={styles.controls}>
-          <Control icon={muted ? 'mic-off' : 'mic'} label={muted ? 'Unmute' : 'Mute'} on={muted} onPress={() => setMuted(!muted)} />
-          <Control icon={speaker ? 'volume-high' : 'volume-medium-outline'} label="Speaker" on={speaker} onPress={() => setSpeaker(!speaker)} />
-          <Control icon={camera ? 'videocam' : 'videocam-off-outline'} label={camera ? 'Camera on' : 'Camera off'} on={camera} onPress={toggleCamera} />
-          <Control icon="call" label="End" danger onPress={hangUp} />
+        <View style={styles.voiceControls}>
+          <RoundControl icon={p.muted ? 'mic-off' : 'mic'} label={p.muted ? 'Unmute' : 'Mute'} on={p.muted} onPress={p.onMute} labelled />
+          <RoundControl icon={p.speaker ? 'volume-high' : 'volume-medium-outline'} label="Speaker" on={p.speaker} onPress={p.onSpeaker} labelled />
+          {!p.call.masked && <RoundControl icon="videocam-outline" label="Video" onPress={p.onVideo} labelled />}
+          <RoundControl icon="call" label="End" danger onPress={p.onEnd} labelled />
         </View>
       )}
     </LinearGradient>
   );
 }
 
-function Control({ icon, label, onPress, on, danger }: { icon: IconName; label: string; onPress: () => void; on?: boolean; danger?: boolean }) {
+// ── Video ───────────────────────────────────────────────────────────────────
+
+/**
+ * A video call like WhatsApp's on phones and Zoom's on a computer. One to one: their video fills the
+ * screen and yours sits in a window you can drag to any corner (tap it to swap). Groups: everyone in
+ * a grid, or the person talking large with the rest in a strip. On phones the controls fade after a
+ * few seconds; tap the video to bring them back.
+ */
+function VideoCall(p: CallProps) {
+  const insets = useSafeAreaInsets();
+  const { isDesktop } = useLayout();
+  const { width, height } = useWindowDimensions();
+  const saver = useSettings((s) => s.dataSaver);
+  const myPhoto = useProfile((s) => s.photo);
+  const [swapped, setSwapped] = useState(false);
+  const [chrome, setChrome] = useState(true);
+  const [poke, setPoke] = useState(0);
+  const [view, setView] = useState<'gallery' | 'speaker'>('gallery');
+  const [panel, setPanel] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const connected = p.phase === 'connected';
+  const members = p.call.members ?? [];
+  const group = members.length > 0;
+  const inCall = members.slice(0, p.joined);
+  const talkers = inCall.filter((id) => !mutedOnJoin.has(id));
+  const active = talkers.length ? talkers[turn % talkers.length] : undefined;
+  // Phones hide the controls in one-to-one calls after a few seconds; groups keep them.
+  const autoHide = !isDesktop && connected && !group && !panel;
+  const showChrome = !autoHide || chrome;
+
+  useEffect(() => {
+    if (!autoHide || !chrome) return;
+    const timer = setTimeout(() => setChrome(false), 4000);
+    return () => clearTimeout(timer);
+  }, [autoHide, chrome, poke]);
+
+  // The highlight follows whoever is talking.
+  useEffect(() => {
+    if (!connected || talkers.length < 2) return;
+    const timer = setInterval(() => setTurn((n) => n + 1), 3500);
+    return () => clearInterval(timer);
+  }, [connected, talkers.length]);
+
+  const nudge = () => setPoke((n) => n + 1);
+  const press = (fn: () => void) => () => {
+    fn();
+    nudge();
+  };
+
+  // The stage: between the top bar and the toolbar on desktop (minus the people panel); on phones,
+  // the whole screen for one to one, and the space between the chrome for groups.
+  const sideW = isDesktop && panel ? 320 : 0;
+  const stage = isDesktop
+    ? { top: 64, left: 16, w: width - 32 - sideW, h: height - 64 - 100 }
+    : group
+      ? { top: insets.top + 60, left: 8, w: width - 16, h: height - insets.top - 60 - insets.bottom - 112 }
+      : { top: 0, left: 0, w: width, h: height };
+
+  const nameOf = (id: string) => (id === 'me' ? 'You' : (people[id]?.name.split(' ')[0] ?? 'Guest'));
+  const tile = (id: string, w: number, h: number, big = false) => (
+    <Tile
+      key={id}
+      id={id}
+      name={nameOf(id)}
+      width={w}
+      height={h}
+      active={group && connected && id === active}
+      muted={id === 'me' ? p.muted : mutedOnJoin.has(id)}
+      cameraLive={p.cameraLive}
+      facing={p.facing}
+      big={big}
+    />
+  );
+
+  let content: ReactNode;
+  if (!connected) {
+    // Calling: your own camera behind their name, like WhatsApp; their photo if your camera is off.
+    content = (
+      <View style={StyleSheet.absoluteFill}>
+        {p.cameraLive ? (
+          <CameraView style={StyleSheet.absoluteFill} facing={p.facing} />
+        ) : p.call.photo ? (
+          <Photo id={p.call.photo} requestWidth={Math.round(width / 2)} requestHeight={Math.round(height / 2)} style={StyleSheet.absoluteFill} fallbackGradient="dusk" />
+        ) : null}
+        <LinearGradient colors={['rgba(13,12,29,0.82)', 'rgba(13,12,29,0.55)', 'rgba(13,12,29,0.9)']} style={StyleSheet.absoluteFill} />
+        <View style={[styles.ringing, { paddingTop: insets.top + (isDesktop ? 90 : 70) }]}>
+          <Octagon photo={p.call.photo} initials={p.call.initials} size={isDesktop ? 132 : 112} ring={p.phase === 'no-answer' ? 'none' : 'new'} />
+          <Text style={styles.ringName} numberOfLines={1}>
+            {p.call.title}
+          </Text>
+          <View style={styles.inline}>
+            {p.phase !== 'no-answer' && <PulseDot color={palette.volt} size={8} />}
+            <Text style={styles.ringStatus}>
+              {p.status}
+              {p.phase !== 'no-answer' ? ' · video' : ''}
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  } else if (!group) {
+    const remote = p.call.personId ?? 'guest';
+    const pipW = isDesktop ? 240 : 104;
+    const pipH = isDesktop ? 135 : 152;
+    content = (
+      <View style={[styles.stage, { top: stage.top, left: stage.left, width: stage.w, height: stage.h }, isDesktop && styles.stageDesk]}>
+        {tile(swapped ? 'me' : remote, stage.w, stage.h, true)}
+        <Pip
+          width={pipW}
+          height={pipH}
+          area={{ w: stage.w, h: stage.h, top: isDesktop ? 12 : insets.top + 64, bottom: isDesktop ? 12 : insets.bottom + 116 }}
+          onTap={() => setSwapped((s) => !s)}>
+          {tile(swapped ? remote : 'me', pipW, pipH)}
+        </Pip>
+      </View>
+    );
+  } else if (view === 'gallery') {
+    const ids = ['me', ...inCall];
+    const cols = ids.length <= 1 ? 1 : isDesktop ? (ids.length <= 4 ? 2 : 3) : 2;
+    const rows = Math.ceil(ids.length / cols);
+    const gap = 8;
+    const w = Math.floor((stage.w - gap * (cols - 1)) / cols);
+    const h = Math.floor((stage.h - gap * (rows - 1)) / rows);
+    content = (
+      <View style={[styles.stage, styles.grid, { top: stage.top, left: stage.left, width: stage.w, height: stage.h, gap }]}>
+        {ids.map((id) => tile(id, w, h))}
+      </View>
+    );
+  } else {
+    // Speaker view: whoever is talking, large; everyone else in a strip below.
+    const main = active ?? inCall[0] ?? 'me';
+    const strip = ['me', ...inCall].filter((id) => id !== main);
+    const stripH = isDesktop ? 120 : 104;
+    const stripW = Math.round(stripH * (isDesktop ? 16 / 9 : 3 / 4));
+    content = (
+      <View style={[styles.stage, { top: stage.top, left: stage.left, width: stage.w, height: stage.h, gap: 8 }]}>
+        {tile(main, stage.w, stage.h - stripH - 8, true)}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ height: stripH, flexGrow: 0 }}>
+          {strip.map((id) => tile(id, stripW, stripH))}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const buttons: { icon: IconName; label: string; on?: boolean; danger?: boolean; onPress: () => void; phoneOnly?: boolean }[] = [
+    { icon: 'camera-reverse-outline', label: 'Flip', onPress: p.onFlip, phoneOnly: true },
+    { icon: p.camera ? 'videocam' : 'videocam-off', label: p.camera ? 'Stop video' : 'Start video', on: !p.camera, onPress: p.onCamera },
+    { icon: p.muted ? 'mic-off' : 'mic', label: p.muted ? 'Unmute' : 'Mute', on: p.muted, onPress: p.onMute },
+    group
+      ? { icon: 'people', label: 'People', on: panel, onPress: () => setPanel(!panel) }
+      : { icon: p.speaker ? 'volume-high' : 'volume-medium-outline', label: 'Speaker', on: p.speaker, onPress: p.onSpeaker, phoneOnly: true },
+    { icon: 'call', label: 'End', danger: true, onPress: p.onEnd },
+  ];
+  const shown = buttons.filter((b) => !(isDesktop && b.phoneOnly));
+
+  return (
+    <View style={styles.video}>
+      {/* A tap on the video shows or hides the controls (phones, one to one). */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        disabled={!autoHide}
+        onPress={() => {
+          setChrome((c) => !c);
+          nudge();
+        }}
+        accessibilityLabel={showChrome ? 'Hide call controls' : 'Show call controls'}>
+        {content}
+      </Pressable>
+
+      {/* Top: who, how long, and the view switch for groups. */}
+      {showChrome && (
+        <Animated.View
+          entering={FadeIn.duration(180)}
+          exiting={FadeOut.duration(180)}
+          style={[styles.topBar, isDesktop ? styles.topBarDesk : { paddingTop: insets.top + 8 }]}
+          pointerEvents="box-none">
+          {!isDesktop && connected && <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.55)', 'transparent']} style={StyleSheet.absoluteFill} />}
+          {connected && (
+            <View style={{ flex: 1 }} pointerEvents="none">
+              <Text style={styles.barName} numberOfLines={1}>
+                {p.call.title}
+              </Text>
+              <Text style={styles.barStatus}>
+                {p.status}
+                {saver ? ' · Data Saver' : isDesktop ? ' · HD' : ''}
+              </Text>
+            </View>
+          )}
+          {group && connected && (
+            <View style={styles.viewSwitch}>
+              {(['gallery', 'speaker'] as const).map((v) => (
+                <Tap
+                  key={v}
+                  onPress={press(() => setView(v))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: view === v }}
+                  style={[styles.viewBtn, view === v && styles.viewOn]}>
+                  <Icon name={v === 'gallery' ? 'grid-outline' : 'person-outline'} size={15} tint={view === v ? '#0D0C1D' : '#fff'} />
+                  {isDesktop && <Text style={[styles.viewText, view === v && { color: '#0D0C1D' }]}>{v === 'gallery' ? 'Gallery' : 'Speaker'}</Text>}
+                </Tap>
+              ))}
+            </View>
+          )}
+        </Animated.View>
+      )}
+
+      {panel && group && (
+        <Animated.View entering={FadeIn.duration(200)} style={isDesktop ? styles.panelDesk : [styles.panelPhone, { bottom: insets.bottom + 112 }]}>
+          <View style={styles.panelHead}>
+            <Text style={styles.panelTitle}>People · {members.length + 1}</Text>
+            <Tap onPress={() => setPanel(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close people">
+              <Icon name="close" size={20} tint="#fff" />
+            </Tap>
+          </View>
+          <ScrollView contentContainerStyle={{ gap: 4 }}>
+            {['me', ...members].map((id, i) => {
+              const here = id === 'me' || i - 1 < p.joined;
+              const muted = id === 'me' ? p.muted : mutedOnJoin.has(id);
+              const camOn = id === 'me' ? p.cameraLive : !!feedFor(id);
+              const asked = i - 1 >= MAX_TILES;
+              return (
+                <View key={id} style={styles.person}>
+                  <Octagon photo={id === 'me' ? myPhoto : people[id]?.avatar} initials={id === 'me' ? 'Me' : (people[id]?.initials ?? '?')} size={34} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.personName}>{id === 'me' ? 'You' : (people[id]?.name ?? 'Guest')}</Text>
+                    <Text style={styles.personState}>{here ? (muted ? 'Muted' : 'In the call') : asked && p.joined >= MAX_TILES ? 'Didn’t pick up' : 'Ringing…'}</Text>
+                  </View>
+                  {here && <Icon name={muted ? 'mic-off' : 'mic'} size={16} tint={muted ? palette.red : '#fff'} />}
+                  {here && <Icon name={camOn ? 'videocam' : 'videocam-off'} size={16} tint={camOn ? '#fff' : 'rgba(255,255,255,0.45)'} />}
+                </View>
+              );
+            })}
+          </ScrollView>
+        </Animated.View>
+      )}
+
+      {/* Controls: round buttons in a glass bar on phones; a labelled toolbar on desktop, like Zoom. */}
+      {showChrome && (
+        <Animated.View
+          entering={FadeIn.duration(180)}
+          exiting={FadeOut.duration(180)}
+          style={isDesktop ? styles.toolbar : [styles.controlBar, { bottom: insets.bottom + 20 }]}
+          pointerEvents="box-none">
+          {p.phase === 'no-answer' ? (
+            <>
+              <RoundControl icon="refresh" label="Call again" onPress={p.onRetry} labelled={isDesktop} />
+              <RoundControl icon="close" label="Close" danger onPress={p.onEnd} labelled={isDesktop} />
+            </>
+          ) : (
+            shown.map((b) => <RoundControl key={b.label} icon={b.icon} label={b.label} on={b.on} danger={b.danger} onPress={press(b.onPress)} labelled={isDesktop} small={!isDesktop} />)
+          )}
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+/** One person in a video call: their camera, or their picture while it's off, with name and mic. */
+function Tile({
+  id,
+  name,
+  width,
+  height,
+  active,
+  muted,
+  cameraLive,
+  facing,
+  big,
+}: {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  active: boolean;
+  muted: boolean;
+  cameraLive: boolean;
+  facing: CameraType;
+  big?: boolean;
+}) {
+  const myPhoto = useProfile((s) => s.photo);
+  const self = id === 'me';
+  const feed = self ? undefined : feedFor(id);
+  const avatar = Math.max(44, Math.min(140, Math.min(width, height) * 0.36));
+  return (
+    <View style={[styles.tile, { width, height }, big && styles.tileBig, active && styles.tileActive]}>
+      {self && cameraLive ? (
+        <CameraView style={StyleSheet.absoluteFill} facing={facing} />
+      ) : feed ? (
+        <Feed uri={feed} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.camOff]}>
+          <LinearGradient colors={['#2A2440', '#0D0C1D']} style={StyleSheet.absoluteFill} />
+          <Octagon photo={self ? myPhoto : people[id]?.avatar} initials={self ? 'Me' : (people[id]?.initials ?? '?')} size={avatar} />
+        </View>
+      )}
+      <View style={styles.tileLabel} pointerEvents="none">
+        {muted && <Icon name="mic-off" size={12} tint={palette.red} />}
+        <Text style={styles.tileName} numberOfLines={1}>
+          {name}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** Someone's camera: a looping stand-in clip until real calls carry live video. */
+function Feed({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = true;
+  });
+  // Started once the view has mounted: on the web, play() before that finds no <video> and does nothing.
+  useEffect(() => {
+    player.play();
+  }, [player]);
+  return <VideoView player={player} style={styles.feed} contentFit="cover" nativeControls={false} playsInline />;
+}
+
+/** Your own picture in a one-to-one call: drag it to any corner; a tap swaps it with theirs. */
+function Pip({ width, height, area, onTap, children }: { width: number; height: number; area: { w: number; h: number; top: number; bottom: number }; onTap: () => void; children: ReactNode }) {
+  const margin = 12;
+  const x = useSharedValue(area.w - width - margin);
+  const y = useSharedValue(area.top);
+  const box = useSharedValue({ ...area, width, height });
+  const from = useSharedValue({ x: 0, y: 0 });
+  useEffect(() => {
+    box.set({ w: area.w, h: area.h, top: area.top, bottom: area.bottom, width, height });
+  }, [area.w, area.h, area.top, area.bottom, width, height, box]);
+  // Only shared values and the tap callback from the first render inside: the responder stays valid.
+  const [drag] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => from.set({ x: x.get(), y: y.get() }),
+      onPanResponderMove: (_, g) => {
+        x.set(from.get().x + g.dx);
+        y.set(from.get().y + g.dy);
+      },
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) < 6 && Math.abs(g.dy) < 6) onTap();
+        // Snap to the nearest corner.
+        const b = box.get();
+        const left = x.get() + b.width / 2 < b.w / 2;
+        const top = y.get() + b.height / 2 < b.h / 2;
+        const ease = { duration: 220, easing: Easing.out(Easing.quad) };
+        x.set(withTiming(left ? margin : b.w - b.width - margin, ease));
+        y.set(withTiming(top ? b.top : b.h - b.height - b.bottom, ease));
+      },
+    }),
+  );
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  return (
+    <Animated.View style={[styles.pip, { width, height }, place]} {...drag.panHandlers} accessibilityRole="button" accessibilityLabel="Your video — drag to move, tap to swap">
+      {children}
+    </Animated.View>
+  );
+}
+
+function RoundControl({
+  icon,
+  label,
+  onPress,
+  on,
+  danger,
+  labelled,
+  small,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  on?: boolean;
+  danger?: boolean;
+  labelled?: boolean;
+  small?: boolean;
+}) {
+  const size = small ? 50 : labelled ? 56 : 62;
   return (
     <View style={styles.control}>
       <Tap
@@ -175,25 +626,72 @@ function Control({ icon, label, onPress, on, danger }: { icon: IconName; label: 
         scaleTo={0.92}
         accessibilityRole="button"
         accessibilityLabel={label}
-        style={[styles.controlBtn, { backgroundColor: danger ? palette.red : on ? '#fff' : 'rgba(255,255,255,0.16)' }]}>
-        <Icon name={icon} size={26} tint={danger ? '#fff' : on ? '#0D0C1D' : '#fff'} />
+        style={[styles.controlBtn, { width: danger && small ? 62 : size, height: size, borderRadius: size / 2, backgroundColor: danger ? palette.red : on ? '#fff' : 'rgba(255,255,255,0.16)' }]}>
+        {/* The hang-up handset points down. */}
+        <View style={danger && icon === 'call' ? styles.hangUp : undefined}>
+          <Icon name={icon} size={small ? 22 : 24} tint={danger ? '#fff' : on ? '#0D0C1D' : '#fff'} />
+        </View>
       </Tap>
-      <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
-        {label}
-      </Text>
+      {labelled && <Text style={styles.controlLabel}>{label}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 },
-  top: { alignItems: 'center', gap: 12, marginTop: 40 },
-  name: { color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 36, textAlign: 'center' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  members: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, maxWidth: 320 },
-  member: { alignItems: 'center', gap: 6, width: 72 },
-  self: { position: 'absolute', right: 16, width: 110, height: 150, borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' },
-  controls: { flexDirection: 'row', justifyContent: 'center', gap: 22 },
-  control: { alignItems: 'center', gap: 8 },
-  controlBtn: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Voice
+  voice: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 },
+  voiceTop: { alignItems: 'center', gap: 12, marginTop: 40 },
+  voiceName: { color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 36, textAlign: 'center' },
+  voiceMembers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, maxWidth: 340 },
+  voiceMember: { alignItems: 'center', gap: 6, width: 72 },
+  voiceControls: { flexDirection: 'row', justifyContent: 'center', gap: 18 },
+  // Video
+  video: { flex: 1, backgroundColor: '#0B0A12' },
+  ringing: { alignItems: 'center', gap: 12, paddingHorizontal: 24 },
+  ringName: { color: '#fff', fontFamily: fonts.display, fontSize: 28, lineHeight: 34, textAlign: 'center' },
+  ringStatus: { color: 'rgba(255,255,255,0.85)', fontFamily: fonts.semibold, fontSize: 15 },
+  stage: { position: 'absolute' },
+  stageDesk: { borderRadius: radius.xl, overflow: 'hidden' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center' },
+  tile: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#15131F', borderWidth: 2, borderColor: 'transparent' },
+  tileBig: { borderRadius: 0, borderWidth: 0 },
+  tileActive: { borderColor: palette.ember },
+  camOff: { alignItems: 'center', justifyContent: 'center' },
+  // A web <video> keeps its own size unless it's given one.
+  feed: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  tileLabel: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '80%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  tileName: { color: '#fff', fontFamily: fonts.semibold, fontSize: 12 },
+  pip: { position: 'absolute', left: 0, top: 0, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)', backgroundColor: '#000' },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  topBarDesk: { height: 64, paddingBottom: 0 },
+  barName: { color: '#fff', fontFamily: fonts.bold, fontSize: 17 },
+  barStatus: { color: 'rgba(255,255,255,0.75)', fontFamily: fonts.medium, fontSize: 13 },
+  viewSwitch: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.14)' },
+  viewBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
+  viewOn: { backgroundColor: '#fff' },
+  viewText: { color: '#fff', fontFamily: fonts.semibold, fontSize: 12 },
+  controlBar: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(20,18,30,0.72)',
+  },
+  toolbar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 100, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, backgroundColor: 'rgba(0,0,0,0.35)' },
+  control: { alignItems: 'center', gap: 6 },
+  controlBtn: { alignItems: 'center', justifyContent: 'center' },
+  controlLabel: { color: 'rgba(255,255,255,0.8)', fontFamily: fonts.medium, fontSize: 12 },
+  hangUp: { transform: [{ rotate: '135deg' }] },
+  panelDesk: { position: 'absolute', top: 64, right: 16, bottom: 100, width: 304, borderRadius: radius.xl, padding: 14, gap: 10, backgroundColor: 'rgba(28,26,40,0.96)' },
+  panelPhone: { position: 'absolute', left: 8, right: 8, maxHeight: '55%', borderRadius: radius.xl, padding: 14, gap: 10, backgroundColor: 'rgba(28,26,40,0.97)' },
+  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  panelTitle: { color: '#fff', fontFamily: fonts.bold, fontSize: 16 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  personName: { color: '#fff', fontFamily: fonts.semibold, fontSize: 14 },
+  personState: { color: 'rgba(255,255,255,0.6)', fontFamily: fonts.medium, fontSize: 12 },
 });

@@ -8,6 +8,8 @@ export type Call = {
   title: string;
   photo?: string;
   initials: string;
+  /** One-to-one calls: who's on the other end (person id). */
+  personId?: string;
   /** Group calls: the people being rung (person ids). */
   members?: string[];
   /** The call is logged in this chat when it ends. */
