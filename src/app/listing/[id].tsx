@@ -154,7 +154,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
         <View style={{ flex: 1 }}>
           <View style={styles.inline}>
             <Text variant="bodyStrong">{mine ? 'You' : seller.name}</Text>
-            <Icon name="shield-checkmark" size={15} color="success" />
+            <Icon name="shield-checkmark" size={15} color="trust" />
           </View>
           <Text variant="small" color="textMuted">
             {seller.meta}
@@ -192,7 +192,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
         <Divider style={{ marginLeft: 44 }} />
         {SAFETY.map((s) => (
           <View key={s.text} style={styles.fact}>
-            <Icon name={s.icon} size={18} color="success" />
+            <Icon name={s.icon} size={18} color="trust" />
             <Text variant="small" style={{ flex: 1 }}>
               {s.text}
             </Text>

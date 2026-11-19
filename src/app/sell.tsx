@@ -210,9 +210,9 @@ export default function SellScreen() {
         <Toggle value={share} onValueChange={setShare} />
       </View>
 
-      <View style={[styles.note, { backgroundColor: t.successSoft }]}>
-        <Icon name="shield-checkmark" size={18} color="success" />
-        <Text variant="small" style={{ flex: 1, color: t.success }}>
+      <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+        <Icon name="shield-checkmark" size={18} color="trust" />
+        <Text variant="small" style={{ flex: 1 }}>
           Buyers pay through Campus Hub. The money is released to you when they give you their 4-digit code at the meet-up — don’t hand anything over without it.
         </Text>
       </View>

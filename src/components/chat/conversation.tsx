@@ -1021,8 +1021,8 @@ function RequestBanner({ personId }: { personId: string }) {
           {person?.name ?? 'Someone'} wants to message you
         </Text>
         <View style={styles.inline}>
-          <Icon name={unverified ? 'warning' : 'shield-checkmark'} size={13} color={unverified ? 'danger' : 'success'} />
-          <Text variant="small" color={unverified ? 'danger' : 'success'} style={{ fontSize: 12, flexShrink: 1 }}>
+          <Icon name={unverified ? 'warning' : 'shield-checkmark'} size={13} color={unverified ? 'danger' : 'trust'} />
+          <Text variant="small" color={unverified ? 'danger' : 'trust'} style={{ fontSize: 12, flexShrink: 1 }}>
             {unverified ? 'Not verified — this isn’t a Campus Hub account' : (authorMarkLabel(person) ?? 'Verified RSU student')}
           </Text>
         </View>

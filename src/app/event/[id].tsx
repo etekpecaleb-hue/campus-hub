@@ -277,8 +277,8 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
           </Card>
         </>
       )}
-      <View style={[styles.note, { backgroundColor: t.surfaceAlt }]}>
-        <Icon name="shield-checkmark" size={16} color="success" />
+      <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+        <Icon name="shield-checkmark" size={16} color="trust" />
         <Text variant="small" color="textMuted" style={{ flex: 1 }}>
           {q.total > 0
             ? 'The organiser is paid after the event. If it’s cancelled, you get every naira back automatically.'

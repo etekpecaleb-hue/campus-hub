@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
+import { ByCaChi } from '@/components/brand/cachi';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -422,7 +423,7 @@ function MoneyFlow() {
   const split = [
     { label: 'Vendor', value: vendor, color: palette.ember, note: `food price − ${Math.round(COMMISSION_RATE * 100)}%` },
     { label: 'Runner', value: runner, color: '#22B07D', note: 'delivery fee, paid by Campus Hub' },
-    { label: 'Campus Hub', value: hub, color: '#7C5CFF', note: 'commission + service fee' },
+    { label: 'Campus Hub', value: hub, color: palette.cachi, note: 'commission + service fee' },
   ];
   return (
     <View style={{ backgroundColor: t.surfaceSunken }}>
@@ -435,7 +436,7 @@ function MoneyFlow() {
                 <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.stepNum}>
                   <Text style={{ fontFamily: fonts.display, fontSize: 18, color: '#fff' }}>{i + 1}</Text>
                 </LinearGradient>
-                <Icon name={s.icon} size={22} color="primary" />
+                <Icon name={s.icon} size={22} color="trust" />
               </View>
               <Text variant="h3">{s.title}</Text>
               <Text color="textMuted">{s.body}</Text>
@@ -717,7 +718,7 @@ function Footer({ wide }: { wide: boolean }) {
         { label: 'Runner portal', href: { pathname: '/login', params: { portal: 'runner' } } },
       ],
     },
-    { title: 'Company', links: [{ label: 'About CaChiCloud', url: 'https://cachicloud.com' }, { label: 'Privacy', href: '/privacy' }, { label: 'Terms', href: '/terms' }] },
+    { title: 'Company', links: [{ label: 'About CaChi Cloud', url: 'https://cachicloud.com' }, { label: 'Privacy', href: '/privacy' }, { label: 'Terms', href: '/terms' }] },
   ];
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }}>
@@ -725,8 +726,9 @@ function Footer({ wide }: { wide: boolean }) {
         <View style={{ flex: 1.4, gap: 10 }}>
           <Logo />
           <Text variant="small" color="textMuted" style={{ maxWidth: 320 }}>
-            Campus Hub is built in Nigeria by CaChiCloud (C3) for students, the vendors who feed them and the runners who keep campus moving.
+            Campus Hub is built in Nigeria for students, the vendors who feed them and the runners who keep campus moving.
           </Text>
+          <ByCaChi size={20} />
         </View>
         {cols.map((c) => (
           <View key={c.title} style={{ flex: 1, gap: 10 }}>
@@ -745,7 +747,7 @@ function Footer({ wide }: { wide: boolean }) {
       </Wrap>
       <Wrap style={{ paddingBottom: 28 }}>
         <Text variant="small" color="textFaint">
-          © 2026 CaChiCloud (C3). Prices in naira.
+          © 2026 CaChi Cloud (C3). Prices in naira.
         </Text>
       </Wrap>
     </View>

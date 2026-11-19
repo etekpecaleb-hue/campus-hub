@@ -102,14 +102,14 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
         <Text color="textMuted">{person?.handle}</Text>
         <View style={[styles.inline, { flexWrap: 'wrap', justifyContent: 'center' }]}>
           {student ? (
-            <Badge label="Verified student" tone="primary" icon="shield-checkmark" />
+            <Badge label="Verified student" tone="trust" icon="shield-checkmark" />
           ) : (
-            <Badge label={person?.badge === 'vendor' ? 'Verified vendor' : person?.badge === 'club' ? 'Club' : 'Official'} tone="primary" icon="shield-checkmark" />
+            <Badge label={person?.badge === 'vendor' ? 'Verified vendor' : person?.badge === 'club' ? 'Club' : 'Official'} tone="trust" icon="shield-checkmark" />
           )}
           {chat.online ? <Badge label="Online" tone="success" icon="radio" /> : chat.lastSeen ? <Badge label={chat.lastSeen} tone="neutral" /> : null}
         </View>
         <View style={[styles.phone, { backgroundColor: t.surfaceAlt }]}>
-          <Icon name={contact ? 'call' : 'lock-closed'} size={15} color="textMuted" />
+          <Icon name={contact ? 'call' : 'lock-closed'} size={15} color={contact ? 'textMuted' : 'trust'} />
           <Text variant="small" color="textMuted" style={{ flex: 1 }}>
             {contact ? `${contact.phone} · saved as “${contact.name}”` : 'Phone number hidden — only shared between saved contacts'}
           </Text>
@@ -141,7 +141,7 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
       {student && (
         <Section title="On campus">
           <InfoLine icon="school-outline" text={person?.meta ?? 'Rivers State University'} />
-          <InfoLine icon="shield-checkmark-outline" text="Identity verified with an RSU student ID" />
+          <InfoLine trust icon="shield-checkmark-outline" text="Identity verified with an RSU student ID" />
         </Section>
       )}
 
@@ -359,7 +359,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
 
       <Section>
         {community?.autoJoined && announcements ? (
-          <InfoLine icon="shield-checkmark-outline" text={`You’re in ${community.name} because of your verified student profile.`} />
+          <InfoLine trust icon="shield-checkmark-outline" text={`You’re in ${community.name} because of your verified student profile.`} />
         ) : chat.left ? (
           <InfoLine icon="exit-outline" text="You left this group. Old messages stay until you delete the chat." />
         ) : (
@@ -491,10 +491,11 @@ function ActionRow({ actions }: { actions: { icon: IconName; label: string; onPr
   );
 }
 
-function InfoLine({ icon, text }: { icon: IconName; text: string }) {
+/** `trust` paints the icon CaChi blue, for lines about verification and privacy. */
+function InfoLine({ icon, text, trust }: { icon: IconName; text: string; trust?: boolean }) {
   return (
     <View style={styles.line}>
-      <Icon name={icon} size={18} color="textMuted" />
+      <Icon name={icon} size={18} color={trust ? 'trust' : 'textMuted'} />
       <Text variant="small" color="textMuted" style={{ flex: 1 }}>
         {text}
       </Text>

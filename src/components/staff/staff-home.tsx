@@ -73,7 +73,7 @@ export function StaffHome() {
           eyebrow="Staff portal"
           title={`${hello}, ${staffMe.title} ${staffMe.lastName}`}
           subtitle={`${staffMe.position} · ${staffMe.department}, ${staffMe.faculty}`}
-          right={<Badge label="Verified staff" tone="success" icon="shield-checkmark" />}
+          right={<Badge label="Verified staff" tone="trust" icon="shield-checkmark" />}
         />
         <View style={styles.cols}>
           <View style={{ flex: 3, gap: 22 }}>{ordering}</View>

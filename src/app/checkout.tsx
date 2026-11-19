@@ -355,7 +355,7 @@ export default function CheckoutScreen() {
   const escrow = (
     <InfoRow
       icon="shield-checkmark"
-      tone="success"
+      tone="trust"
       text={
         fulfillment === 'delivery'
           ? 'Your money is held safely. The vendor seals your bag — when it arrives, check the seal is unbroken and scan it. That pays the vendor and your runner together.'
@@ -459,9 +459,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function InfoRow({ icon, text, tone }: { icon: IconName; text: string; tone: 'violet' | 'success' | 'danger' }) {
+function InfoRow({ icon, text, tone }: { icon: IconName; text: string; tone: 'violet' | 'success' | 'danger' | 'trust' }) {
   const t = useTheme();
-  const bg = tone === 'violet' ? t.violetSoft : tone === 'danger' ? t.dangerSoft : t.successSoft;
+  const bg = { violet: t.violetSoft, danger: t.dangerSoft, success: t.successSoft, trust: t.trustSoft }[tone];
   return (
     <View style={[styles.info, { backgroundColor: bg }]}>
       <Icon name={icon} size={17} color={tone} />

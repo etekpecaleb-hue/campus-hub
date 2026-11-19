@@ -122,7 +122,7 @@ export default function RunnerApplication() {
                 {me.department} · {me.level}
               </Text>
             </View>
-            <Badge label="Verified student" tone="success" icon="shield-checkmark" />
+            <Badge label="Verified student" tone="trust" icon="shield-checkmark" />
           </View>
 
           <Group label="Where you’ll run" hint="Pick the hostels and spots you can reach quickly">

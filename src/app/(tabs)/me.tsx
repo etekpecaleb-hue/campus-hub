@@ -95,7 +95,7 @@ function ProfileHeader() {
               <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 32 : 26, color: t.text }}>
                 {profile.firstName} {profile.lastName}
               </Text>
-              <Icon name="shield-checkmark" size={20} tint={t.primary} />
+              <Icon name="shield-checkmark" size={20} tint={t.trust} />
             </View>
             <Text color="textMuted">
               @tobi.dev · {me.department} · {me.level} · {placeById(profile.hostelPlaceId).name}

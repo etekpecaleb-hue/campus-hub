@@ -68,8 +68,8 @@ export default function PhoneStep() {
         </Text>
       </View>
 
-      <View style={[styles.note, { backgroundColor: t.surfaceAlt }]}>
-        <Icon name="lock-closed" size={16} color="textMuted" />
+      <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+        <Icon name="lock-closed" size={16} color="trust" />
         <Text variant="small" color="textMuted" style={{ flex: 1 }}>
           Your number stays private. Classmates only see it if they already have it saved in their phone.
         </Text>

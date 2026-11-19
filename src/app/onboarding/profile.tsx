@@ -57,7 +57,7 @@ export default function ProfileStep() {
             {department} · {level} · {hostel}
           </Text>
           <View style={{ flexDirection: 'row', marginTop: 4 }}>
-            <Badge label={verified ? 'Verified student' : 'Verification pending'} tone={verified ? 'inverse' : 'neutral'} icon={verified ? 'checkmark-circle' : 'time-outline'} />
+            <Badge label={verified ? 'Verified student' : 'Verification pending'} tone={verified ? 'trust' : 'neutral'} icon={verified ? 'checkmark-circle' : 'time-outline'} />
           </View>
         </View>
       </LinearGradient>

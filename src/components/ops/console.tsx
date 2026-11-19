@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CaChiMark } from '@/components/brand/cachi';
 import { Payouts } from '@/components/ops/money';
 import { Incidents, LiveOrders } from '@/components/ops/orders';
 import { CampusSettings, Overview } from '@/components/ops/overview';
@@ -127,9 +128,9 @@ export function OpsConsole() {
     <View style={[styles.fill, { backgroundColor: t.background }]}>
       <View style={[styles.phoneHead, { paddingTop: insets.top + 10, borderColor: t.border }]}>
         <View style={styles.inline}>
-          <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
-            <Icon name="shield-half" size={18} tint="#fff" />
-          </LinearGradient>
+          <View style={[styles.logo, { backgroundColor: palette.cachi }]}>
+            <CaChiMark size={22} white />
+          </View>
           <View style={{ flex: 1 }}>
             <Text variant="title">Campus Hub ops</Text>
             <Text variant="small" color="textMuted">
@@ -172,9 +173,10 @@ function Sidebar({ section, go, counts }: { section: Section; go: (s: Section) =
       <Stripes color="rgba(255,255,255,0.03)" />
       <ScrollView contentContainerStyle={styles.sideScroll} showsVerticalScrollIndicator={false}>
         <View style={styles.inline}>
-          <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
-            <Icon name="shield-half" size={20} tint="#fff" />
-          </LinearGradient>
+          {/* The team's own tool, so it wears the company's mark: CaChi Cloud runs Campus Hub. */}
+          <View style={[styles.logo, { backgroundColor: palette.cachi }]}>
+            <CaChiMark size={24} white />
+          </View>
           <View>
             <Text style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 20, color: '#fff' }}>campus hub</Text>
             <View style={styles.opsPill}>

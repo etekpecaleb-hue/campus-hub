@@ -232,7 +232,7 @@ function Sidebar() {
           (staff ? (
             <View style={[styles.planCard, { backgroundColor: t.surfaceAlt }]}>
               <View style={styles.inline}>
-                <Icon name="shield-checkmark" size={16} color="success" />
+                <Icon name="shield-checkmark" size={16} color="trust" />
                 <Text variant="smallStrong">Verified staff</Text>
               </View>
               <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>

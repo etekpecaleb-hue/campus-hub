@@ -186,7 +186,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
               Financial secretary · verified by the department
             </Text>
           </View>
-          <Badge label="Verified" tone="success" icon="shield-checkmark" />
+          <Badge label="Verified" tone="trust" icon="shield-checkmark" />
         </View>
       )}
       <Text variant="small" color="textMuted">

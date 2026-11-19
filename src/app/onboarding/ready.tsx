@@ -123,7 +123,7 @@ export default function ReadyStep() {
               {department} · {level}
             </Text>
             <View style={{ flexDirection: 'row', marginTop: 4 }}>
-              <Badge label={verified ? 'Verified student' : 'ID under review'} tone={verified ? 'inverse' : 'neutral'} icon={verified ? 'checkmark-circle' : 'time-outline'} />
+              <Badge label={verified ? 'Verified student' : 'ID under review'} tone={verified ? 'trust' : 'neutral'} icon={verified ? 'checkmark-circle' : 'time-outline'} />
             </View>
           </View>
         </LinearGradient>

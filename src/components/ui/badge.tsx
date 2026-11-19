@@ -6,12 +6,15 @@ import { useTheme } from '@/theme/use-theme';
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
 
-export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'violet' | 'neutral' | 'accent' | 'inverse';
+/** `trust` is CaChi blue: verified, held safely, private (see tokens). */
+export type Tone = 'primary' | 'trust' | 'success' | 'warning' | 'danger' | 'violet' | 'neutral' | 'accent' | 'inverse';
 
 function toneColors(tone: Tone, t: Theme) {
   switch (tone) {
     case 'primary':
       return { bg: t.primarySoft, fg: t.primary };
+    case 'trust':
+      return { bg: t.trustSoft, fg: t.trust };
     case 'success':
       return { bg: t.successSoft, fg: t.success };
     case 'warning':

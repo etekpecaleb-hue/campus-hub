@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ByCaChi } from '@/components/brand/cachi';
 import { CodeInput } from '@/components/onboarding/code-input';
 import { BrandPanel } from '@/components/onboarding/frame';
 import { PhonePrefix } from '@/components/onboarding/phone-prefix';
@@ -240,6 +241,7 @@ export default function LoginScreen() {
           {p.join.label} →
         </Text>
       </Tap>
+      <ByCaChi />
     </View>
   );
 

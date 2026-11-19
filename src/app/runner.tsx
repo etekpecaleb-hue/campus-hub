@@ -246,9 +246,9 @@ function ActiveJob() {
               </Text>
             </View>
           </View>
-          <View style={[styles.note, { backgroundColor: t.successSoft }]}>
-            <Icon name="shield-checkmark" size={18} color="success" />
-            <Text variant="small" style={{ flex: 1, color: t.success }}>
+          <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+            <Icon name="shield-checkmark" size={18} color="trust" />
+            <Text variant="small" style={{ flex: 1 }}>
               Hand {first} the bag. They check seal {job.seal} is unbroken and scan it. That pays you and {vendor?.name ?? 'the vendor'} at the same moment.
             </Text>
           </View>
@@ -402,8 +402,8 @@ function JobRow({ job, index, offered, disabled, onOffer }: { job: RunnerJob; in
           </View>
         ) : job.food ? (
           <View style={[styles.inline, { gap: 4 }]}>
-            <Icon name="shield-checkmark" size={12} color="success" />
-            <Text variant="small" color="success" style={{ fontSize: 12 }}>
+            <Icon name="shield-checkmark" size={12} color="trust" />
+            <Text variant="small" color="trust" style={{ fontSize: 12 }}>
               Food & drink · Trusted+ only
             </Text>
           </View>
@@ -473,8 +473,8 @@ function Level() {
           </Text>
         </View>
       )}
-      <View style={[styles.note, { backgroundColor: t.surfaceAlt, alignItems: 'center' }]}>
-        <Icon name="shield-checkmark" size={16} color="success" />
+      <View style={[styles.note, { backgroundColor: t.trustSoft, alignItems: 'center' }]}>
+        <Icon name="shield-checkmark" size={16} color="trust" />
         <Text variant="small" color="textMuted" style={{ flex: 1 }}>
           A broken-seal report pauses your account while we check it. A confirmed one sends you back to New.
         </Text>

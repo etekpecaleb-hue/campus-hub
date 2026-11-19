@@ -4,6 +4,11 @@
  * One central colour: Ember. Every gradient lives in Ember's warm family
  * (gold → ember → crimson → wine), set on a deep ink / warm paper base.
  * Volt lime is the single small accent, reserved for "live", "new" and premium moments.
+ *
+ * CaChi blue (`trust`) is the company's colour and means one thing: Campus Hub vouches for this.
+ * Verified accounts and official marks, money held until you confirm, sealed bags, privacy and
+ * security notes. It is never used for buttons, highlights or decoration — Ember does the selling,
+ * blue does the reassuring.
  */
 
 import { Platform } from 'react-native';
@@ -28,6 +33,8 @@ export const palette = {
   amber: '#F5A524',
   red: '#F04438',
   sky: '#2E90FA',
+  /** CaChi Cloud's brand blue (the mark's colour). */
+  cachi: '#075BE8',
 };
 
 const light = {
@@ -50,7 +57,12 @@ const light = {
   /** Secondary warm tone (crimson) — used where the old design used violet. */
   violet: palette.raspberry,
   violetSoft: '#FDE7EE',
-  info: palette.sky,
+  /** Same blue as `trust`, so the app has one blue. Prefer `trust` for anything verified or safe. */
+  info: palette.cachi,
+  /** CaChi blue: verified, held safely, sealed, private. Not for actions. */
+  trust: palette.cachi,
+  /** CaChi Ice, from the brand guide. */
+  trustSoft: '#EFF5FF',
   success: palette.green,
   successSoft: '#DDF6EA',
   warning: palette.amber,
@@ -94,7 +106,11 @@ const dark: typeof light = {
   onAccent: palette.ink,
   violet: '#FF4D7E',
   violetSoft: '#3A1424',
-  info: '#53B1FD',
+  info: '#4D8DFF',
+  /** Lighter CaChi blue so small text stays readable on the dark base. */
+  trust: '#4D8DFF',
+  /** CaChi Navy, from the brand guide. */
+  trustSoft: '#061A43',
   success: '#32D583',
   successSoft: '#0F2E21',
   warning: '#FDB022',

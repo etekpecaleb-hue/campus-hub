@@ -176,7 +176,7 @@ function VendorMobile({ vendor, preorder, status, shelf }: { vendor: Vendor; pre
             <Text variant="h2" style={{ flexShrink: 1 }}>
               {vendor.name}
             </Text>
-            {vendor.verified && <Icon name="checkmark-circle" size={18} tint={t.info} />}
+            {vendor.verified && <Icon name="checkmark-circle" size={18} tint={t.trust} />}
           </View>
           <Text variant="small" color="textMuted">
             {vendor.tagline}

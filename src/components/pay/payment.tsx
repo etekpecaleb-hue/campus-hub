@@ -66,7 +66,7 @@ export function PaymentOverlay({ stage, amount, method, done }: { stage: PayStag
       <Animated.View entering={FadeIn.duration(220)} style={[styles.payCard, { backgroundColor: t.surface }]}>
         {stage === 'processing' ? (
           <>
-            <ActivityIndicator size="large" color={t.primary} />
+            <ActivityIndicator size="large" color={t.trust} />
             <Text variant="h3">Confirming payment…</Text>
             <Text variant="small" color="textMuted" center>
               {naira(amount)} · {paymentTitle(method)}

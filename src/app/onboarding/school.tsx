@@ -172,8 +172,8 @@ export default function SchoolStep() {
         </View>
       )}
 
-      <View style={[styles.note, { backgroundColor: t.surfaceAlt }]}>
-        <Icon name="shield-checkmark" size={16} color="success" />
+      <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+        <Icon name="shield-checkmark" size={16} color="trust" />
         <Text variant="small" color="textMuted" style={{ flex: 1 }}>
           Only your department and level appear on your profile. Your matric number and ID card are never shown to other students.
         </Text>

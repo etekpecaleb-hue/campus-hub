@@ -206,8 +206,8 @@ export default function OrderScreen() {
         </View>
       </View>
       {order.seal && (
-        <View style={[styles.sealRow, { backgroundColor: t.surfaceAlt }]}>
-          <Icon name="shield-checkmark" size={16} color="success" />
+        <View style={[styles.sealRow, { backgroundColor: t.trustSoft }]}>
+          <Icon name="shield-checkmark" size={16} color="trust" />
           <Text variant="small" style={{ flex: 1 }}>
             Tamper-evident seal <Text variant="smallStrong">{order.seal}</Text>
             {order.status === 'on_the_way' ? ' · scanned at pickup' : order.status === 'delivered' ? ' · scanned at pickup, checked by you' : ''}
@@ -357,7 +357,7 @@ function RunnerCard({ runner }: { runner: RunnerProfile }) {
             <RunnerBadge tier={tierOf(runner)} />
           </View>
           <RunnerStats runner={runner} />
-          <Text variant="small" color="textFaint" style={{ fontSize: 12 }}>
+          <Text variant="small" color="trust" style={{ fontSize: 12 }}>
             Verified student · paid only when you confirm the seal
           </Text>
         </View>
@@ -395,11 +395,11 @@ function DoorCard({ order }: { order: Order }) {
     return (
       <Animated.View entering={FadeInDown.delay(100).duration(220)}>
         <Card style={styles.sealCard}>
-          <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
-            <Icon name="shield-checkmark" size={24} color="success" />
+          <View style={[styles.sealIcon, { backgroundColor: t.trustSoft }]}>
+            <Icon name="shield-checkmark" size={24} color="trust" />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text variant="caption" color="success">
+            <Text variant="caption" color="trust">
               How you’ll receive it
             </Text>
             <Text variant="small" color="textMuted">
@@ -546,10 +546,10 @@ function RefundCard({ order }: { order: Order }) {
   };
   return (
     <Animated.View entering={FadeInDown.duration(220)}>
-      <Card style={{ gap: 12, borderColor: t.success, borderWidth: 1.5 }}>
+      <Card style={{ gap: 12, borderColor: t.trust, borderWidth: 1.5 }}>
         <View style={styles.inline}>
-          <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
-            <Icon name="shield-checkmark" size={24} color="success" />
+          <View style={[styles.sealIcon, { backgroundColor: t.trustSoft }]}>
+            <Icon name="shield-checkmark" size={24} color="trust" />
           </View>
           <View style={{ flex: 1 }}>
             <Text variant="h3">You did the right thing</Text>
@@ -564,7 +564,7 @@ function RefundCard({ order }: { order: Order }) {
           'Don’t eat anything from a bag with a broken seal — if you already did and feel unwell, tap below',
         ].map((s) => (
           <View key={s} style={[styles.inline, { alignItems: 'flex-start' }]}>
-            <Icon name="checkmark-circle" size={16} color="success" />
+            <Icon name="checkmark-circle" size={16} color="trust" />
             <Text variant="small" style={{ flex: 1 }}>
               {s}
             </Text>

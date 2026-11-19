@@ -53,7 +53,7 @@ export function VendorCard({ vendor, sponsored, matches }: { vendor: Vendor; spo
           <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
             {vendor.name}
           </Text>
-          {vendor.verified && <Icon name="checkmark-circle" size={15} tint={t.info} />}
+          {vendor.verified && <Icon name="checkmark-circle" size={15} tint={t.trust} />}
         </View>
         <Text variant="small" color="textMuted" numberOfLines={1}>
           {vendor.tagline}

@@ -95,8 +95,8 @@ export default function StaffApplication() {
           />
           <Field label={role === 'Lecturer' ? 'Department' : 'Department or unit'} value={unit} onChangeText={setUnit} placeholder={role === 'Lecturer' ? 'e.g. Computer Science' : 'e.g. Bursary, Works, Library'} />
 
-          <View style={[styles.note, { backgroundColor: t.surfaceAlt }]}>
-            <Icon name="lock-closed" size={18} color="textMuted" />
+          <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+            <Icon name="lock-closed" size={18} color="trust" />
             <Text variant="small" color="textMuted" style={{ flex: 1 }}>
               Students see your name, title and department — never your phone number. You pay for orders like anyone else; there’s no staff subscription.
             </Text>

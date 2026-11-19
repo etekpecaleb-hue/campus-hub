@@ -195,8 +195,8 @@ export function CommunityView({ id, onOpenChat, onBack }: { id: string; onOpenCh
       <View style={{ padding: 16, gap: 18 }}>
         <Text color="textMuted">{community.description}</Text>
         {community.autoJoined && (
-          <View style={[styles.note, { backgroundColor: t.primarySoft }]}>
-            <Icon name="shield-checkmark" size={16} color="primary" />
+          <View style={[styles.note, { backgroundColor: t.trustSoft }]}>
+            <Icon name="shield-checkmark" size={16} color="trust" />
             <Text variant="small" style={{ flex: 1 }}>
               You were added automatically from your verified student profile. Admins are verified staff and class reps.
             </Text>

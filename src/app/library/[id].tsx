@@ -63,7 +63,7 @@ export default function DocScreen() {
       <View style={[styles.inline, { flexWrap: 'wrap' }]}>
         <Badge label={doc.type} tone="primary" icon="document-text" />
         <Badge label={doc.level} tone="neutral" />
-        {doc.verified ? <Badge label="Verified" tone="success" icon="shield-checkmark" /> : <Badge label="Awaiting review" tone="warning" icon="time" />}
+        {doc.verified ? <Badge label="Verified" tone="trust" icon="shield-checkmark" /> : <Badge label="Awaiting review" tone="warning" icon="time" />}
       </View>
       <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 34 : 26, lineHeight: isDesktop ? 38 : 30, color: t.text }}>{doc.title}</Text>
       <Text color="textMuted">

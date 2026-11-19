@@ -162,7 +162,7 @@ export function ProductCard({ product, mediaHeight = 150, showStore = true }: { 
               <Text variant="small" color="textMuted" numberOfLines={1} style={{ flexShrink: 1, fontSize: 12 }}>
                 {vendor.name}
               </Text>
-              {vendor.verified && <Icon name="checkmark-circle" size={12} color="info" />}
+              {vendor.verified && <Icon name="checkmark-circle" size={12} color="trust" />}
             </View>
           )}
           {note ? (

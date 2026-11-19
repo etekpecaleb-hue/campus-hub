@@ -99,7 +99,7 @@ function StoreStrip({ product, compact }: { product: Product; compact?: boolean 
           <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
             {live.name}
           </Text>
-          {live.verified && <Icon name="checkmark-circle" size={14} color="info" />}
+          {live.verified && <Icon name="checkmark-circle" size={14} color="trust" />}
         </View>
         <Text variant="small" color="textMuted" numberOfLines={1} style={{ fontSize: 12 }}>
           ★ {live.rating.toFixed(1)} · <Text variant="small" color={status.open ? 'success' : 'textMuted'} style={{ fontSize: 12 }}>{status.text}</Text>
@@ -213,10 +213,12 @@ function Info({ product }: { product: Product }) {
 
 function PromiseLine({ icon, title, children }: { icon: 'bicycle' | 'walk' | 'shield-checkmark'; title: string; children: string }) {
   const t = useTheme();
+  // The money-held promise is CaChi blue (trust); delivery stays Ember.
+  const safe = icon === 'shield-checkmark';
   return (
     <View style={[styles.inline, { alignItems: 'flex-start', gap: 12, padding: 12 }]}>
-      <View style={[styles.promiseIcon, { backgroundColor: t.primarySoft }]}>
-        <Icon name={icon} size={17} color="primary" />
+      <View style={[styles.promiseIcon, { backgroundColor: safe ? t.trustSoft : t.primarySoft }]}>
+        <Icon name={icon} size={17} color={safe ? 'trust' : 'primary'} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="bodyStrong">{title}</Text>
