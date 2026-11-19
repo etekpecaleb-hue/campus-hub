@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { LinearTransition, useSharedValue } from 'react-native-reanimated';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { CampusMap } from '@/components/campus-map';
 import { ArtTile } from '@/components/ui/art-tile';
@@ -389,7 +389,6 @@ export function MediaGate({ kb, onDownload }: { kb: number; onDownload: () => vo
 export function LocationCard({ location, mine, onDirections, onStop }: { location: SharedLocation; mine: boolean; onDirections: () => void; onStop: () => void }) {
   const t = useTheme();
   const now = useNow(15_000);
-  const progress = useSharedValue(0);
   const place = placeById(location.placeId);
   const until = location.liveUntil;
   const live = !!until && !location.stopped && toTrusted(until) > now;
@@ -403,7 +402,7 @@ export function LocationCard({ location, mine, onDirections, onStop }: { locatio
   return (
     <View style={styles.location}>
       <View style={styles.map} pointerEvents="none">
-        <CampusMap route={[{ x: place.x, y: place.y }]} from={place} to={place} progress={progress} marker="📍" showMarker={false} />
+        <CampusMap to={place} focus={place.door} interactive={false} label={`Map showing ${place.name}`} />
       </View>
       <View style={{ gap: 1 }}>
         <View style={styles.inline}>

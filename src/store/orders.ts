@@ -89,7 +89,7 @@ const seed: Order = {
     { itemId: 'gm-beef', name: 'Beef Suya', emoji: '🍢', price: 1500, qty: 1 },
   ],
   fulfillment: 'delivery',
-  dropSpotId: 'amina-c',
+  dropSpotId: 'hostel-a-gate',
   scheduleLabel: 'ASAP',
   payment: 'transfer',
   quote: {

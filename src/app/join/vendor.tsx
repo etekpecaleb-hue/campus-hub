@@ -25,7 +25,8 @@ const PERKS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'stats-chart', title: 'Your own dashboard', body: 'Live orders, menu and sold-out switches, opening hours per day, ads and daily payouts.' },
 ];
 
-const SPOTS = [...places.filter((p) => p.kind !== 'landmark' || p.id === 'sports').map((p) => p.name), 'Off campus · I deliver'];
+/** Where stalls are: the food court and hostel shops first, then the gate, the pitches and the faculties. */
+const SPOTS = [...(['food', 'hostel', 'gate', 'sports', 'academic'] as const).flatMap((k) => places.filter((p) => p.kind === k).map((p) => p.name)), 'Off campus · I deliver'];
 
 export default function VendorApplication() {
   const t = useTheme();

@@ -10,7 +10,7 @@ import { Sheet, SheetSection } from '@/components/ui/sheet';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import { dropSpots, placeById, places } from '@/data/campus';
+import { confirmNote, dropSpots, placeById, places, type PlaceKind } from '@/data/campus';
 import { people, personName } from '@/data/chat';
 import { useNow } from '@/hooks/use-now';
 import { toTrusted } from '@/lib/clock';
@@ -206,6 +206,14 @@ const LIVE_FOR = [
   { label: '8 hours', minutes: 480 },
 ];
 
+/** The campus places, grouped the way people look for them. */
+const PLACE_GROUPS: { title: string; kinds: PlaceKind[] }[] = [
+  { title: 'Hostels', kinds: ['hostel'] },
+  { title: 'Faculties and teaching', kinds: ['academic'] },
+  { title: 'Food, sport and services', kinds: ['food', 'sports', 'health', 'bank', 'worship', 'office'] },
+  { title: 'Landmarks and gates', kinds: ['landmark', 'gate'] },
+];
+
 /**
  * Share where you are: your live location for a while (as the nearest campus building — never your
  * exact spot), or any place on the campus map, like a meeting point.
@@ -248,17 +256,29 @@ export function LocationPicker({ onClose, onSend }: { onClose: () => void; onSen
           </Tap>
         ))}
       </SheetSection>
-      <SheetSection title="Places on campus">
-        {places.map((p) => (
-          <Tap key={p.id} scaleTo={0.99} onPress={() => onSend({ placeId: p.id, name: p.name })} accessibilityRole="button" style={styles.place}>
-            <Text style={{ fontSize: 22 }}>{p.emoji}</Text>
-            <Text variant="bodyStrong" style={{ flex: 1 }}>
-              {p.name}
-            </Text>
-            <Icon name="send" size={16} color="primary" />
-          </Tap>
-        ))}
-      </SheetSection>
+      {PLACE_GROUPS.map((g) => (
+        <SheetSection key={g.title} title={g.title}>
+          {places
+            .filter((p) => g.kinds.includes(p.kind))
+            .map((p) => {
+              const note = confirmNote(p);
+              return (
+                <Tap key={p.id} scaleTo={0.99} onPress={() => onSend({ placeId: p.id, name: p.name })} accessibilityRole="button" accessibilityLabel={`Send ${p.name}`} style={styles.place}>
+                  <Text style={{ fontSize: 22 }}>{p.emoji}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">{p.name}</Text>
+                    {note && (
+                      <Text variant="small" color="textFaint">
+                        {note}
+                      </Text>
+                    )}
+                  </View>
+                  <Icon name="send" size={16} color="primary" />
+                </Tap>
+              );
+            })}
+        </SheetSection>
+      ))}
     </Sheet>
   );
 }
