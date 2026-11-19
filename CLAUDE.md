@@ -24,7 +24,8 @@ Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for
 - **Max's free deliveries are capped** at `MAX_FREE_DELIVERIES` a month: pass `maxFreeLeft` to `quote()` and call `spendMaxDelivery()` when an order uses one.
 - **React Compiler rules (enforced by lint):** write Reanimated shared values with `.set(...)`, not `.value =`; copy URL params into state with `useOnChange` (hooks/use-on-change) instead of an effect; never call `Date.now()` or read refs during render.
 - Keep non-route code out of `src/app/` (only default-exported screens there).
-- **Portals and sessions:** `store/session` keeps one sign-in per portal (student, vendor, runner), saved in localStorage on the web. On the web, Home (`/`) redirects to `/welcome`, `/business` and `/runner` redirect to `/login?portal=…` until signed in. Phones skip the website (student starts signed in). Full-screen routes are listed in `FULL_SCREEN` in `components/web/app-shell.tsx`.
+- **Portals and sessions:** `store/session` keeps one sign-in per portal (student, staff, vendor, runner), saved in localStorage on the web. On the web, Home (`/`) redirects to `/welcome`, `/business`, `/runner` and `/staff` redirect to `/login?portal=…` until signed in. Phones skip the website (student starts signed in). Full-screen routes are listed in `FULL_SCREEN` in `components/web/app-shell.tsx`.
+- **Who is buying:** lecturers and staff (staff portal) shop the same Market, checkout and orders as students. `session.as` says which account the shared app is showing; read it through `useAccount()` (hooks/use-account) for the name, role line and delivery spots (`officeSpots` for staff, `dropSpots` for students; look any spot up with `spotById`). Don't assume the buyer is the student in shared screens: staff pay the standard fees (no plans, no Max free deliveries) and have no student timetable.
 
 ## Building UI
 

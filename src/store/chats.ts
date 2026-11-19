@@ -298,6 +298,8 @@ type ChatState = {
   setSearching: (chatId: string | null) => void;
   /** Logs an ended call in the chat, like WhatsApp ("📞 Voice call · 2:14"). */
   logCall: (chatId: string, text: string) => void;
+  /** A message from someone else arriving in a chat — e.g. a lecturer posting to a class from the staff portal. */
+  postAs: (chatId: string, from: string, text: string) => void;
   deleteChat: (chatId: string) => void;
   /** Undo for deleteChat: puts the chat back where it was. */
   restoreChat: (chat: Chat, index: number) => void;
@@ -544,6 +546,7 @@ export const useChats = create<ChatState>((set, get) => {
     searching: null,
     setSearching: (searching) => set({ searching }),
     logCall: (chatId, text) => push(chatId, { id: mid(), from: 'system', kind: 'system', text, at: Date.now() }, false),
+    postAs: (chatId, from, text) => push(chatId, { id: mid(), from, kind: 'text', text, at: Date.now() }, true),
     clearChat: (chatId) =>
       set((s) => ({ messages: { ...s.messages, [chatId]: [{ id: mid(), from: 'system', kind: 'system', at: Date.now(), text: 'Chat cleared' }] } })),
     deleteChat: (chatId) => set((s) => ({ chats: s.chats.filter((c) => c.id !== chatId) })),

@@ -43,13 +43,20 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     detail: 'Delivery jobs, seal scans and your wallet',
     join: { label: 'Not running yet? Apply to be a runner', href: '/join/runner' },
   },
+  staff: {
+    label: 'Staff',
+    icon: 'briefcase',
+    title: 'Staff portal',
+    detail: 'Lecturers and university staff: order to your office, post to your classes',
+    join: { label: 'New staff member? Request a staff account', href: '/join/staff' },
+  },
 };
-const ORDER: Portal[] = ['student', 'vendor', 'runner'];
+const ORDER: Portal[] = ['student', 'staff', 'vendor', 'runner'];
 /** Prototype: any six digits work except this one, which shows the wrong-code state. */
 const WRONG_CODE = '000000';
 const DEMO_CODE = '246810';
 
-/** One login page for all three portals: pick a portal, confirm your phone, land in the right place. */
+/** One login page for every portal: pick a portal, confirm your phone, land in the right place. */
 export default function LoginScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -116,7 +123,8 @@ export default function LoginScreen() {
         <Text color="textMuted">Choose your portal — one phone number can have more than one.</Text>
       </View>
 
-      <View style={[styles.portals, isDesktop && { flexDirection: 'row' }]}>
+      {/* Two by two on desktop, so four portal names never get cut off. */}
+      <View style={[styles.portals, isDesktop && styles.portalGrid]}>
         {ORDER.map((key) => {
           const item = PORTALS[key];
           const on = key === portal;
@@ -127,7 +135,7 @@ export default function LoginScreen() {
               onPress={() => choose(key)}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              style={[styles.portal, isDesktop && { flex: 1 }, { backgroundColor: on ? t.primarySoft : t.surface, borderColor: on ? t.primary : t.border }]}>
+              style={[styles.portal, isDesktop && styles.portalCell, { backgroundColor: on ? t.primarySoft : t.surface, borderColor: on ? t.primary : t.border }]}>
               {on ? (
                 <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.portalIcon}>
                   <Icon name={item.icon} size={20} tint="#fff" />
@@ -137,7 +145,7 @@ export default function LoginScreen() {
                   <Icon name={item.icon} size={20} color="textMuted" />
                 </View>
               )}
-              <Text variant="bodyStrong" style={isDesktop ? { textAlign: 'center' } : { flex: 1 }}>
+              <Text variant="bodyStrong" style={{ flex: 1 }}>
                 {item.label}
               </Text>
             </Tap>
@@ -259,6 +267,8 @@ const styles = StyleSheet.create({
   deskRight: { padding: 44, justifyContent: 'center', flexGrow: 1 },
   logo: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   portals: { gap: 10 },
+  portalGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  portalCell: { flexBasis: '46%', flexGrow: 1 },
   portal: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, borderWidth: 1.5 },
   portalIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   portalNote: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg },

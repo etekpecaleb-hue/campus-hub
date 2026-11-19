@@ -210,6 +210,16 @@ function SettingsSection() {
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="briefcase-outline" label="Switch to vendor dashboard" detail="Iya Basira’s Kitchen · prototype" onPress={() => router.push('/business')} />
         <Divider style={{ marginLeft: 60 }} />
+        <MenuRow
+          icon="id-card-outline"
+          label="Staff portal"
+          detail="Lecturers and staff: order to the office, reach classes · prototype"
+          onPress={() => {
+            useSession.getState().signIn('staff');
+            router.push('/staff');
+          }}
+        />
+        <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="lock-closed-outline" label="Privacy" detail="Last seen, read receipts, who can message you" onPress={() => setSheet('privacy')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="shield-outline" label="Safety & help" detail="Support chat, report, blocked people" onPress={() => setSheet('safety')} />

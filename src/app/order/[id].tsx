@@ -21,7 +21,7 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { dropSpots, placeById, routeBetween } from '@/data/campus';
+import { placeById, routeBetween, spotById } from '@/data/campus';
 import { isEdible, rankRunners, runnerById, tierOf, type RunnerProfile } from '@/data/runners';
 import { me } from '@/data/user';
 import { vendorById } from '@/data/vendors';
@@ -101,7 +101,7 @@ export default function OrderScreen() {
   }
 
   const vendor = vendorById(order.vendorId)!;
-  const spot = dropSpots.find((d) => d.id === order.dropSpotId);
+  const spot = spotById(order.dropSpotId);
   const vendorPlace = placeById(vendor.placeId);
   const otherPlace = placeById(delivery ? (spot?.placeId ?? me.hostelPlaceId) : me.hostelPlaceId);
   const route = delivery ? routeBetween(vendorPlace.id, otherPlace.id) : routeBetween(otherPlace.id, vendorPlace.id);

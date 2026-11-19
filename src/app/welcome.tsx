@@ -225,11 +225,12 @@ function HeroVisual({ compact }: { compact: boolean }) {
 
 const PORTAL_CARDS: { portal: Portal; title: string; detail: string; icon: IconName; join: { label: string; href: Href } }[] = [
   { portal: 'student', title: 'Student portal', detail: 'Orders, chats, events, tickets & the library', icon: 'school', join: { label: 'New? Join free', href: '/onboarding' } },
+  { portal: 'staff', title: 'Staff portal', detail: 'Lecturers & staff: order to your office, reach classes', icon: 'briefcase', join: { label: 'Staff? Request access', href: '/join/staff' } },
   { portal: 'vendor', title: 'Vendor portal', detail: 'Live orders, menu, hours, ads & payouts', icon: 'storefront', join: { label: 'Not a vendor? Apply', href: '/join/vendor' } },
   { portal: 'runner', title: 'Runner portal', detail: 'Delivery jobs, seal scans & wallet', icon: 'bicycle', join: { label: 'Not a runner? Apply', href: '/join/runner' } },
 ];
 
-/** The three portal log-ins, floating over the bottom of the hero so they're the first thing you see. */
+/** The portal log-ins, floating over the bottom of the hero so they're the first thing you see. */
 function Portals() {
   const t = useTheme();
   const { isDesktop } = useLayout();
@@ -706,11 +707,12 @@ function FinalCta() {
 function Footer({ wide }: { wide: boolean }) {
   const t = useTheme();
   const cols: { title: string; links: { label: string; href?: Href; url?: string }[] }[] = [
-    { title: 'Join', links: [{ label: 'Students', href: '/onboarding' }, { label: 'Vendors', href: '/join/vendor' }, { label: 'Campus Runners', href: '/join/runner' }] },
+    { title: 'Join', links: [{ label: 'Students', href: '/onboarding' }, { label: 'Lecturers & staff', href: '/join/staff' }, { label: 'Vendors', href: '/join/vendor' }, { label: 'Campus Runners', href: '/join/runner' }] },
     {
       title: 'Log in',
       links: [
         { label: 'Student portal', href: { pathname: '/login', params: { portal: 'student' } } },
+        { label: 'Staff portal', href: { pathname: '/login', params: { portal: 'staff' } } },
         { label: 'Vendor portal', href: { pathname: '/login', params: { portal: 'vendor' } } },
         { label: 'Runner portal', href: { pathname: '/login', params: { portal: 'runner' } } },
       ],

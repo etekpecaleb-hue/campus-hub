@@ -31,7 +31,8 @@ type LibraryState = {
   toggleSave: (docId: string) => void;
   setProgress: (docId: string, value: number) => void;
   uploads: Upload[];
-  addUpload: (upload: Omit<Upload, 'id' | 'at' | 'status'>) => void;
+  /** Student uploads wait for review; a lecturer's course material goes live straight away. */
+  addUpload: (upload: Omit<Upload, 'id' | 'at' | 'status'>, status?: Upload['status']) => void;
 };
 
 let seq = 0;
@@ -54,5 +55,6 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   toggleSave: (docId) => set((s) => ({ saved: { ...s.saved, [docId]: !s.saved[docId] } })),
   setProgress: (docId, value) => set((s) => ({ progress: { ...s.progress, [docId]: Math.max(s.progress[docId] ?? 0, value) } })),
   uploads: [],
-  addUpload: (upload) => set((s) => ({ uploads: [{ ...upload, id: `up-${Date.now().toString(36)}${(seq++).toString(36)}`, at: Date.now(), status: 'review' }, ...s.uploads] })),
+  addUpload: (upload, status = 'review') =>
+    set((s) => ({ uploads: [{ ...upload, id: `up-${Date.now().toString(36)}${(seq++).toString(36)}`, at: Date.now(), status }, ...s.uploads] })),
 }));

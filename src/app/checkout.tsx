@@ -17,10 +17,11 @@ import { Stepper } from '@/components/ui/stepper';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { dropSpots } from '@/data/campus';
+import { spotById } from '@/data/campus';
 import { isEdible } from '@/data/runners';
 import { me } from '@/data/user';
 import { prepLabel, type Fulfillment } from '@/data/vendors';
+import { useAccount } from '@/hooks/use-account';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
@@ -44,14 +45,18 @@ export default function CheckoutScreen() {
   const decrement = useCart((s) => s.decrement);
   const clear = useCart((s) => s.clear);
   const place = useOrders((s) => s.place);
-  const plan = useSettings((s) => s.plan);
+  const studentPlan = useSettings((s) => s.plan);
+  // Lecturers and staff (staff portal) order to their office and pay the standard fees: student plans don't apply.
+  const account = useAccount();
+  const staff = account.role === 'staff';
+  const plan = staff ? ('free' as const) : studentPlan;
   const maxUsed = useSettings((s) => s.maxDeliveriesUsed);
   const statusOf = useOpenNow();
   const live = vendor ? statusOf(vendor) : undefined;
 
-  const smartSlot = `After ${me.nextClass.code} · ${me.nextClass.readyAt}`;
+  const smartSlot = staff ? 'Lunch break · 1:00 PM' : `After ${me.nextClass.code} · ${me.nextClass.readyAt}`;
   const [fulfillment, setFulfillment] = useState<Fulfillment>(vendor?.fulfillment.includes('delivery') ? 'delivery' : 'pickup');
-  const [dropSpot, setDropSpot] = useState(me.defaultDropSpot);
+  const [dropSpot, setDropSpot] = useState(account.defaultSpot);
   const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : live && !live.open ? `When they open · ${live.opensAt}` : 'ASAP');
   // Starts on what you picked in Profile → Payment methods.
   const [payment, setPayment] = useState<PaymentMethod>(() => usePayments.getState().preferred);
@@ -91,7 +96,7 @@ export default function CheckoutScreen() {
     );
   }
 
-  const maxFreeLeft = Math.max(0, MAX_FREE_DELIVERIES - maxUsed);
+  const maxFreeLeft = staff ? 0 : Math.max(0, MAX_FREE_DELIVERIES - maxUsed);
   const q = quote(vendor, subtotal, fulfillment, plan, maxFreeLeft);
   const plusQuote = quote(vendor, subtotal, fulfillment, 'plus');
   const plusSaving = q.total - plusQuote.total;
@@ -195,8 +200,9 @@ export default function CheckoutScreen() {
 
       {fulfillment === 'delivery' ? (
         <Animated.View key="delivery" entering={FadeIn} style={{ gap: 10 }}>
+          {staff && <InfoRow icon="briefcase" tone="violet" text={`Ordering as ${account.name}. Staff pay the standard fees; the bag is sealed and brought to your office.`} />}
           {chipRow(
-            dropSpots.map((d) => (
+            account.spots.map((d) => (
               <Chip key={d.id} label={d.label} icon="location-outline" selected={dropSpot === d.id} onPress={() => setDropSpot(d.id)} />
             )),
           )}
@@ -216,7 +222,7 @@ export default function CheckoutScreen() {
             tone="violet"
             text={
               (runnerChoice === 'auto'
-                ? `We send the best-rated student runner near ${vendor.name} — your favourites first — to ${dropSpots.find((d) => d.id === dropSpot)?.detail}.`
+                ? `We send the best-rated student runner near ${vendor.name} — your favourites first — to ${spotById(dropSpot)?.detail}.`
                 : 'Nearby runners offer to take it. You’ll see each one’s photo, rating and badge, and pick — or we choose after a minute.') +
               (isEdible(vendor.category) ? ' Food and drinks only go with Trusted runners and above.' : '')
             }
@@ -239,7 +245,11 @@ export default function CheckoutScreen() {
       )}
       {slot === smartSlot && (
         <Animated.View entering={FadeIn}>
-          <InfoRow icon="school" tone="violet" text={`Timed to your timetable: ${me.nextClass.code} ends ${me.nextClass.endsAt} at ${me.nextClass.venue}.`} />
+          <InfoRow
+            icon={staff ? 'cafe' : 'school'}
+            tone="violet"
+            text={staff ? 'Timed for your lunch break, so it reaches your office hot.' : `Timed to your timetable: ${me.nextClass.code} ends ${me.nextClass.endsAt} at ${me.nextClass.venue}.`}
+          />
         </Animated.View>
       )}
     </Section>
@@ -264,7 +274,7 @@ export default function CheckoutScreen() {
   );
 
   const upsell =
-    plan === 'free' && plusSaving > 0 ? (
+    plan === 'free' && plusSaving > 0 && !staff ? (
       <Tap
         scaleTo={0.98}
         onPress={() => {

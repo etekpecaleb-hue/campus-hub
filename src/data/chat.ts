@@ -15,6 +15,8 @@ export const people: Record<string, Author> = {
   emeka: { id: 'emeka', name: 'Emeka O.', handle: '@emeka.runs', initials: 'EO', meta: 'Campus Runner · Mech. Eng 300L' },
   fos: { id: 'fos', name: 'Faculty of Science', handle: '@rsu.science', initials: 'FS', badge: 'official', meta: 'Faculty office' },
   support: { id: 'support', name: 'Campus Hub Support', handle: '@campushub', initials: 'CH', badge: 'official', meta: 'Usually replies in 2 minutes · 7am–11pm' },
+  // A lecturer, from the staff portal: posts to her classes carry the official mark.
+  'dr-amadi': { id: 'dr-amadi', name: 'Dr. Chinwe Amadi', handle: '@dr.amadi', initials: 'CA', badge: 'official', meta: 'Senior Lecturer · Computer Science' },
   // A scam account for the prototype: it borrows the Campus Hub name but has no badge and no verified student.
   'campus-rewards': { id: 'campus-rewards', name: 'Campus Hub Rewards 🎁', handle: '@campushub.reward', initials: 'CR', meta: 'Not verified · joined this week' },
 };

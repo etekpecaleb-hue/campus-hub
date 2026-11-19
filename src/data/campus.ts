@@ -61,3 +61,14 @@ export const dropSpots: DropSpot[] = [
   { id: 'library', placeId: 'library', label: 'Library', detail: 'Ground floor lobby' },
   { id: 'science', placeId: 'science', label: 'Faculty of Science', detail: 'LT 2 entrance' },
 ];
+
+/** Where lecturers and staff take deliveries: offices and staff rooms (placeholders until RSU's real buildings are mapped). */
+export const officeSpots: DropSpot[] = [
+  { id: 'office-cs', placeId: 'science', label: 'Room 214 · your office', detail: 'Faculty of Science · Room 214, Computer Science' },
+  { id: 'staff-room-sci', placeId: 'science', label: 'Staff room', detail: 'Faculty of Science · ground floor' },
+  { id: 'library-staff', placeId: 'library', label: 'Library staff office', detail: 'Library · first floor' },
+  { id: 'senate', placeId: 'gate', label: 'Senate building', detail: 'Reception, by the main gate' },
+];
+
+/** Any drop spot, student or staff. */
+export const spotById = (id?: string) => [...dropSpots, ...officeSpots].find((d) => d.id === id);

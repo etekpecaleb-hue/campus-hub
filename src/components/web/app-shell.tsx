@@ -14,17 +14,20 @@ import { PulseDot } from '@/components/ui/pulse-dot';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { campus, placeById } from '@/data/campus';
+import { campus, placeById, spotById } from '@/data/campus';
 import { mySpaces } from '@/data/social';
-import { me } from '@/data/user';
+import { myCourses } from '@/data/staff';
+import { useAccount } from '@/hooks/use-account';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
 import { useCarts } from '@/store/cart';
 import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder, useOrders } from '@/store/orders';
-import { initialsOf, useProfile } from '@/store/profile';
+import { useProfile } from '@/store/profile';
+import { useSession, useStaffMode } from '@/store/session';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
+import { useStaff } from '@/store/staff';
 import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -59,6 +62,14 @@ const NAV: NavItem[] = [
   },
   { label: 'Orders', href: '/orders', icon: ['receipt', 'receipt-outline'], match: (p) => p.startsWith('/order') },
   { label: 'Profile', href: '/me', icon: ['person-circle', 'person-circle-outline'], match: (p) => p.startsWith('/me') },
+];
+
+/** Lecturers and staff (staff portal): their home, and the shared Market, orders and events. */
+const STAFF_NAV: NavItem[] = [
+  { label: 'Staff home', href: '/staff', icon: ['briefcase', 'briefcase-outline'], match: (p) => p.startsWith('/staff') },
+  NAV[2],
+  NAV[6],
+  NAV[5],
 ];
 
 /** Routes that render without the student sidebar and top bar. */
@@ -98,7 +109,11 @@ function Sidebar() {
   const active = useActiveOrder();
   const plan = useSettings((s) => s.plan);
   const saved = useOrders((s) => s.orders.reduce((n, o) => n + o.quote.savings, 0));
-  const profile = useProfile();
+  const account = useAccount();
+  const staff = account.role === 'staff';
+  const studentToo = useSession((s) => s.student);
+  const shopAs = useSession((s) => s.shopAs);
+  const nav = staff ? STAFF_NAV : NAV;
   const unreadChats = useUnreadChats();
   const setSidebar = useSettings((s) => s.setSidebar);
 
@@ -122,7 +137,7 @@ function Sidebar() {
     <Animated.View style={[styles.sidebar, animatedWidth, WEB_BLUR, { backgroundColor: t.glass, borderColor: t.glassBorder }]}>
       <ScrollView contentContainerStyle={[styles.sideScroll, !expanded && { alignItems: 'center' }]} showsVerticalScrollIndicator={false}>
         <View style={[styles.brandRow, !expanded && { flexDirection: 'column', gap: 10 }]}>
-          <Tap onPress={() => router.navigate('/')} scaleTo={0.98} style={styles.brand} accessibilityLabel="Campus Hub home">
+          <Tap onPress={() => router.navigate(account.home)} scaleTo={0.98} style={styles.brand} accessibilityLabel="Campus Hub home">
             <LinearGradient colors={[...gradients.ember]} style={styles.logo}>
               <Icon name="planet" size={22} tint="#fff" />
             </LinearGradient>
@@ -139,7 +154,7 @@ function Sidebar() {
         </View>
 
         <View style={{ gap: 4, alignSelf: 'stretch' }}>
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const on = item.match(pathname);
             const live = item.label === 'Orders' && !!active;
             const badge = item.label === 'Chats' ? unreadChats : 0;
@@ -172,7 +187,25 @@ function Sidebar() {
           })}
         </View>
 
-        {expanded && (
+        {expanded && staff && (
+          <View style={{ gap: 6, alignSelf: 'stretch' }}>
+            <Text variant="caption" color="textFaint" style={{ paddingHorizontal: 12, marginBottom: 2 }}>
+              Your courses
+            </Text>
+            {myCourses.map((c) => (
+              <Tap key={c.code} scaleTo={0.98} onPress={() => router.navigate('/staff')} style={styles.space}>
+                <ArtTile emoji="📘" gradient="dusk" size={30} radius={9} />
+                <Text variant="smallStrong" style={{ flex: 1 }} numberOfLines={1}>
+                  {c.code} · {c.title}
+                </Text>
+                <Text variant="small" color="textMuted">
+                  {c.students}
+                </Text>
+              </Tap>
+            ))}
+          </View>
+        )}
+        {expanded && !staff && (
           <View style={{ gap: 6, alignSelf: 'stretch' }}>
             <Text variant="caption" color="textFaint" style={{ paddingHorizontal: 12, marginBottom: 2 }}>
               Your spaces
@@ -196,7 +229,29 @@ function Sidebar() {
 
       <View style={[styles.sideFooter, { borderColor: t.border }, !expanded && { alignItems: 'center' }]}>
         {expanded &&
-          (plan === 'free' ? (
+          (staff ? (
+            <View style={[styles.planCard, { backgroundColor: t.surfaceAlt }]}>
+              <View style={styles.inline}>
+                <Icon name="shield-checkmark" size={16} color="success" />
+                <Text variant="smallStrong">Verified staff</Text>
+              </View>
+              <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                Standard fees · deliveries to your office
+              </Text>
+              {studentToo && (
+                <Tap
+                  onPress={() => {
+                    shopAs('student');
+                    router.navigate('/');
+                  }}
+                  accessibilityRole="button">
+                  <Text variant="smallStrong" color="primary" style={{ fontSize: 12 }}>
+                    Switch to your student account →
+                  </Text>
+                </Tap>
+              )}
+            </View>
+          ) : plan === 'free' ? (
             <Tap scaleTo={0.98} hoverLift onPress={() => router.navigate('/plans')} style={[styles.planCard, { backgroundColor: t.inverse }]}>
               <View style={styles.inline}>
                 <Icon name="flash" size={16} tint={t.accent} />
@@ -217,15 +272,15 @@ function Sidebar() {
             </View>
           ))}
         <View style={[styles.inline, { gap: 10 }, !expanded && { flexDirection: 'column' }]}>
-          <Tap onPress={() => router.navigate('/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel="Your profile">
-            <Avatar photo={profile.photo} initials={initialsOf(profile.firstName, profile.lastName)} size={36} />
+          <Tap onPress={() => router.navigate(staff ? '/staff' : '/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel="Your profile">
+            <Avatar photo={account.photo} initials={account.initials} size={36} />
             {expanded && (
               <View style={{ flex: 1 }}>
                 <Text variant="smallStrong" numberOfLines={1}>
-                  {profile.firstName} {profile.lastName}
+                  {account.name}
                 </Text>
                 <Text variant="small" color="textMuted" style={{ fontSize: 12 }} numberOfLines={1}>
-                  {me.department} · {me.level}
+                  {account.line}
                 </Text>
               </View>
             )}
@@ -254,6 +309,9 @@ function TopBar() {
   const [query, setQuery] = useState('');
   const hostel = placeById(useProfile((s) => s.hostelPlaceId));
   const room = useProfile((s) => s.room);
+  // Staff see their office instead of a hostel room.
+  const staff = useStaffMode();
+  const office = spotById(useStaff((s) => s.officeSpotId));
 
   const submit = () => {
     const q = query.trim();
@@ -285,9 +343,9 @@ function TopBar() {
       {width >= 1180 && (
         <View style={[styles.location, { backgroundColor: t.surface, borderColor: t.glassBorder }]}>
           <Icon name="location" size={14} color="primary" />
-          <Text variant="smallStrong">{hostel.name}</Text>
+          <Text variant="smallStrong">{staff ? office?.label : hostel.name}</Text>
           <Text variant="small" color="textMuted">
-            · {room}
+            · {staff ? office?.detail : room}
           </Text>
         </View>
       )}
