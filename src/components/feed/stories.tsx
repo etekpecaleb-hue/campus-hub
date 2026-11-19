@@ -4,35 +4,45 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleS
 import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { CampusCamera, type Capture } from '@/components/camera/campus-camera';
-import { Avatar } from '@/components/ui/avatar';
 import { Icon } from '@/components/ui/icon';
+import { Octagon } from '@/components/ui/octagon';
 import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { authors, stories } from '@/data/feed';
-import { photos } from '@/data/photos';
 import { useChats } from '@/store/chats';
+import { useFeed } from '@/store/feed';
+import { useProfile } from '@/store/profile';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const STORY_MS = 5000;
 
-/** Facebook-style story cards with Instagram-style gradient rings. */
+const TILE = 70;
+
+/**
+ * Stories as octagons — the shape of the CaChi Cloud mark — ringed by the mark's open orbit while
+ * there's something new, grey once you've watched it. Our own look, not Instagram's circles.
+ */
 export function StoriesRow({ onOpen, inset = 16 }: { onOpen: (index: number) => void; inset?: number }) {
   const t = useTheme();
+  const seen = useFeed((s) => s.seenStories);
+  const myPhoto = useProfile((s) => s.photo);
   const [camera, setCamera] = useState(false);
   // Your latest story this session (24 hours in the real app).
   const [mine, setMine] = useState<Capture>();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: inset }}>
-      <Tap hoverLift scaleTo={0.96} onPress={() => setCamera(true)} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel={mine ? 'Add to your story' : 'Add story'}>
-        <Photo id={mine?.uri ?? photos.tobi} filter={mine?.filter} requestWidth={110} requestHeight={120} faces style={{ height: 118 }} fallbackGradient="ember" />
-        <View style={[styles.addBtn, { borderColor: t.surface }]}>
-          <LinearGradient colors={brandGlow} style={StyleSheet.absoluteFill} />
-          <Icon name="add" size={20} tint="#fff" />
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: inset }}>
+      <Tap scaleTo={0.94} onPress={() => setCamera(true)} style={styles.tile} accessibilityLabel={mine ? 'Add to your story' : 'Add story'}>
+        <View>
+          <Octagon photo={mine?.uri ?? myPhoto} initials="Me" size={TILE} ring={mine ? 'new' : 'none'} />
+          <View style={[styles.add, { borderColor: t.background }]}>
+            <LinearGradient colors={brandGlow} style={StyleSheet.absoluteFill} />
+            <Icon name="add" size={14} tint="#fff" />
+          </View>
         </View>
-        <Text variant="smallStrong" center style={{ marginTop: 18, fontSize: 12 }}>
+        <Text variant="small" numberOfLines={1} style={styles.name}>
           {mine ? 'Your story' : 'Add story'}
         </Text>
       </Tap>
@@ -48,14 +58,11 @@ export function StoriesRow({ onOpen, inset = 16 }: { onOpen: (index: number) => 
       />
       {stories.map((s, i) => {
         const a = authors[s.authorId];
+        const watched = !!s.seen || !!seen[s.id];
         return (
-          <Tap key={s.id} hoverLift scaleTo={0.96} onPress={() => onOpen(i)} style={styles.card} accessibilityLabel={`${s.label}'s story`}>
-            <Photo id={s.photo} requestWidth={110} requestHeight={180} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
-            <LinearGradient colors={['rgba(13,12,29,0.05)', 'rgba(13,12,29,0.75)']} style={StyleSheet.absoluteFill} />
-            <View style={styles.ring}>
-              <Avatar photo={a.avatar} initials={a.initials} size={32} ring={!s.seen} seenRing={s.seen} />
-            </View>
-            <Text variant="smallStrong" numberOfLines={2} style={styles.label}>
+          <Tap key={s.id} scaleTo={0.94} onPress={() => onOpen(i)} style={styles.tile} accessibilityLabel={`${s.label}'s story${watched ? ', seen' : ''}`}>
+            <Octagon photo={a.avatar} initials={a.initials} size={TILE} ring={watched ? 'seen' : 'new'} />
+            <Text variant={watched ? 'small' : 'smallStrong'} numberOfLines={1} style={[styles.name, watched && { color: t.textMuted }]}>
               {s.label}
             </Text>
           </Tap>
@@ -80,6 +87,12 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
   const [paused, setPaused] = useState(false);
   const shown = useRef(-1);
   const first = author.name.split(' ')[0];
+  const seeStory = useFeed((s) => s.seeStory);
+
+  // Watching a story greys its orbit in the row.
+  useEffect(() => {
+    seeStory(story.id);
+  }, [story.id, seeStory]);
 
   useEffect(() => {
     if (shown.current !== index) {
@@ -130,7 +143,7 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
           </View>
 
           <View style={styles.storyHead}>
-            <Avatar photo={author.avatar} initials={author.initials} size={36} />
+            <Octagon photo={author.avatar} initials={author.initials} size={38} />
             <View style={{ flex: 1 }}>
               <Text variant="smallStrong" style={{ color: '#fff' }}>
                 {author.name}
@@ -178,21 +191,9 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
 }
 
 const styles = StyleSheet.create({
-  card: { width: 104, height: 172, borderRadius: radius.xl, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent' },
-  addBtn: {
-    position: 'absolute',
-    top: 100,
-    alignSelf: 'center',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 3,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ring: { position: 'absolute', top: 8, left: 8 },
-  label: { position: 'absolute', left: 10, right: 8, bottom: 10, color: '#fff', fontSize: 12 },
+  tile: { width: TILE + 6, alignItems: 'center', gap: 5 },
+  add: { position: 'absolute', right: 2, bottom: 2, width: 22, height: 22, borderRadius: 11, borderWidth: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 12, maxWidth: TILE + 6, textAlign: 'center' },
   viewer: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,6,12,0.94)', alignItems: 'center', justifyContent: 'center', zIndex: 50 },
   storyCard: { borderRadius: radius.xl, overflow: 'hidden' },
   bars: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', gap: 4 },

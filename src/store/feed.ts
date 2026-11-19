@@ -42,6 +42,9 @@ type FeedState = {
   /** People you followed here (on top of the ones you already follow). */
   follows: Record<string, true>;
   follow: (authorId: string) => void;
+  /** Stories you have watched: their orbit turns grey. */
+  seenStories: Record<string, true>;
+  seeStory: (id: string) => void;
 };
 
 /** Adds `key` to a set-like record, or removes it when it's already there. */
@@ -55,6 +58,8 @@ function flip(map: Record<string, true>, key: string) {
 let seq = 0;
 
 export const useFeed = create<FeedState>((set) => ({
+  seenStories: {},
+  seeStory: (id) => set((s) => (s.seenStories[id] ? s : { seenStories: { ...s.seenStories, [id]: true } })),
   mine: [],
   addPost: (post) =>
     set((s) => ({ mine: [{ ...post, id: `p-me-${Date.now()}`, authorId: 'me', time: 'now', likes: 0, comments: 0, reposts: 0 }, ...s.mine] })),
