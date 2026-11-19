@@ -21,12 +21,13 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { placeById, routeBetween, spotById } from '@/data/campus';
+import { placeById, spotById } from '@/data/campus';
 import { isEdible, rankRunners, runnerById, tierOf, type RunnerProfile } from '@/data/runners';
 import { me } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
+import { walkRoute } from '@/lib/walk';
 import { useCall } from '@/store/calls';
 import { useChats } from '@/store/chats';
 import { FLOW, STATUS_COPY, useOrders, type Order } from '@/store/orders';
@@ -104,7 +105,8 @@ export default function OrderScreen() {
   const spot = spotById(order.dropSpotId);
   const vendorPlace = placeById(vendor.placeId);
   const otherPlace = placeById(delivery ? (spot?.placeId ?? me.hostelPlaceId) : me.hostelPlaceId);
-  const route = delivery ? routeBetween(vendorPlace.id, otherPlace.id) : routeBetween(otherPlace.id, vendorPlace.id);
+  // Delivery: the runner's way from the vendor to your drop spot. Pickup: your walk to the vendor.
+  const route = delivery ? walkRoute(vendorPlace.id, otherPlace.id) : walkRoute(otherPlace.id, vendorPlace.id);
   const done = order.status === 'delivered' || order.status === 'collected';
   const refunded = order.status === 'refunded';
   const runner = runnerById(order.runnerId);
@@ -142,13 +144,18 @@ export default function OrderScreen() {
         route={route}
         from={delivery ? vendorPlace : otherPlace}
         to={delivery ? otherPlace : vendorPlace}
+        you={delivery ? route.points[route.points.length - 1] : route.points[0]}
         progress={progress}
-        marker={delivery ? '🛵' : '🚶🏾'}
-        showMarker={delivery || order.status === 'ready'}
+        marker="🛵"
+        showMarker={delivery}
+        label={delivery ? `Map: the runner’s way from ${vendor.name} to ${spot?.label ?? otherPlace.name}` : `Map: your walk to ${vendor.name}, about ${route.minutes} minutes`}
       />
       <View style={[styles.eta, { backgroundColor: t.surface }]}>
         {!done && !refunded && <PulseDot color={t.success} size={8} />}
-        <Text variant="smallStrong">{etaLabel(order)}</Text>
+        <Text variant="smallStrong">
+          {etaLabel(order)}
+          {!delivery && order.status === 'ready' ? ` · ${route.minutes} min walk` : ''}
+        </Text>
       </View>
     </Card>
   );
