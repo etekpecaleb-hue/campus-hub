@@ -1,5 +1,6 @@
 import { StyleSheet, Text as RNText } from 'react-native';
 
+import { contextMenu } from '@/components/ui/action-sheet';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -11,16 +12,21 @@ type Props = {
   label: string;
   selected?: boolean;
   onPress?: () => void;
+  /** Long-press (right-click on the web), e.g. to edit a chat list. */
+  onLongPress?: () => void;
   emoji?: string;
   icon?: IconName;
 };
 
-export function Chip({ label, selected, onPress, emoji, icon }: Props) {
+export function Chip({ label, selected, onPress, onLongPress, emoji, icon }: Props) {
   const t = useTheme();
   return (
     <Tap
       haptic
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      {...(onLongPress ? contextMenu(onLongPress) : {})}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       style={[

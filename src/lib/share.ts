@@ -1,5 +1,7 @@
 /** Links people can copy or send. One place to change once Campus Hub's public address is final. */
 const ORIGIN = 'https://campushub.cachicloud.com';
+/** The site's host name, for telling our own links from other sites'. */
+export const SITE_HOST = ORIGIN.replace(/^https?:\/\//, '');
 
 export const postLink = (id: string) => `${ORIGIN}/p/${id}`;
 export const productLink = (id: string) => `${ORIGIN}/product/${id}`;

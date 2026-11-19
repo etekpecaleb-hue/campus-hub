@@ -1,21 +1,26 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
+import { AuthorMark } from '@/components/ui/author-mark';
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
-import { Icon } from '@/components/ui/icon';
+import { Field } from '@/components/ui/field';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { Sheet, SheetSection } from '@/components/ui/sheet';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
-import { communityById, firstName, people } from '@/data/chat';
+import { communityById, firstName, people, unverifiedPeople } from '@/data/chat';
 import { docById } from '@/data/library';
 import { useOnChange } from '@/hooks/use-on-change';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
-import { isUnread, useChats, type Chat, type Message } from '@/store/chats';
+import { inFolder, isBusinessChat, isUnread, useChats, type Chat, type ChatFolder, type Message } from '@/store/chats';
+import { seesLastSeen, seesOnline, usePrivacy, type RequestsFrom } from '@/store/privacy';
 import { brandGlow, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -47,13 +52,33 @@ export function messageSummary(msg: Message) {
       return `📄 ${docById(msg.docId ?? '')?.title ?? 'Document'}`;
     case 'order':
       return `🛵 ${msg.text ?? 'Order update'}`;
+    case 'poll':
+      return `📊 ${msg.poll?.question ?? 'Poll'}`;
+    case 'file':
+      return `📎 ${msg.file?.name ?? 'Document'}`;
+    case 'location':
+      return msg.location?.liveUntil ? '📍 Live location' : `📍 ${msg.location?.name ?? 'Location'}`;
     default:
       return msg.text ?? '';
   }
 }
 
+/** "online", "last seen …" or the chat's note — within what your privacy settings let you see. */
+export function presenceLine(chat: Chat, canSeeOnline: boolean, canSeeLastSeen: boolean) {
+  if (chat.online && canSeeOnline) return 'online';
+  const line = chat.lastSeen ?? '';
+  return line.startsWith('last seen') && !canSeeLastSeen ? '' : line;
+}
+
+/** Message requests you'll see, given who you let message you. */
+function showsRequest(chat: Chat, from: RequestsFrom) {
+  if (!chat.request || from === 'nobody') return false;
+  return !(from === 'verified' && !!chat.personId && unverifiedPeople.has(chat.personId));
+}
+
 export function ChatAvatar({ chat, size = 52 }: { chat: Chat; size?: number }) {
   const t = useTheme();
+  const showOnline = usePrivacy(seesOnline);
   const person = chat.personId ? people[chat.personId] : undefined;
   return (
     <View style={{ width: size, height: size }}>
@@ -64,7 +89,7 @@ export function ChatAvatar({ chat, size = 52 }: { chat: Chat; size?: number }) {
       ) : (
         <ArtTile emoji={chat.emoji ?? '👥'} gradient={chat.kind === 'announcement' ? 'dusk' : 'ember'} size={size} radius={size * 0.32} emojiScale={0.46} />
       )}
-      {chat.online && <View style={[styles.online, { borderColor: t.surface, backgroundColor: t.success }]} />}
+      {chat.online && showOnline && <View style={[styles.online, { borderColor: t.surface, backgroundColor: t.success }]} />}
     </View>
   );
 }
@@ -81,9 +106,15 @@ function ChatRow({ chat, selected, archivedTag, onPress, onMenu }: { chat: Chat;
   const t = useTheme();
   const messages = useChats((s) => s.messages[chat.id]);
   const typing = useChats((s) => s.typing[chat.id]);
+  const readReceipts = usePrivacy((s) => s.readReceipts);
   const last = messages?.[messages.length - 1];
   const community = chat.communityId ? communityById(chat.communityId) : undefined;
   const unread = isUnread(chat);
+  // "@" beside the count when one of the unread messages mentions you.
+  const mentioned = chat.unread > 0 && !!messages?.slice(-chat.unread).some((m) => m.mentions?.includes('me'));
+  // Read receipts off: no blue ticks in direct messages, yours or theirs.
+  const lastStatus = chat.kind === 'dm' && !readReceipts && last?.status === 'read' ? 'delivered' : last?.status;
+  const risky = chat.request && !!chat.personId && unverifiedPeople.has(chat.personId);
 
   let prefix = '';
   if (last && last.from !== 'me' && last.from !== 'system' && chat.kind !== 'dm') prefix = `${firstName(last.from)}: `;
@@ -105,23 +136,33 @@ function ChatRow({ chat, selected, archivedTag, onPress, onMenu }: { chat: Chat;
       <ChatAvatar chat={chat} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={styles.line}>
-          <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
-            {chatTitle(chat)}
-          </Text>
+          <View style={[styles.line, { flex: 1, gap: 4, minWidth: 0 }]}>
+            <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {chatTitle(chat)}
+            </Text>
+            <AuthorMark author={chat.personId ? people[chat.personId] : undefined} size={14} />
+          </View>
           {last && (
             <Text variant="small" style={{ fontSize: 12, color: unread ? t.primary : t.textFaint }}>
               {formatChatTime(last.at)}
             </Text>
           )}
         </View>
-        {community && chat.kind !== 'dm' && (
-          <Text variant="small" numberOfLines={1} style={{ fontSize: 11, color: t.textFaint }}>
-            {chat.kind === 'announcement' ? '📣 Announcements' : `in ${community.name}`}
+        {risky ? (
+          <Text variant="small" color="danger" numberOfLines={1} style={{ fontSize: 11 }}>
+            ⚠️ Not verified · not a Campus Hub account
           </Text>
+        ) : (
+          community &&
+          chat.kind !== 'dm' && (
+            <Text variant="small" numberOfLines={1} style={{ fontSize: 11, color: t.textFaint }}>
+              {chat.kind === 'announcement' ? '📣 Announcements' : `in ${community.name}`}
+            </Text>
+          )
         )}
         <View style={styles.line}>
           <View style={[styles.line, { flex: 1, gap: 4 }]}>
-            {last?.from === 'me' && !last.deleted && <StatusTicks status={last.status} />}
+            {last?.from === 'me' && !last.deleted && <StatusTicks status={lastStatus} />}
             <Text variant="small" numberOfLines={1} style={{ flex: 1, color: typing ? t.primary : unread ? t.text : t.textMuted }}>
               {typing ? `${firstName(typing)} is typing…` : last ? `${prefix}${messageSummary(last)}` : ''}
             </Text>
@@ -129,6 +170,13 @@ function ChatRow({ chat, selected, archivedTag, onPress, onMenu }: { chat: Chat;
           {archivedTag && chat.archived && <Icon name="archive-outline" size={14} color="textFaint" />}
           {chat.muted && <Icon name="volume-mute" size={14} color="textFaint" />}
           {chat.pinned && !unread && <Icon name="pin" size={14} color="textFaint" />}
+          {mentioned && (
+            <View style={[styles.badge, { backgroundColor: chat.muted ? t.textFaint : t.primary }]} accessibilityLabel="You were mentioned">
+              <Text variant="caption" style={{ color: '#fff', fontSize: 11, letterSpacing: 0 }}>
+                @
+              </Text>
+            </View>
+          )}
           {unread && (
             <View style={[styles.badge, chat.unread === 0 && styles.dot, chat.muted && { backgroundColor: t.textFaint }]}>
               {!chat.muted && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
@@ -148,12 +196,12 @@ function ChatRow({ chat, selected, archivedTag, onPress, onMenu }: { chat: Chat;
 /** Who or what the long-press menu is about. */
 function MenuHeader({ chat }: { chat: Chat }) {
   const t = useTheme();
+  const canSeeOnline = usePrivacy(seesOnline);
+  const canSeeLastSeen = usePrivacy(seesLastSeen);
   const community = chat.communityId ? communityById(chat.communityId) : undefined;
   const sub =
     chat.kind === 'dm'
-      ? chat.online
-        ? 'online'
-        : (chat.lastSeen ?? 'Direct message')
+      ? presenceLine(chat, canSeeOnline, canSeeLastSeen) || 'Direct message'
       : `${chat.kind === 'announcement' ? 'Announcements' : 'Group'} · ${(chat.members ?? 0).toLocaleString()} members${community && chat.kind === 'group' ? ` · ${community.name}` : ''}`;
   return (
     <View style={[styles.menuHead, { borderBottomColor: t.glassBorder }]}>
@@ -170,11 +218,13 @@ function MenuHeader({ chat }: { chat: Chat }) {
   );
 }
 
-type Filter = 'all' | 'unread' | 'favourites' | 'groups' | 'direct';
+type Filter = 'all' | 'unread' | 'favourites' | 'groups' | 'direct' | `f-${string}`;
+type ListView = 'main' | 'archive' | 'requests';
 
 export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: string; onOpen: (chatId: string) => void; query: string; header?: ReactNode }) {
   const t = useTheme();
   const chats = useChats((s) => s.chats);
+  const folders = useChats((s) => s.folders);
   const blocked = useChats((s) => s.blocked);
   const updateChat = useChats((s) => s.updateChat);
   const markRead = useChats((s) => s.markRead);
@@ -182,44 +232,107 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
   const leaveGroup = useChats((s) => s.leaveGroup);
   const deleteChat = useChats((s) => s.deleteChat);
   const restoreChat = useChats((s) => s.restoreChat);
+  const acceptRequest = useChats((s) => s.acceptRequest);
+  const toggleInFolder = useChats((s) => s.toggleInFolder);
+  const deleteFolder = useChats((s) => s.deleteFolder);
+  const requestsFrom = usePrivacy((s) => s.requests);
   const [filter, setFilter] = useState<Filter>('all');
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [view, setView] = useState<ListView>('main');
   const [menuId, setMenuId] = useState<string | null>(null);
-  const searching = query.trim().length > 0;
+  // "Add to list…" for a chat, the menu of a list's chip, and the sheet that makes or edits a list.
+  const [listFor, setListFor] = useState<string | null>(null);
+  const [folderMenu, setFolderMenu] = useState<string | null>(null);
+  const [folderSheet, setFolderSheet] = useState<{ folder?: ChatFolder; preselect?: string } | null>(null);
+  const q = query.trim().toLowerCase();
+  const searching = q.length > 0;
 
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const active = archiveOpen ? 'all' : filter;
-    const filtered = chats.filter((c) => {
+  const activeFolder = filter.startsWith('f-') ? folders.find((f) => f.id === filter) : undefined;
+  // A list that was deleted falls back to All.
+  const active: Filter = view !== 'main' || (filter.startsWith('f-') && !activeFolder) ? 'all' : filter;
+  const requests = chats.filter((c) => showsRequest(c, requestsFrom));
+
+  const filtered = chats.filter((c) => {
+    // Requests only show in their own list, until you accept them.
+    if (c.request) {
+      if (view !== 'requests' || !showsRequest(c, requestsFrom)) return false;
+    } else {
+      if (view === 'requests') return false;
       // Search looks everywhere, archive included; otherwise archived chats only show in the archive.
-      if (!q && !!c.archived !== archiveOpen) return false;
-      if (active === 'unread' && !isUnread(c)) return false;
-      if (active === 'favourites' && !c.favorite) return false;
-      if (active === 'groups' && c.kind === 'dm') return false;
-      if (active === 'direct' && c.kind !== 'dm') return false;
-      if (q && !chatTitle(c).toLowerCase().includes(q) && !c.title.toLowerCase().includes(q)) return false;
-      return true;
-    });
-    return [...filtered.filter((c) => c.pinned), ...filtered.filter((c) => !c.pinned)];
-  }, [chats, filter, query, archiveOpen]);
-
-  const archived = chats.filter((c) => c.archived);
-  const archivedUnread = archived.filter(isUnread).length;
-  // Unarchiving the last chat takes you back to the main list.
-  useOnChange(archived.length === 0, (none) => {
-    if (none) setArchiveOpen(false);
+      if (!searching && !!c.archived !== (view === 'archive')) return false;
+    }
+    if (active === 'unread' && !isUnread(c)) return false;
+    if (active === 'favourites' && !c.favorite) return false;
+    if (active === 'groups' && c.kind === 'dm') return false;
+    if (active === 'direct' && c.kind !== 'dm') return false;
+    if (activeFolder && view === 'main' && !inFolder(activeFolder, c)) return false;
+    if (searching && !chatTitle(c).toLowerCase().includes(q) && !c.title.toLowerCase().includes(q)) return false;
+    return true;
   });
-  const unreadCount = chats.filter((c) => isUnread(c) && !c.archived).length;
+  const list = [...filtered.filter((c) => c.pinned), ...filtered.filter((c) => !c.pinned)];
+
+  const archived = chats.filter((c) => c.archived && !c.request);
+  const archivedUnread = archived.filter(isUnread).length;
+  // Emptying the archive (or the requests) takes you back to the main list.
+  useOnChange(archived.length === 0, (none) => {
+    if (none && view === 'archive') setView('main');
+  });
+  useOnChange(requests.length === 0, (none) => {
+    if (none && view === 'requests') setView('main');
+  });
+  const unreadCount = chats.filter((c) => isUnread(c) && !c.archived && !c.request).length;
   const pinnedCount = chats.filter((c) => c.pinned).length;
   const menuChat = menuId ? chats.find((c) => c.id === menuId) : undefined;
+  const listChat = listFor ? chats.find((c) => c.id === listFor) : undefined;
+  const menuFolder = folderMenu ? folders.find((f) => f.id === folderMenu) : undefined;
 
   /** What a long-press on a chat offers — the WhatsApp set, with Undo for the things people regret. */
   const actionsFor = (c: Chat): SheetAction[] => {
     const name = chatTitle(c);
+    if (c.request) {
+      const first = c.personId ? firstName(c.personId) : 'them';
+      const personId = c.personId;
+      return [
+        {
+          icon: 'checkmark-circle-outline',
+          label: 'Accept',
+          detail: 'Moves it to your chats',
+          onPress: () => {
+            acceptRequest(c.id);
+            toast(`You can chat with ${first} now`, '✅');
+          },
+        },
+        ...(personId
+          ? [
+              {
+                icon: 'ban-outline' as IconName,
+                label: `Block ${first}`,
+                detail: 'They can’t message or call you',
+                danger: true,
+                confirm: `Block ${name}?`,
+                onPress: () => {
+                  toggleBlock(personId);
+                  deleteChat(c.id);
+                  toast(`${first} blocked`, '🚫');
+                },
+              },
+            ]
+          : []),
+        {
+          icon: 'trash-outline',
+          label: 'Delete request',
+          danger: true,
+          onPress: () => {
+            const index = chats.findIndex((x) => x.id === c.id);
+            deleteChat(c.id);
+            toast('Request deleted', '🗑️', { label: 'Undo', onPress: () => restoreChat(c, index) });
+          },
+        },
+      ];
+    }
     const unread = isUnread(c);
-    const list: SheetAction[] = [];
+    const actions: SheetAction[] = [];
     if (!c.archived) {
-      list.push({
+      actions.push({
         icon: c.pinned ? 'pin' : 'pin-outline',
         label: c.pinned ? 'Unpin chat' : 'Pin chat',
         detail: c.pinned ? undefined : `Keeps it at the top — up to ${MAX_PINS} chats`,
@@ -232,12 +345,12 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
         },
       });
     }
-    list.push({
+    actions.push({
       icon: unread ? 'mail-open-outline' : 'mail-unread-outline',
       label: unread ? 'Mark as read' : 'Mark as unread',
       onPress: () => (unread ? markRead(c.id) : updateChat(c.id, { markedUnread: true })),
     });
-    list.push({
+    actions.push({
       icon: c.muted ? 'notifications-outline' : 'notifications-off-outline',
       label: c.muted ? 'Unmute' : 'Mute',
       detail: c.muted ? undefined : 'No sounds or pop-ups — messages still arrive',
@@ -246,7 +359,7 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
         toast(c.muted ? `${name} unmuted` : `${name} muted`, c.muted ? '🔔' : '🔕');
       },
     });
-    list.push({
+    actions.push({
       icon: c.favorite ? 'heart' : 'heart-outline',
       label: c.favorite ? 'Remove from favourites' : 'Add to favourites',
       detail: c.favorite ? undefined : 'Find it fast under Favourites',
@@ -255,7 +368,15 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
         toast(c.favorite ? 'Removed from favourites' : 'Added to favourites', '❤️');
       },
     });
-    list.push({
+    const lists = folders.filter((f) => inFolder(f, c)).map((f) => f.name);
+    actions.push({
+      icon: 'list-outline',
+      label: 'Add to list…',
+      detail: lists.length ? `In ${lists.join(', ')}` : 'Classes, Hostel, Clubs, Business or your own',
+      // After this menu has closed: one sheet at a time.
+      onPress: () => setTimeout(() => setListFor(c.id), 250),
+    });
+    actions.push({
       icon: c.archived ? 'arrow-undo-outline' : 'archive-outline',
       label: c.archived ? 'Unarchive' : 'Archive',
       detail: c.archived ? 'Back to your main list' : 'Stays hidden, even when new messages arrive',
@@ -270,7 +391,7 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
     if (c.kind === 'dm' && c.personId) {
       const personId = c.personId;
       const first = firstName(personId);
-      list.push(
+      actions.push(
         blocked[personId]
           ? {
               icon: 'ban-outline',
@@ -294,7 +415,7 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
       );
     }
     if (c.kind === 'group' && !c.left) {
-      list.push({
+      actions.push({
         icon: 'exit-outline',
         label: 'Exit group',
         detail: 'You stop getting its messages',
@@ -306,7 +427,7 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
         },
       });
     }
-    list.push({
+    actions.push({
       icon: 'trash-outline',
       label: 'Delete chat',
       danger: true,
@@ -316,39 +437,60 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
         toast('Chat deleted', '🗑️', { label: 'Undo', onPress: () => restoreChat(c, index) });
       },
     });
-    return list;
+    return actions;
   };
 
-  const empty = archiveOpen
-    ? { emoji: '🗂️', text: 'No archived chats' }
-    : searching
-      ? { emoji: '🔎', text: `No chats match “${query.trim()}”` }
-      : filter === 'unread'
-        ? { emoji: '✅', text: 'You’re all caught up' }
-        : filter === 'favourites'
-          ? { emoji: '❤️', text: 'No favourites yet — long-press a chat to add it' }
-          : { emoji: '💬', text: 'No chats here yet' };
+  const empty =
+    view === 'archive'
+      ? { emoji: '🗂️', text: 'No archived chats' }
+      : view === 'requests'
+        ? { emoji: '📭', text: 'No message requests' }
+        : searching
+          ? { emoji: '🔎', text: `No chats match “${query.trim()}”` }
+          : activeFolder
+            ? { emoji: activeFolder.emoji, text: `Nothing in ${activeFolder.name} yet — long-press a chat and choose Add to list` }
+            : active === 'unread'
+              ? { emoji: '✅', text: 'You’re all caught up' }
+              : active === 'favourites'
+                ? { emoji: '❤️', text: 'No favourites yet — long-press a chat to add it' }
+                : { emoji: '💬', text: 'No chats here yet' };
 
   const chrome =
-    archiveOpen && !searching ? (
+    view !== 'main' && !searching ? (
       <View style={styles.archiveHead}>
-        <Tap onPress={() => setArchiveOpen(false)} accessibilityRole="button" accessibilityLabel="Back to all chats" hitSlop={8} style={[styles.back, { backgroundColor: t.surfaceAlt }]}>
+        <Tap onPress={() => setView('main')} accessibilityRole="button" accessibilityLabel="Back to all chats" hitSlop={8} style={[styles.back, { backgroundColor: t.surfaceAlt }]}>
           <Icon name="arrow-back" size={18} color="text" />
         </Tap>
         <View style={{ flex: 1 }}>
-          <Text variant="title">Archived</Text>
+          <Text variant="title">{view === 'archive' ? 'Archived' : 'Message requests'}</Text>
           <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-            Chats stay here when new messages arrive. Long-press one to unarchive it.
+            {view === 'archive'
+              ? 'Chats stay here when new messages arrive. Long-press one to unarchive it.'
+              : 'People who aren’t in your contacts. They can’t see you’ve read their message until you accept. Choose who can message you in Profile → Privacy.'}
           </Text>
         </View>
       </View>
     ) : (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={{ flexGrow: 0, flexShrink: 0 }}>
-        <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip label={`Unread ${unreadCount || ''}`.trim()} selected={filter === 'unread'} onPress={() => setFilter('unread')} />
-        <Chip label="Favourites" selected={filter === 'favourites'} onPress={() => setFilter('favourites')} />
-        <Chip label="Groups" selected={filter === 'groups'} onPress={() => setFilter('groups')} />
-        <Chip label="Direct" selected={filter === 'direct'} onPress={() => setFilter('direct')} />
+        <Chip label="All" selected={active === 'all'} onPress={() => setFilter('all')} />
+        <Chip label={`Unread ${unreadCount || ''}`.trim()} selected={active === 'unread'} onPress={() => setFilter('unread')} />
+        <Chip label="Favourites" selected={active === 'favourites'} onPress={() => setFilter('favourites')} />
+        <Chip label="Groups" selected={active === 'groups'} onPress={() => setFilter('groups')} />
+        <Chip label="Direct" selected={active === 'direct'} onPress={() => setFilter('direct')} />
+        {folders.map((f) => (
+          <Chip
+            key={f.id}
+            label={f.name}
+            emoji={f.emoji}
+            selected={active === f.id}
+            onPress={() => setFilter(f.id as Filter)}
+            onLongPress={() => {
+              longPressHaptic();
+              setFolderMenu(f.id);
+            }}
+          />
+        ))}
+        <Chip label="New list" icon="add" onPress={() => setFolderSheet({})} />
       </ScrollView>
     );
   // With a header (phones), the header and the filters scroll away with the list; otherwise the filters stay put.
@@ -360,8 +502,26 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {scrollTop && header}
         {scrollTop && chrome}
-        {!archiveOpen && !searching && filter === 'all' && archived.length > 0 && (
-          <Tap scaleTo={0.99} onPress={() => setArchiveOpen(true)} accessibilityRole="button" accessibilityLabel={`Archived chats, ${archived.length}`} style={styles.row}>
+        {view === 'main' && !searching && active === 'all' && requests.length > 0 && (
+          <Tap scaleTo={0.99} onPress={() => setView('requests')} accessibilityRole="button" accessibilityLabel={`Message requests, ${requests.length}`} style={styles.row}>
+            <View style={styles.archiveIcon}>
+              <Icon name="mail-unread-outline" size={22} color="primary" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="title">Message requests</Text>
+              <Text variant="small" color="textMuted" numberOfLines={1} style={{ fontSize: 12 }}>
+                {requests.map(chatTitle).join(', ')}
+              </Text>
+            </View>
+            <View style={[styles.badge, { backgroundColor: t.primary }]}>
+              <Text variant="caption" style={{ color: '#fff', fontSize: 10, letterSpacing: 0 }}>
+                {requests.length}
+              </Text>
+            </View>
+          </Tap>
+        )}
+        {view === 'main' && !searching && active === 'all' && archived.length > 0 && (
+          <Tap scaleTo={0.99} onPress={() => setView('archive')} accessibilityRole="button" accessibilityLabel={`Archived chats, ${archived.length}`} style={styles.row}>
             <View style={styles.archiveIcon}>
               <Icon name="archive-outline" size={22} color="textMuted" />
             </View>
@@ -392,7 +552,127 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
         </View>
       </ScrollView>
       <ActionSheet visible={!!menuChat} onClose={() => setMenuId(null)} header={menuChat ? <MenuHeader chat={menuChat} /> : undefined} actions={menuChat ? actionsFor(menuChat) : []} />
+      <ActionSheet
+        visible={!!listChat}
+        onClose={() => setListFor(null)}
+        header={listChat ? <MenuHeader chat={listChat} /> : undefined}
+        actions={
+          listChat
+            ? [
+                ...folders.map((f): SheetAction => {
+                  const inside = inFolder(f, listChat);
+                  return {
+                    icon: inside ? 'checkmark-circle' : 'ellipse-outline',
+                    label: `${f.emoji}  ${f.name}`,
+                    detail: inside ? 'In this list — tap to take it out' : undefined,
+                    onPress: () => {
+                      toggleInFolder(f.id, listChat.id);
+                      toast(inside ? `Taken out of ${f.name}` : `Added to ${f.name}`, f.emoji);
+                    },
+                  };
+                }),
+                { icon: 'add-circle-outline', label: 'New list…', onPress: () => setTimeout(() => setFolderSheet({ preselect: listChat.id }), 250) },
+              ]
+            : []
+        }
+      />
+      <ActionSheet
+        visible={!!menuFolder}
+        onClose={() => setFolderMenu(null)}
+        header={
+          menuFolder ? (
+            <Text variant="title">
+              {menuFolder.emoji} {menuFolder.name}
+            </Text>
+          ) : undefined
+        }
+        actions={
+          menuFolder
+            ? [
+                { icon: 'create-outline', label: 'Edit list', detail: 'Rename it or choose its chats', onPress: () => setTimeout(() => setFolderSheet({ folder: menuFolder }), 250) },
+                {
+                  icon: 'trash-outline',
+                  label: 'Delete list',
+                  detail: 'The chats stay — only the list goes',
+                  danger: true,
+                  confirm: `Delete “${menuFolder.name}”?`,
+                  onPress: () => {
+                    deleteFolder(menuFolder.id);
+                    if (filter === menuFolder.id) setFilter('all');
+                    toast('List deleted', '🗑️');
+                  },
+                },
+              ]
+            : []
+        }
+      />
+      {folderSheet && <FolderSheet folder={folderSheet.folder} preselect={folderSheet.preselect} onClose={() => setFolderSheet(null)} onSaved={(id) => setFilter(id as Filter)} />}
     </View>
+  );
+}
+
+const LIST_EMOJIS = ['⭐', '📚', '🏠', '🎉', '💼', '⚽', '🎨', '💻', '🛍️', '❤️', '🙏🏾', '🔥'];
+
+/** Make a chat list, or change one: a name, an emoji and the chats in it. */
+function FolderSheet({ folder, preselect, onClose, onSaved }: { folder?: ChatFolder; preselect?: string; onClose: () => void; onSaved: (id: string) => void }) {
+  const t = useTheme();
+  const chats = useChats((s) => s.chats);
+  const saveFolder = useChats((s) => s.saveFolder);
+  const [name, setName] = useState(folder?.name ?? '');
+  const [emoji, setEmoji] = useState(folder?.emoji ?? LIST_EMOJIS[0]);
+  const [picked, setPicked] = useState<string[]>(() => (folder ? chats.filter((c) => inFolder(folder, c)).map((c) => c.id) : preselect ? [preselect] : []));
+  const choices = chats.filter((c) => !c.request);
+  const save = () => {
+    const clean = name.trim();
+    // An automatic list (Business) keeps out the chats you unticked.
+    const hidden = folder?.auto ? choices.filter((c) => isBusinessChat(c) && !picked.includes(c.id)).map((c) => c.id) : undefined;
+    const id = saveFolder({ id: folder?.id, name: clean, emoji, chatIds: picked, hidden });
+    toast(folder ? `${clean} updated` : `${clean} added to your lists`, emoji);
+    onSaved(id);
+    onClose();
+  };
+  return (
+    <Sheet
+      title={folder ? 'Edit list' : 'New list'}
+      onClose={onClose}
+      footer={<Button title={folder ? 'Save list' : 'Create list'} variant="brand" full disabled={!name.trim()} onPress={save} />}>
+      <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Project team, Church, Family" maxLength={24} />
+      <SheetSection title="Emoji">
+        <View style={styles.emojiRow}>
+          {LIST_EMOJIS.map((e) => (
+            <Tap
+              key={e}
+              onPress={() => setEmoji(e)}
+              accessibilityRole="button"
+              accessibilityLabel={`Use ${e}`}
+              accessibilityState={{ selected: e === emoji }}
+              style={[styles.emoji, { backgroundColor: e === emoji ? t.primarySoft : t.surfaceAlt, borderColor: e === emoji ? t.primary : 'transparent' }]}>
+              <Text style={{ fontSize: 20 }}>{e}</Text>
+            </Tap>
+          ))}
+        </View>
+      </SheetSection>
+      <SheetSection title={`Chats · ${picked.length}`}>
+        {choices.map((c) => {
+          const on = picked.includes(c.id);
+          return (
+            <Tap
+              key={c.id}
+              scaleTo={0.99}
+              onPress={() => setPicked((list) => (list.includes(c.id) ? list.filter((x) => x !== c.id) : [...list, c.id]))}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={styles.pickRow}>
+              <ChatAvatar chat={c} size={38} />
+              <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                {chatTitle(c)}
+              </Text>
+              <Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={22} tint={on ? t.primary : t.textFaint} />
+            </Tap>
+          );
+        })}
+      </SheetSection>
+    </Sheet>
   );
 }
 
@@ -409,4 +689,7 @@ const styles = StyleSheet.create({
   archiveHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 10 },
   back: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  emojiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  emoji: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5 },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
 });

@@ -15,7 +15,15 @@ export const people: Record<string, Author> = {
   emeka: { id: 'emeka', name: 'Emeka O.', handle: '@emeka.runs', initials: 'EO', meta: 'Campus Runner · Mech. Eng 300L' },
   fos: { id: 'fos', name: 'Faculty of Science', handle: '@rsu.science', initials: 'FS', badge: 'official', meta: 'Faculty office' },
   support: { id: 'support', name: 'Campus Hub Support', handle: '@campushub', initials: 'CH', badge: 'official', meta: 'Usually replies in 2 minutes · 7am–11pm' },
+  // A scam account for the prototype: it borrows the Campus Hub name but has no badge and no verified student.
+  'campus-rewards': { id: 'campus-rewards', name: 'Campus Hub Rewards 🎁', handle: '@campushub.reward', initials: 'CR', meta: 'Not verified · joined this week' },
 };
+
+/** Accounts that never passed student or business verification. */
+export const unverifiedPeople = new Set(['campus-rewards']);
+
+/** People in your phone's address book (by Campus Hub id). */
+export const inContacts = (personId: string) => phoneContacts.some((c) => c.personId === personId);
 
 export const personName = (id: string) => (id === 'me' ? 'You' : (people[id]?.name ?? 'Someone'));
 export const firstName = (id: string) => personName(id).split(' ')[0];

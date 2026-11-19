@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { PlanCard } from '@/components/plans/plan-card';
 import { EditProfileSheet } from '@/components/profile/edit-profile-sheet';
 import { PaymentMethodsSheet } from '@/components/profile/payment-methods-sheet';
+import { PrivacySheet } from '@/components/profile/privacy-sheet';
 import { SafetySheet } from '@/components/profile/safety-sheet';
 import { shareLink } from '@/components/share-sheet';
 import { THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
@@ -165,7 +166,7 @@ function PlanSection() {
 function SettingsSection() {
   const t = useTheme();
   const { dataSaver, toggleDataSaver } = useSettings();
-  const [sheet, setSheet] = useState<'payments' | 'safety' | null>(null);
+  const [sheet, setSheet] = useState<'payments' | 'safety' | 'privacy' | null>(null);
   const clock = useClock();
   const now = useNow(30_000);
   const drift = describeDrift(clock.offsetMs);
@@ -209,6 +210,8 @@ function SettingsSection() {
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="briefcase-outline" label="Switch to vendor dashboard" detail="Iya Basira’s Kitchen · prototype" onPress={() => router.push('/business')} />
         <Divider style={{ marginLeft: 60 }} />
+        <MenuRow icon="lock-closed-outline" label="Privacy" detail="Last seen, read receipts, who can message you" onPress={() => setSheet('privacy')} />
+        <Divider style={{ marginLeft: 60 }} />
         <MenuRow icon="shield-outline" label="Safety & help" detail="Support chat, report, blocked people" onPress={() => setSheet('safety')} />
         <Divider style={{ marginLeft: 60 }} />
         <MenuRow
@@ -223,6 +226,7 @@ function SettingsSection() {
       </View>
       {sheet === 'payments' && <PaymentMethodsSheet onClose={() => setSheet(null)} />}
       {sheet === 'safety' && <SafetySheet onClose={() => setSheet(null)} />}
+      {sheet === 'privacy' && <PrivacySheet onClose={() => setSheet(null)} />}
     </View>
   );
 }

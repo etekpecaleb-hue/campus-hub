@@ -3,17 +3,27 @@ import { create } from 'zustand';
 import type { FilterId } from '@/components/ui/photo-filters';
 
 import { addCommunity, communityById, firstName, groupMembers, people, type CommunityGroup, type CommunityKind, type GroupMember } from '@/data/chat';
+import { placeById } from '@/data/campus';
+import { authors } from '@/data/feed';
 import { runnerById } from '@/data/runners';
+import { eventLink, listingLink } from '@/lib/share';
 import { useProfile } from '@/store/profile';
 import { photos } from '@/data/photos';
 
 export type MessageStatus = 'pending' | 'sent' | 'delivered' | 'read';
 
+export type PollOption = { id: string; text: string; /** Who picked it ('me' is you). */ votes: string[] };
+export type Poll = { question: string; options: PollOption[]; /** Allow more than one answer. */ multi: boolean };
+/** A file from the phone (an E-Library document is `docId` instead). Seeded files have no `uri`. */
+export type SharedFile = { name: string; size: number; mime?: string; uri?: string };
+/** A spot on campus, or your live location until `liveUntil` (device ms). */
+export type SharedLocation = { placeId: string; name: string; detail?: string; liveUntil?: number; stopped?: boolean };
+
 export type Message = {
   id: string;
   /** 'me', a person id, or 'system'. */
   from: string;
-  kind: 'text' | 'image' | 'voice' | 'doc' | 'order' | 'system';
+  kind: 'text' | 'image' | 'voice' | 'doc' | 'order' | 'system' | 'poll' | 'file' | 'location';
   text?: string;
   photo?: string;
   /** Camera filter drawn over `photo`. */
@@ -21,10 +31,16 @@ export type Message = {
   duration?: string;
   docId?: string;
   orderId?: string;
+  poll?: Poll;
+  file?: SharedFile;
+  location?: SharedLocation;
+  /** People @mentioned in the text ('me' when it's you). */
+  mentions?: string[];
   at: number;
   status?: MessageStatus;
   reactions?: string[];
-  replyTo?: { from: string; text: string };
+  /** `id` lets a tap on the quote jump to the original. */
+  replyTo?: { id?: string; from: string; text: string };
   /** Starred by you — kept in "Starred messages". */
   starred?: boolean;
   /** You changed the text after sending (within 15 minutes). */
@@ -75,16 +91,38 @@ export type Chat = {
   left?: boolean;
   /** Pinned to the top of the conversation. */
   pinnedMessageId?: string;
+  /** Someone you don't know messaged first: it waits in Message requests until you accept. */
+  request?: boolean;
 };
+
+/** A chat list of your own (WhatsApp calls them lists): its chip sits next to All, Unread and Groups. */
+export type ChatFolder = {
+  id: string;
+  name: string;
+  emoji: string;
+  chatIds: string[];
+  /** Business also picks up chats with vendors, runners and support on its own. */
+  auto?: 'business';
+  /** Chats you took out of an automatic list. */
+  hidden?: string[];
+};
+
+const seedFolders: ChatFolder[] = [
+  { id: 'f-classes', name: 'Classes', emoji: '📚', chatIds: ['grp-csc300l', 'grp-csc-dept', 'ann-science'] },
+  { id: 'f-hostel', name: 'Hostel', emoji: '🏠', chatIds: ['grp-block-c', 'ann-amina', 'dm-dayo'] },
+  { id: 'f-clubs', name: 'Clubs', emoji: '🎉', chatIds: ['grp-hackathon', 'ann-tech', 'grp-dinner', 'ann-nacoss'] },
+  { id: 'f-business', name: 'Business', emoji: '💼', chatIds: ['dm-zainab'], auto: 'business' },
+];
 
 const now = Date.now();
 const ago = (minutes: number) => now - minutes * 60_000;
 let seq = 0;
 const mid = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
+const placeName = (placeId: string) => placeById(placeId).name;
 
 const seedChats: Chat[] = [
   { id: 'dm-amaka', kind: 'dm', title: 'Amaka Obi', personId: 'amaka', photo: photos.amaka, pinned: true, unread: 2, online: true },
-  { id: 'grp-csc300l', kind: 'group', title: 'CSC 300L Class', emoji: '💻', communityId: 'faculty-science', members: 142, pinned: true, unread: 12 },
+  { id: 'grp-csc300l', kind: 'group', title: 'CSC 300L Class', emoji: '💻', communityId: 'faculty-science', members: 142, pinned: true, unread: 12, pinnedMessageId: 'm-test-moved' },
   { id: 'dm-dayo', kind: 'dm', title: 'Dayo Bankole', personId: 'dayo', unread: 1, online: true },
   { id: 'grp-block-c', kind: 'group', title: 'Block C', emoji: '🚪', communityId: 'amina-hall', members: 96, unread: 4, muted: true },
   { id: 'grp-hackathon', kind: 'group', title: 'Hackathon Squad 🚀', photo: photos.hackathon, members: 4, unread: 0 },
@@ -97,6 +135,9 @@ const seedChats: Chat[] = [
   { id: 'ann-amina', kind: 'announcement', title: 'Announcements', emoji: '📣', communityId: 'amina-hall', members: 1204, unread: 0 },
   { id: 'grp-csc-dept', kind: 'group', title: 'Computer Science Dept', emoji: '🖥️', communityId: 'faculty-science', members: 610, unread: 0, muted: true },
   { id: 'ann-nacoss', kind: 'announcement', title: 'Announcements', emoji: '📣', communityId: 'nacoss', members: 860, unread: 0 },
+  // Message requests: people who aren't in your contacts and haven't chatted with you.
+  { id: 'dm-ngozi', kind: 'dm', title: 'Ngozi Eze', personId: 'ngozi', photo: photos.ngozi, unread: 1, request: true, lastSeen: 'last seen today' },
+  { id: 'dm-campus-rewards', kind: 'dm', title: 'Campus Hub Rewards 🎁', personId: 'campus-rewards', unread: 2, request: true },
 ];
 
 const m = (from: string, at: number, rest: Partial<Message>): Message => ({ id: mid(), from, at, kind: 'text', ...rest });
@@ -114,18 +155,42 @@ const seedMessages: Record<string, Message[]> = {
   'grp-csc300l': [
     m('system', ago(60 * 24 * 40), { kind: 'system', text: 'Femi (Class Rep) created this group' }),
     m('femi', ago(25), { text: 'Good morning everyone 🙏🏾' }),
-    m('femi', ago(24), { text: '📌 CSC 305 test has been moved to Friday, 10am in LT 2.' }),
+    m('femi', ago(24), { id: 'm-test-moved', text: '📌 CSC 305 test has been moved to Friday, 10am in LT 2.' }),
     m('ngozi', ago(22), { text: 'Thank God 😭 I wasn’t ready at all', reactions: ['😂', '🙏🏾'] }),
     m('chidi', ago(21), { text: 'Who has the past questions?' }),
     m('femi', ago(19), { kind: 'doc', docId: 'csc305-pq', text: 'Here — 2019 to 2024. Repeated questions are marked 🔥' }),
     m('seyi', ago(18), { text: '🙌🏾🙌🏾 Rep of the year', reactions: ['❤️'] }),
-    m('dayo', ago(12), { text: 'Abeg is it open book? 😅' }),
-    m('femi', ago(11), { text: 'No o 😂 Read your book', replyTo: { from: 'dayo', text: 'Abeg is it open book? 😅' } }),
+    m('dayo', ago(12), { id: 'm-open-book', text: 'Abeg is it open book? 😅' }),
+    m('femi', ago(11), { text: 'No o 😂 Read your book', replyTo: { id: 'm-open-book', from: 'dayo', text: 'Abeg is it open book? 😅' } }),
+    m('femi', ago(9), {
+      kind: 'poll',
+      poll: {
+        question: 'Revision class before the test — which time works?',
+        multi: false,
+        options: [
+          { id: 'o1', text: 'Wednesday 4pm', votes: ['chidi', 'ngozi', 'seyi'] },
+          { id: 'o2', text: 'Thursday 6pm', votes: ['dayo', 'amaka'] },
+          { id: 'o3', text: 'Saturday 10am', votes: [] },
+        ],
+      },
+    }),
+    m('femi', ago(6), { kind: 'file', file: { name: 'CSC305_Revision_Outline.pdf', size: 486_000, mime: 'application/pdf' }, text: 'Outline for the revision class 📄' }),
+    m('femi', ago(5), { text: '@Tobi please bring the projector remote from the lab tomorrow 🙏🏾', mentions: ['me'] }),
   ],
   'dm-dayo': [
     m('me', ago(60), { text: 'Guy are you back in the room?', status: 'read' }),
     m('dayo', ago(55), { text: 'Not yet, still at the library' }),
+    m('dayo', ago(54), { kind: 'location', location: { placeId: 'library', name: 'Library', detail: 'Ground floor, by the printers' } }),
     m('dayo', ago(35), { text: 'Bro did you take my charger 😂' }),
+  ],
+  'dm-ngozi': [
+    m('ngozi', ago(40), { text: 'Hi Tobi 👋🏾 I’m Ngozi — I take CSC 305 as an elective. Please do you have the week 6 notes? I missed that class 🙏🏾' }),
+  ],
+  'dm-campus-rewards': [
+    m('campus-rewards', ago(90), { text: '🎉 Congratulations! Your number won ₦50,000 in the Campus Hub semester giveaway.' }),
+    m('campus-rewards', ago(89), {
+      text: 'To claim, send us the 6-digit code we just texted you and pay a ₦2,000 processing fee to 8123456780 (OPay). Offer ends in 1 hour ⏰ https://campushub-rewards.example/claim',
+    }),
   ],
   'grp-block-c': [
     m('amina-hall', ago(70), { text: '💧 Water will be off in Block C today from 2–4pm. Please fill your buckets.' }),
@@ -138,6 +203,12 @@ const seedMessages: Record<string, Message[]> = {
     m('chidi', ago(240), { text: 'We need a designer and a backend person' }),
     m('amaka', ago(235), { text: 'I can do the design!! 🎨' }),
     m('kemi', ago(200), { text: 'I’ve registered us. Team name: Jollof Stack 😂', reactions: ['😂', '🔥'] }),
+    m('kemi', ago(199), { text: `Details and the schedule here 👇🏾\n${eventLink('hackathon')}` }),
+    m('kemi', ago(198), {
+      kind: 'file',
+      file: { name: 'Jollof_Stack_pitch.pptx', size: 2_400_000, mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+      text: 'First draft of the pitch deck',
+    }),
     m('me', ago(190), { text: '😂😂 I’m in. I’ll handle the backend', status: 'read' }),
   ],
   'ann-tech': [
@@ -155,10 +226,11 @@ const seedMessages: Record<string, Message[]> = {
   'dm-zainab': [
     m('me', ago(60 * 20), { text: 'Hi! Is the charger + mouse still available?', status: 'read' }),
     m('zainab', ago(60 * 19), { text: 'Yes! ₦12k for both 😊' }),
+    m('zainab', ago(60 * 19 - 1), { text: `Here’s the listing — Buy safely holds the money until we meet 👇🏾\n${listingLink('l-charger')}` }),
   ],
   'grp-dinner': [
     m('ada', ago(60 * 22), { text: 'Dress code is Black & Gold. No excuses 😤✨' }),
-    m('femi', ago(60 * 21), { text: 'Tickets are live on Campus Hub — ₦5,000' }),
+    m('femi', ago(60 * 21), { text: `Tickets are live on Campus Hub — ₦5,000\n${eventLink('nacoss-dinner')}` }),
   ],
   'ann-science': [m('fos', ago(60 * 30), { text: 'Course registration closes Friday. Visit the portal or the faculty office.' })],
   'ann-amina': [m('amina-hall', ago(60 * 48), { text: 'Hall week starts Monday 🎉 Games, karaoke and a cooking contest.' })],
@@ -234,6 +306,20 @@ type ChatState = {
   leaveCommunity: (communityId: string) => void;
   /** Mutes (or unmutes) every chat in the community at once. */
   muteCommunity: (communityId: string, muted: boolean) => void;
+  /** Photos and files you downloaded while Data Saver was on (message ids). */
+  downloaded: Record<string, boolean>;
+  download: (messageId: string) => void;
+  /** One answer replaces your last unless the poll allows several; tapping your answer again takes it back. */
+  votePoll: (chatId: string, messageId: string, optionId: string) => void;
+  stopLiveLocation: (chatId: string, messageId: string) => void;
+  /** Moves a message request into your chats. */
+  acceptRequest: (chatId: string) => void;
+  folders: ChatFolder[];
+  /** Creates a list, or updates the one with this id. Returns its id. `hidden` keeps chats out of an automatic list. */
+  saveFolder: (folder: { id?: string; name: string; emoji: string; chatIds: string[]; hidden?: string[] }) => string;
+  deleteFolder: (id: string) => void;
+  /** Puts the chat in the list, or takes it out. */
+  toggleInFolder: (folderId: string, chatId: string) => void;
 };
 
 export const useChats = create<ChatState>((set, get) => {
@@ -386,8 +472,21 @@ export const useChats = create<ChatState>((set, get) => {
       })),
     forward: (fromChatId, messageId, toChatId) => {
       const m = get().messages[fromChatId]?.find((x) => x.id === messageId);
-      if (!m || m.deleted) return;
-      get().send(toChatId, { kind: m.kind === 'system' ? 'text' : m.kind, text: m.text, photo: m.photo, filter: m.filter, duration: m.duration, docId: m.docId, orderId: m.orderId, forwarded: true });
+      // Polls stay in their chat (the votes belong there); a live location goes on as the place itself.
+      if (!m || m.deleted || m.kind === 'poll') return;
+      const location = m.location ? { placeId: m.location.placeId, name: m.location.liveUntil ? placeName(m.location.placeId) : m.location.name, detail: m.location.detail } : undefined;
+      get().send(toChatId, {
+        kind: m.kind === 'system' ? 'text' : m.kind,
+        text: m.text,
+        photo: m.photo,
+        filter: m.filter,
+        duration: m.duration,
+        docId: m.docId,
+        orderId: m.orderId,
+        file: m.file,
+        location,
+        forwarded: true,
+      });
     },
     restoreMessage: (chatId, message, index) =>
       set((s) => {
@@ -461,8 +560,76 @@ export const useChats = create<ChatState>((set, get) => {
         joined: { ...s.joined, [communityId]: false },
         chats: s.chats.filter((c) => c.communityId !== communityId),
       })),
+    downloaded: {},
+    download: (messageId) => set((s) => ({ downloaded: { ...s.downloaded, [messageId]: true } })),
+    votePoll: (chatId, messageId, optionId) =>
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [chatId]: (s.messages[chatId] ?? []).map((msg) => {
+            if (msg.id !== messageId || !msg.poll) return msg;
+            const poll = msg.poll;
+            const had = !!poll.options.find((o) => o.id === optionId)?.votes.includes('me');
+            const options = poll.options.map((o) => {
+              const others = o.votes.filter((v) => v !== 'me');
+              if (o.id === optionId) return { ...o, votes: had ? others : [...others, 'me'] };
+              return poll.multi ? o : { ...o, votes: others };
+            });
+            return { ...msg, poll: { ...poll, options } };
+          }),
+        },
+      })),
+    stopLiveLocation: (chatId, messageId) =>
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [chatId]: (s.messages[chatId] ?? []).map((msg) => (msg.id === messageId && msg.location ? { ...msg, location: { ...msg.location, stopped: true } } : msg)),
+        },
+      })),
+    acceptRequest: (chatId) => {
+      set((s) => ({ chats: s.chats.map((c) => (c.id === chatId ? { ...c, request: false } : c)) }));
+      push(chatId, { id: mid(), from: 'system', kind: 'system', text: 'You accepted this message request. You can now chat like any other contact.', at: Date.now() }, false);
+    },
+    folders: seedFolders,
+    saveFolder: ({ id, name, emoji, chatIds, hidden }) => {
+      const folderId = id ?? `f-${Date.now().toString(36)}`;
+      set((s) =>
+        s.folders.some((f) => f.id === folderId)
+          ? { folders: s.folders.map((f) => (f.id === folderId ? { ...f, name, emoji, chatIds, hidden } : f)) }
+          : { folders: [...s.folders, { id: folderId, name, emoji, chatIds }] },
+      );
+      return folderId;
+    },
+    deleteFolder: (id) => set((s) => ({ folders: s.folders.filter((f) => f.id !== id) })),
+    toggleInFolder: (folderId, chatId) =>
+      set((s) => ({
+        folders: s.folders.map((f) => {
+          if (f.id !== folderId) return f;
+          const chat = s.chats.find((c) => c.id === chatId);
+          if (chat && inFolder(f, chat)) {
+            // Out of the list — and kept out, even when Business would pick it up on its own.
+            return { ...f, chatIds: f.chatIds.filter((x) => x !== chatId), hidden: f.auto ? [...(f.hidden ?? []), chatId] : f.hidden };
+          }
+          return { ...f, chatIds: [...f.chatIds, chatId], hidden: f.hidden?.filter((x) => x !== chatId) };
+        }),
+      })),
   };
 });
+
+/**
+ * Chats with a vendor, Campus Hub Support, or someone you only know as your runner. Classmates who
+ * also run deliveries (they post in the feed) stay out: a DM with them isn't business.
+ */
+export function isBusinessChat(chat: Chat) {
+  if (chat.kind !== 'dm' || !chat.personId) return false;
+  const id = chat.personId;
+  return id === 'support' || people[id]?.badge === 'vendor' || (!!runnerById(id) && !authors[id]);
+}
+
+export function inFolder(folder: ChatFolder, chat: Chat) {
+  if (folder.hidden?.includes(chat.id)) return false;
+  return folder.chatIds.includes(chat.id) || (folder.auto === 'business' && isBusinessChat(chat));
+}
 
 /** New messages, or marked unread by you. */
 export function isUnread(chat: Chat) {
@@ -482,9 +649,9 @@ export function useGroupSettings(chatId: string): GroupSettings {
   return { ...DEFAULT_SETTINGS, ...SEEDED_SETTINGS[chatId], ...changed };
 }
 
-/** Chats with unread messages (the number on the Chats tab). Muted and archived chats don't count. */
+/** Chats with unread messages (the number on the Chats tab). Muted, archived and request chats don't count. */
 export function useUnreadChats() {
-  return useChats((s) => s.chats.filter((c) => isUnread(c) && !c.muted && !c.archived).length);
+  return useChats((s) => s.chats.filter((c) => isUnread(c) && !c.muted && !c.archived && !c.request).length);
 }
 
 export function lastMessage(messages: Record<string, Message[]>, chatId: string) {

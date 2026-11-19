@@ -6,6 +6,7 @@ import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-n
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ChatPickerModal } from '@/components/chat/chat-picker';
+import { AuthorMark } from '@/components/ui/author-mark';
 import { CommentsSheet } from '@/components/feed/comments-sheet';
 import { RichText } from '@/components/feed/rich-text';
 import { ReportSheet } from '@/components/report-sheet';
@@ -18,7 +19,7 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { authors, stories, type Author, type Post } from '@/data/feed';
+import { authors, stories, type Post } from '@/data/feed';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { compact, naira } from '@/lib/format';
@@ -356,15 +357,6 @@ export function HiddenPostCard({ reason, onUndo }: { reason: HiddenReason; onUnd
       {!reported && <Button title="Undo" size="sm" variant="secondary" onPress={onUndo} />}
     </View>
   );
-}
-
-function AuthorMark({ author }: { author: Author }) {
-  const t = useTheme();
-  if (author.badge === 'official') return <Icon name="shield-checkmark" size={15} tint={t.primary} />;
-  if (author.badge === 'vendor') return <Icon name="storefront" size={14} tint={t.primary} />;
-  if (author.badge === 'club') return <Icon name="people" size={14} tint={t.violet} />;
-  if (author.verified) return <Icon name="checkmark-circle" size={15} tint={t.info} />;
-  return null;
 }
 
 function TrendingPill({ rank, compact: short }: { rank: number; compact?: boolean }) {
