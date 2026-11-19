@@ -20,6 +20,7 @@ import { useOnChange } from '@/hooks/use-on-change';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { inFolder, isBusinessChat, isUnread, useChats, type Chat, type ChatFolder, type Message } from '@/store/chats';
+import { useOps } from '@/store/ops';
 import { seesLastSeen, seesOnline, usePrivacy, type RequestsFrom } from '@/store/privacy';
 import { brandGlow, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -249,9 +250,12 @@ export function ChatList({ selectedId, onOpen, query, header }: { selectedId?: s
   const activeFolder = filter.startsWith('f-') ? folders.find((f) => f.id === filter) : undefined;
   // A list that was deleted falls back to All.
   const active: Filter = view !== 'main' || (filter.startsWith('f-') && !activeFolder) ? 'all' : filter;
-  const requests = chats.filter((c) => showsRequest(c, requestsFrom));
+  // Accounts Campus Hub's team suspended (ops console) disappear, requests included.
+  const suspended = useOps((s) => s.suspended);
+  const requests = chats.filter((c) => showsRequest(c, requestsFrom) && !(c.personId && suspended[c.personId]));
 
   const filtered = chats.filter((c) => {
+    if (c.personId && suspended[c.personId]) return false;
     // Requests only show in their own list, until you accept them.
     if (c.request) {
       if (view !== 'requests' || !showsRequest(c, requestsFrom)) return false;

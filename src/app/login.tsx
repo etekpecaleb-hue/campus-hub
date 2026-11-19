@@ -50,6 +50,13 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     detail: 'Lecturers and university staff: order to your office, post to your classes',
     join: { label: 'New staff member? Request a staff account', href: '/join/staff' },
   },
+  ops: {
+    label: 'Team',
+    icon: 'shield-half',
+    title: 'Campus Hub team',
+    detail: 'The ops console: live orders, incidents, verification, reports, support and payouts',
+    join: { label: 'Team accounts are created by an admin — back to the website', href: '/welcome' },
+  },
 };
 const ORDER: Portal[] = ['student', 'staff', 'vendor', 'runner'];
 /** Prototype: any six digits work except this one, which shows the wrong-code state. */
@@ -78,6 +85,8 @@ export default function LoginScreen() {
   });
 
   const p = PORTALS[portal];
+  // Campus Hub's own team log in here too, but only from the ops link: it isn't offered to the public.
+  const order = portal === 'ops' ? [...ORDER, 'ops' as const] : ORDER;
   const valid = isValidNgPhone(phone);
   const phoneError = !valid && nationalDigits(phone).length >= 10 ? 'That doesn’t look like a Nigerian mobile number' : undefined;
 
@@ -125,7 +134,7 @@ export default function LoginScreen() {
 
       {/* Two by two on desktop, so four portal names never get cut off. */}
       <View style={[styles.portals, isDesktop && styles.portalGrid]}>
-        {ORDER.map((key) => {
+        {order.map((key) => {
           const item = PORTALS[key];
           const on = key === portal;
           return (

@@ -49,6 +49,7 @@ import { clockTime } from '@/lib/format';
 import { findLinks, insertMention, mentionQuery, mentionsIn } from '@/lib/message-text';
 import { scamRisk, type Risk } from '@/lib/safety';
 import { useCall, type CallKind } from '@/store/calls';
+import { useOps } from '@/store/ops';
 import { useChats, useGroupMembers, useGroupSettings, type Chat, type Message } from '@/store/chats';
 import { useOrders } from '@/store/orders';
 import { seesLastSeen, seesOnline, usePrivacy } from '@/store/privacy';
@@ -355,7 +356,18 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         toast('Deleted for you', '🗑️', { label: 'Undo', onPress: () => restoreMessage(chatId, m, index) });
       },
     });
-    if (!mine) list.push({ icon: 'flag-outline', label: 'Report', danger: true, detail: 'Our safety team reviews reports within 24 hours', onPress: () => toast('Reported — thanks for keeping campus safe', '🛡️') });
+    if (!mine) {
+      list.push({
+        icon: 'flag-outline',
+        label: 'Report',
+        danger: true,
+        detail: 'Our safety team reviews reports within 24 hours',
+        onPress: () => {
+          useOps.getState().report({ kind: 'message', targetId: m.from, who: personName(m.from), excerpt: `“${messageSummary(m)}”`, reason: 'Reported from a chat' });
+          toast('Reported — thanks for keeping campus safe', '🛡️');
+        },
+      });
+    }
     return list;
   };
   const pinnedMsg = chat.pinnedMessageId ? messages.find((m) => m.id === chat.pinnedMessageId) : undefined;
@@ -427,6 +439,10 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
     const snapshot = chat;
     const personId = chat.personId;
     const index = useChats.getState().chats.findIndex((c) => c.id === chatId);
+    if (report && personId) {
+      const last = [...messages].reverse().find((m) => m.from === personId);
+      useOps.getState().report({ kind: 'account', targetId: personId, who: chat.title, excerpt: last ? `“${messageSummary(last)}”` : 'Message request', reason: 'Scam or fraud' });
+    }
     if (block && personId) toggleBlock(personId);
     deleteChat(chatId);
     onBack?.();
@@ -676,6 +692,7 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
                       toast('Stopped sharing your location', '📍');
                     }}
                     onReport={() => {
+                      useOps.getState().report({ kind: 'account', targetId: msg.from, who: personName(msg.from), excerpt: `“${msg.text ?? messageSummary(msg)}”`, reason: 'Scam or fraud' });
                       const blockable = chat.kind === 'dm' && chat.personId && !blockedMap[chat.personId] ? chat.personId : undefined;
                       toast('Reported — our safety team looks at it within 24 hours', '🛡️', blockable ? { label: 'Block', onPress: () => toggleBlock(blockable) } : undefined);
                     }}

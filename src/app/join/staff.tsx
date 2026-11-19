@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/field';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { photos } from '@/data/photos';
+import { useOps } from '@/store/ops';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -101,7 +102,18 @@ export default function StaffApplication() {
             </Text>
           </View>
 
-          <Button title="Send request" variant="brand" size="lg" full iconRight="arrow-forward" disabled={!ready} onPress={() => setSent(true)} />
+          <Button
+            title="Send request"
+            variant="brand"
+            size="lg"
+            full
+            iconRight="arrow-forward"
+            disabled={!ready}
+            onPress={() => {
+              useOps.getState().apply({ kind: 'staff', name: name.trim(), detail: `${role} · ${unit.trim()} · ${email.trim()}` });
+              setSent(true);
+            }}
+          />
           {!ready && (
             <Text variant="small" color="textFaint" center>
               Add your full name, staff ID, your @rsu.edu.ng email and your department.

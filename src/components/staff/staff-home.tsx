@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CampusBanner } from '@/components/campus-banner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -145,6 +146,7 @@ function OrderPanel() {
 
   return (
     <>
+      <CampusBanner />
       <Card style={{ gap: 12 }}>
         <View style={styles.inline}>
           <View style={[styles.badgeIcon, { backgroundColor: t.primarySoft }]}>

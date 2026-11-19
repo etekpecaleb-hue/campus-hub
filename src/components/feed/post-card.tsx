@@ -261,6 +261,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
         visible={reporting}
         onClose={() => setReporting(false)}
         who={author.name}
+        target={{ kind: 'post', targetId: post.id, excerpt: `“${snippet(post.text)}”` }}
         onReport={() => {
           hide(post.id, 'reported');
           toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');

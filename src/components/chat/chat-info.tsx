@@ -213,7 +213,8 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
       <ReportSheet
         visible={reporting}
         onClose={() => setReporting(false)}
-        who={name}
+        who={person?.name ?? name}
+        target={{ kind: 'account', targetId: personId, excerpt: person?.meta ?? 'Reported from their contact info' }}
         onReport={() => toast(`Report sent — campus safety reviews it within 24 hours. You can also block ${name}.`, '🛡️')}
       />
     </>
@@ -379,6 +380,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         visible={reporting}
         onClose={() => setReporting(false)}
         who={`The ${announcements ? 'channel' : 'group'}’s admins`}
+        target={{ kind: 'group', targetId: chat.id, excerpt: chatTitle(chat) }}
         onReport={() => toast('Report sent — campus safety reviews it within 24 hours', '🛡️')}
       />
       {sheet === 'add' && <AddMembersSheet chat={chat} onClose={() => setSheet(null)} />}

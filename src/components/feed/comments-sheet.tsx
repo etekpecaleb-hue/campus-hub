@@ -17,6 +17,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
 import { compact, timeAgo } from '@/lib/format';
 import { useFeed } from '@/store/feed';
+import { useOps } from '@/store/ops';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -89,6 +90,7 @@ export function Comments({ post, onClose, grabber }: { post: Post; onClose: () =
         detail: 'It’s hidden for you while campus safety takes a look',
         onPress: () => {
           hideComment(c.id);
+          useOps.getState().report({ kind: 'comment', targetId: c.id, who: authors[c.authorId].name, excerpt: `“${c.text}”`, reason: 'Reported comment' });
           toast('Reported — thanks for keeping campus safe', '🛡️');
         },
       });

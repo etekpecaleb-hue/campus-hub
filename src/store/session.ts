@@ -1,9 +1,10 @@
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
-export type Portal = 'student' | 'vendor' | 'runner' | 'staff';
+/** `ops` is Campus Hub's own team (the ops console); it isn't listed on the public website. */
+export type Portal = 'student' | 'vendor' | 'runner' | 'staff' | 'ops';
 
-export const PORTAL_HOME = { student: '/', vendor: '/business', runner: '/runner', staff: '/staff' } as const;
+export const PORTAL_HOME = { student: '/', vendor: '/business', runner: '/runner', staff: '/staff', ops: '/ops' } as const;
 
 /** Who is shopping in the shared app (Market, checkout, orders): a student, or a lecturer or staff member. */
 export type Buyer = 'student' | 'staff';
@@ -25,7 +26,7 @@ const KEY = 'campus-hub-session';
  * across refreshes (localStorage). Phones skip the website, so the student app starts signed in.
  */
 function load(): Saved {
-  const fallback: Saved = { student: Platform.OS !== 'web', vendor: false, runner: false, staff: false, as: 'student' };
+  const fallback: Saved = { student: Platform.OS !== 'web', vendor: false, runner: false, staff: false, ops: false, as: 'student' };
   if (Platform.OS !== 'web') return fallback;
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
@@ -35,10 +36,10 @@ function load(): Saved {
   }
 }
 
-function save({ student, vendor, runner, staff, as }: Saved) {
+function save({ student, vendor, runner, staff, ops, as }: Saved) {
   if (Platform.OS !== 'web') return;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ student, vendor, runner, staff, as }));
+    window.localStorage.setItem(KEY, JSON.stringify({ student, vendor, runner, staff, ops, as }));
   } catch {
     // Private mode or storage disabled: the session just won't survive a refresh.
   }

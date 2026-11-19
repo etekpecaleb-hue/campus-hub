@@ -29,7 +29,9 @@ import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
 import { useCall } from '@/store/calls';
 import { useChats } from '@/store/chats';
+import { useOps } from '@/store/ops';
 import { FLOW, STATUS_COPY, useOrders, type Order } from '@/store/orders';
+import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -444,6 +446,18 @@ function DoorCard({ order }: { order: Order }) {
               icon="close-circle"
               onPress={() => {
                 refuseDelivery(order.id);
+                // The team sees it in the ops console, and the runner can't take jobs until it's reviewed.
+                const { firstName, lastName } = useProfile.getState();
+                useOps.getState().addIncident({
+                  orderId: order.id,
+                  kind: 'broken_seal',
+                  title: 'Seal broken at the door',
+                  detail: `The student refused the bag${order.seal ? ` (seal ${order.seal})` : ''}. Refunded ${naira(order.quote.total)} automatically; nobody was paid.`,
+                  student: `${firstName} ${lastName.slice(0, 1)}.`,
+                  vendorId: order.vendorId,
+                  runnerId: order.runnerId,
+                });
+                if (order.runnerId) useOps.getState().pauseRunner(order.runnerId, true);
                 toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
               }}
             />
@@ -496,6 +510,28 @@ function RefundCard({ order }: { order: Order }) {
   const openSupport = useChats((s) => s.openSupport);
   const [sealPhoto, setSealPhoto] = useState<string>();
   const [unwell, setUnwell] = useState(false);
+
+  // Refunded by support (late, wrong item, charged twice) — not a broken seal at the door.
+  if (order.issue === 'ops_refund') {
+    return (
+      <Animated.View entering={FadeInDown.duration(220)}>
+        <Card style={{ gap: 12, borderColor: t.success, borderWidth: 1.5 }}>
+          <View style={styles.inline}>
+            <View style={[styles.sealIcon, { backgroundColor: t.successSoft }]}>
+              <Icon name="return-down-back" size={24} color="success" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="h3">Refunded by Campus Hub support</Text>
+              <Text variant="small" color="textMuted">
+                {naira(order.quote.total)} is on its way back to you — 1 to 3 working days to your bank. {vendor.name} and the runner aren’t paid for this order.
+              </Text>
+            </View>
+          </View>
+          <Button title="Chat with support" icon="chatbubble-ellipses-outline" variant="secondary" full onPress={() => router.push(`/chat/${openSupport(`order ${order.id}`)}`)} />
+        </Card>
+      </Animated.View>
+    );
+  }
 
   /** A photo of the broken seal for the safety team — the camera on phones, a file on the web. */
   const addSealPhoto = async () => {

@@ -14,6 +14,7 @@ import { places } from '@/data/campus';
 import { photos } from '@/data/photos';
 import { categories, type CategoryId } from '@/data/vendors';
 import { isValidNgPhone } from '@/lib/phone';
+import { useOps } from '@/store/ops';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -127,7 +128,22 @@ export default function VendorApplication() {
             </Text>
           </View>
 
-          <Button title="Send application" variant="brand" size="lg" full iconRight="arrow-forward" disabled={!ready} onPress={() => setSent(true)} />
+          <Button
+            title="Send application"
+            variant="brand"
+            size="lg"
+            full
+            iconRight="arrow-forward"
+            disabled={!ready}
+            onPress={() => {
+              useOps.getState().apply({
+                kind: 'vendor',
+                name: business.trim(),
+                detail: `${sells.map((id) => categories.find((c) => c.id === id)?.label ?? id).join(', ')} · ${where} · ${[pickup && 'pickup', delivery && 'delivery'].filter(Boolean).join(' and ')}`,
+              });
+              setSent(true);
+            }}
+          />
           {!ready && (
             <Text variant="small" color="textFaint" center>
               Add your business name, what you sell, your full name and a valid phone number.

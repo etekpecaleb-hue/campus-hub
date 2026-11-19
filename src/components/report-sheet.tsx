@@ -2,6 +2,8 @@ import { View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { Text } from '@/components/ui/text';
+import type { ReportKind } from '@/data/ops';
+import { useOps } from '@/store/ops';
 
 const REASONS: Omit<SheetAction, 'onPress'>[] = [
   { icon: 'cash-outline', label: 'Scam or fraud', detail: 'Fake sellers, “pay first” tricks, fake jobs' },
@@ -16,9 +18,22 @@ const REASONS: Omit<SheetAction, 'onPress'>[] = [
 
 /**
  * "Why are you reporting this?" — the same reasons for posts, people and groups. Reports are
- * anonymous; `onReport` gets the chosen reason.
+ * anonymous; `onReport` gets the chosen reason. With a `target`, the report also lands in the ops
+ * console's queue for Campus Hub's team.
  */
-export function ReportSheet({ visible, onClose, who, onReport }: { visible: boolean; onClose: () => void; who: string; onReport: (reason: string) => void }) {
+export function ReportSheet({
+  visible,
+  onClose,
+  who,
+  onReport,
+  target,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  who: string;
+  onReport: (reason: string) => void;
+  target?: { kind: ReportKind; targetId?: string; excerpt: string };
+}) {
   return (
     <ActionSheet
       visible={visible}
@@ -31,7 +46,13 @@ export function ReportSheet({ visible, onClose, who, onReport }: { visible: bool
           </Text>
         </View>
       }
-      actions={REASONS.map((r) => ({ ...r, onPress: () => onReport(r.label) }))}
+      actions={REASONS.map((r) => ({
+        ...r,
+        onPress: () => {
+          if (target) useOps.getState().report({ ...target, who, reason: r.label });
+          onReport(r.label);
+        },
+      }))}
     />
   );
 }

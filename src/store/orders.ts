@@ -52,7 +52,8 @@ export type Order = {
   arrivedAt?: number;
   runnerRating?: number;
   runnerTags?: string[];
-  issue?: 'seal_broken';
+  /** Why it was refunded: a broken seal at the door, or Campus Hub support stepping in (ops console). */
+  issue?: 'seal_broken' | 'ops_refund';
 };
 
 type NewOrder = Omit<Order, 'id' | 'code' | 'status' | 'history' | 'createdAt'>;
@@ -68,6 +69,8 @@ type OrdersState = {
   confirmDelivery: (id: string) => void;
   /** The student refused a bag whose seal was broken or missing: full refund, runner suspended for review. */
   refuseDelivery: (id: string) => void;
+  /** Campus Hub support refunds an order in full (late, wrong item, charged twice…). Nobody is paid. */
+  refund: (id: string) => void;
   rateRunner: (id: string, stars: number, tags: string[]) => void;
 };
 
@@ -183,6 +186,10 @@ export const useOrders = create<OrdersState>((set, get) => {
       const order = patch(id, (o) => ({ ...o, status: 'refunded', issue: 'seal_broken', history: { ...o.history, refunded: Date.now() } }));
       if (order) notifyOrder(order);
     },
+    refund: (id) => {
+      const order = patch(id, (o) => ({ ...o, status: 'refunded', issue: 'ops_refund', history: { ...o.history, refunded: Date.now() } }));
+      if (order) notifyOrder(order);
+    },
     rateRunner: (id, stars, tags) => patch(id, (o) => ({ ...o, runnerRating: stars, runnerTags: tags })),
   };
 });
@@ -199,7 +206,7 @@ const NOTIFY: Partial<Record<OrderStatus, string>> = {
 };
 
 function notifyOrder(o: Order) {
-  const what = NOTIFY[o.status];
+  const what = o.status === 'refunded' && o.issue === 'ops_refund' ? 'was refunded in full by Campus Hub support' : NOTIFY[o.status];
   if (!what) return;
   const vendor = vendorById(o.vendorId);
   useNotifications.getState().push({

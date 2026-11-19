@@ -18,6 +18,8 @@ import { naira } from '@/lib/format';
 import { isValidNgPhone } from '@/lib/phone';
 import { AVG_DELIVERY_FEE, RUNNER_NO_SHOW_FEE, RUNNER_SHARE, runnerPay } from '@/lib/pricing';
 import { useOnboarding } from '@/store/onboarding';
+import { useOps } from '@/store/ops';
+import { useProfile } from '@/store/profile';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -178,7 +180,23 @@ export default function RunnerApplication() {
             </Text>
           </View>
 
-          <Button title="Send application" variant="brand" size="lg" full iconRight="arrow-forward" disabled={!ready} onPress={() => setSent(true)} />
+          <Button
+            title="Send application"
+            variant="brand"
+            size="lg"
+            full
+            iconRight="arrow-forward"
+            disabled={!ready}
+            onPress={() => {
+              const { firstName, lastName } = useProfile.getState();
+              useOps.getState().apply({
+                kind: 'runner',
+                name: `${firstName} ${lastName}`,
+                detail: `${me.department} · ${me.level} · ${transport === 'foot' ? 'on foot' : transport === 'bicycle' ? 'bicycle' : 'motorbike'} · ${zones.join(', ')}`,
+              });
+              setSent(true);
+            }}
+          />
           {!ready && (
             <Text variant="small" color="textFaint" center>
               Pick at least one zone, time and day, add your number and agree to both promises.

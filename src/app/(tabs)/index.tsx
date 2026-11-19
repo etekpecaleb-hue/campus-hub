@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle 
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import { ActiveOrderBanner } from '@/components/active-order-banner';
+import { CampusBanner } from '@/components/campus-banner';
 import { ProfileButton } from '@/components/profile-button';
 import { EventCard, EventRow } from '@/components/events/event-card';
 import { ArtTile } from '@/components/ui/art-tile';
@@ -88,6 +89,7 @@ function HomeMobile() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace, gap: 26 }} showsVerticalScrollIndicator={false}>
+        <CampusBanner style={{ marginHorizontal: 16, marginTop: 8 }} />
         <Animated.View entering={FadeInDown.duration(450)} style={[styles.top, { zIndex: 10 }]}>
           <ProfileButton size={46} hint />
           <View style={{ flex: 1 }}>
@@ -221,6 +223,7 @@ function HomeDesktop() {
 
   const main = (
     <View style={{ flex: 1, gap: 36, minWidth: 0 }}>
+      <CampusBanner />
       {active && <ActiveOrderBanner order={active} />}
 
       {/* Bento: one loud hero, one social magnet, then three quick tiles */}

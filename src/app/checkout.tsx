@@ -23,10 +23,12 @@ import { me } from '@/data/user';
 import { prepLabel, type Fulfillment } from '@/data/vendors';
 import { useAccount } from '@/hooks/use-account';
 import { useLayout } from '@/hooks/use-layout';
+import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
 import { MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, quote } from '@/lib/pricing';
 import { useCart, useCartDetails, useCarts } from '@/store/cart';
+import { useOps } from '@/store/ops';
 import { useOrders, type PaymentMethod, type RunnerChoice } from '@/store/orders';
 import { usePayments } from '@/store/payments';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
@@ -55,7 +57,14 @@ export default function CheckoutScreen() {
   const live = vendor ? statusOf(vendor) : undefined;
 
   const smartSlot = staff ? 'Lunch break · 1:00 PM' : `After ${me.nextClass.code} · ${me.nextClass.readyAt}`;
-  const [fulfillment, setFulfillment] = useState<Fulfillment>(vendor?.fulfillment.includes('delivery') ? 'delivery' : 'pickup');
+  // Deliveries paused campus-wide (ops console): pickup where the store offers it.
+  const deliveriesPaused = useOps((s) => s.deliveriesPaused);
+  const pauseReason = useOps((s) => s.pauseReason);
+  const canPickUp = !!vendor?.fulfillment.includes('pickup');
+  const [fulfillment, setFulfillment] = useState<Fulfillment>(vendor?.fulfillment.includes('delivery') && !(deliveriesPaused && canPickUp) ? 'delivery' : 'pickup');
+  useOnChange(deliveriesPaused, (paused) => {
+    if (paused && canPickUp) setFulfillment('pickup');
+  });
   const [dropSpot, setDropSpot] = useState(account.defaultSpot);
   const [slot, setSlot] = useState(params.preorder === '1' ? smartSlot : live && !live.open ? `When they open · ${live.opensAt}` : 'ASAP');
   // Starts on what you picked in Profile → Payment methods.
@@ -200,6 +209,13 @@ export default function CheckoutScreen() {
 
       {fulfillment === 'delivery' ? (
         <Animated.View key="delivery" entering={FadeIn} style={{ gap: 10 }}>
+          {deliveriesPaused && (
+            <InfoRow
+              icon="pause-circle"
+              tone="danger"
+              text={`Deliveries are paused across campus right now — ${pauseReason.toLowerCase()}. ${canPickUp ? 'Switch to pickup, or' : 'This store only delivers, so'} check back soon.`}
+            />
+          )}
           {staff && <InfoRow icon="briefcase" tone="violet" text={`Ordering as ${account.name}. Staff pay the standard fees; the bag is sealed and brought to your office.`} />}
           {chipRow(
             account.spots.map((d) => (
@@ -348,7 +364,17 @@ export default function CheckoutScreen() {
     />
   );
 
-  const payButton = <Button title="Pay securely" trailing={naira(q.total)} icon="lock-closed" size="lg" full onPress={pay} />;
+  const payButton = (
+    <Button
+      title={deliveriesPaused && fulfillment === 'delivery' ? 'Deliveries are paused' : 'Pay securely'}
+      trailing={naira(q.total)}
+      icon="lock-closed"
+      size="lg"
+      full
+      disabled={deliveriesPaused && fulfillment === 'delivery'}
+      onPress={pay}
+    />
+  );
 
   const overlay = <PaymentOverlay stage={stage} amount={q.total} method={payment} done={`${vendor.name} has your order 🎉`} />;
 
@@ -433,12 +459,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function InfoRow({ icon, text, tone }: { icon: IconName; text: string; tone: 'violet' | 'success' }) {
+function InfoRow({ icon, text, tone }: { icon: IconName; text: string; tone: 'violet' | 'success' | 'danger' }) {
   const t = useTheme();
-  const bg = tone === 'violet' ? t.violetSoft : t.successSoft;
+  const bg = tone === 'violet' ? t.violetSoft : tone === 'danger' ? t.dangerSoft : t.successSoft;
   return (
     <View style={[styles.info, { backgroundColor: bg }]}>
-      <Icon name={icon} size={17} color={tone === 'violet' ? 'violet' : 'success'} />
+      <Icon name={icon} size={17} color={tone} />
       <Text variant="small" style={{ flex: 1 }}>
         {text}
       </Text>

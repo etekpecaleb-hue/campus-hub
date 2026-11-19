@@ -491,6 +491,7 @@ function ClipPage({
         visible={sheet === 'report'}
         onClose={() => setSheet(null)}
         who={author.name}
+        target={{ kind: 'clip', targetId: clip.id, excerpt: `“${snippet(clip.caption)}”` }}
         onReport={() => {
           hide(clip.id, 'reported');
           toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');
