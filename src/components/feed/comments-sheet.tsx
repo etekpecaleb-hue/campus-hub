@@ -23,10 +23,11 @@ import { useTheme } from '@/theme/use-theme';
 const QUICK = ['❤️', '🙌🏾', '🔥', '👏🏾', '😂', '😍', '😮', '😢'];
 
 /**
- * A post's comments, Instagram-style: read, like, reply (one level deep), and write your own —
- * with quick emoji. Long-press a comment to copy it, delete yours or report someone else's.
+ * A post's comments: read, like, reply (one level deep), and write your own — with quick emoji.
+ * Long-press a comment to copy it, delete yours or report someone else's. It fills whatever holds
+ * it: the sheet below for posts, or the panel beside (or under) a clip, which never covers the video.
  */
-export function CommentsSheet({ post, onClose }: { post: Post; onClose: () => void }) {
+export function Comments({ post, onClose, grabber }: { post: Post; onClose: () => void; grabber?: boolean }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
@@ -140,14 +141,9 @@ export function CommentsSheet({ post, onClose }: { post: Post; onClose: () => vo
   };
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <Animated.View entering={FadeIn.duration(150)} style={[styles.scrim, { backgroundColor: t.overlay }, isDesktop && styles.scrimDesk]}>
-        <Tap style={StyleSheet.absoluteFill} onPress={onClose} scaleTo={1} accessibilityLabel="Close comments" />
-        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={isDesktop ? styles.deskWrap : styles.phoneWrap} pointerEvents="box-none">
-          <Animated.View entering={SlideInDown.duration(220)} style={[styles.sheet, isDesktop && styles.sheetDesk]}>
-            <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
+    <>
             <View style={styles.head}>
-              <View style={[styles.grabber, { backgroundColor: t.border }]} />
+              {grabber && <View style={[styles.grabber, { backgroundColor: t.border }]} />}
               <View style={styles.titleRow}>
                 <Text variant="h3" style={{ flex: 1 }}>
                   Comments {count > 0 ? <Text variant="h3" color="textMuted">{compact(count)}</Text> : null}
@@ -225,10 +221,26 @@ export function CommentsSheet({ post, onClose }: { post: Post; onClose: () => vo
                 </Tap>
               </View>
             </View>
+      <ActionSheet visible={!!menuFor} onClose={() => setMenuFor(null)} actions={menuFor ? menuActions(menuFor) : []} />
+    </>
+  );
+}
+
+/** Comments on a post, in a sheet over the feed (a centred card on desktop). */
+export function CommentsSheet({ post, onClose }: { post: Post; onClose: () => void }) {
+  const t = useTheme();
+  const { isDesktop } = useLayout();
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <Animated.View entering={FadeIn.duration(150)} style={[styles.scrim, { backgroundColor: t.overlay }, isDesktop && styles.scrimDesk]}>
+        <Tap style={StyleSheet.absoluteFill} onPress={onClose} scaleTo={1} accessibilityLabel="Close comments" />
+        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={isDesktop ? styles.deskWrap : styles.phoneWrap} pointerEvents="box-none">
+          <Animated.View entering={SlideInDown.duration(220)} style={[styles.sheet, isDesktop && styles.sheetDesk]}>
+            <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
+            <Comments post={post} onClose={onClose} grabber={!isDesktop} />
           </Animated.View>
         </KeyboardAvoidingView>
       </Animated.View>
-      <ActionSheet visible={!!menuFor} onClose={() => setMenuFor(null)} actions={menuFor ? menuActions(menuFor) : []} />
     </Modal>
   );
 }

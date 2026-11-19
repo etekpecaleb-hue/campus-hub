@@ -4,15 +4,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import Animated, { Easing, FadeIn, FadeOut, SlideInDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusCamera } from '@/components/camera/campus-camera';
 import { ChatPickerModal } from '@/components/chat/chat-picker';
-import { CommentsSheet } from '@/components/feed/comments-sheet';
+import { Comments } from '@/components/feed/comments-sheet';
 import { ReportSheet } from '@/components/report-sheet';
-import { ActionSheet, longPressHaptic } from '@/components/ui/action-sheet';
+import { ActionSheet, contextMenu, longPressHaptic, type SheetAction } from '@/components/ui/action-sheet';
+import { AuthorMark } from '@/components/ui/author-mark';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Photo } from '@/components/ui/photo';
@@ -30,6 +31,7 @@ import { useChats } from '@/store/chats';
 import { useFeed } from '@/store/feed';
 import { useSettings } from '@/store/settings';
 import { fonts, palette, radius } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
 
 type Topic = 'all' | 'following' | ClipTopic;
 
@@ -38,10 +40,16 @@ const TOPICS: { key: Topic; label: string }[] = [
   { key: 'following', label: 'Following' },
   { key: 'food', label: 'Food' },
   { key: 'sports', label: 'Sports' },
-  { key: 'music', label: 'Music & dance' },
+  { key: 'music', label: 'Music' },
   { key: 'study', label: 'Study' },
-  { key: 'campus', label: 'Campus life' },
+  { key: 'campus', label: 'Campus' },
 ];
+
+/** Desktop puts the actions beside the video, like TikTok on the web. */
+const RAIL_W = 52;
+const RAIL_GAP = 14;
+/** Comments beside the clip on wide screens. */
+const SIDE_W = 380;
 
 const backToFeed = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
 
@@ -55,13 +63,17 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 
 /**
- * Clips: short campus videos, one per screen. Swipe up for the next; only the clip on screen plays
- * (the ones either side load ahead). Tap for sound, double-tap to like. Data Saver stops autoplay,
- * and phones get the light 360p file.
+ * Clips: short campus videos, one per screen, laid out like TikTok — slim tabs on top, the actions
+ * in a column, who and what in the corner. Swipe up for the next; only the clip on screen plays
+ * (its neighbours load ahead). Comments never cover the video: they sit beside it on wide screens,
+ * and on phones the video shrinks into the space above them. Data Saver stops autoplay.
  */
 export function ClipsFeed({ start }: { start?: string }) {
+  const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
+  const { width: windowW } = useWindowDimensions();
+  const wide = windowW >= 760;
   const saver = useSettings((s) => s.dataSaver);
   const mine = useFeed((s) => s.myClips);
   const hidden = useFeed((s) => s.hidden);
@@ -73,6 +85,7 @@ export function ClipsFeed({ start }: { start?: string }) {
   // Browsers only autoplay muted; phones start with sound.
   const [muted, setMuted] = useState(Platform.OS === 'web');
   const [recording, setRecording] = useState(false);
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
 
   const list = useMemo(
@@ -86,6 +99,10 @@ export function ClipsFeed({ start }: { start?: string }) {
   const [index, setIndex] = useState(startAt);
   const current = Math.min(index, Math.max(0, list.length - 1));
   const pageH = box?.h ?? 0;
+  const commentsClip = commentsFor ? list.find((c) => c.id === commentsFor) : undefined;
+  // Phones: the comments take the lower part and the clip shrinks into the space above them.
+  const under = !!commentsClip && !wide;
+  const underH = box ? Math.round(box.h * 0.6) : 0;
 
   // Open at the clip you tapped (once the page knows its size).
   const placed = useRef(false);
@@ -98,89 +115,105 @@ export function ClipsFeed({ start }: { start?: string }) {
   const pickTopic = (next: Topic) => {
     setTopic(next);
     setIndex(0);
+    setCommentsFor(null);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
 
-  const frameW = box ? (isDesktop ? Math.min(box.w - 32, Math.round((box.h - 32) * (9 / 16))) : box.w) : 0;
+  const frameW = box ? (isDesktop ? Math.min(box.w - 32 - RAIL_W - RAIL_GAP, Math.round((box.h - 32) * (9 / 16))) : box.w) : 0;
   const frameH = box ? (isDesktop ? box.h - 32 : box.h) : 0;
+  // Where the frame starts: the frame and its rail are centred together on desktop.
+  const frameLeft = box ? (isDesktop ? (box.w - frameW - RAIL_W - RAIL_GAP) / 2 : 0) : 0;
 
   return (
-    <View style={styles.root} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      {box && (
-        <ScrollView
-          ref={scroll}
-          pagingEnabled
-          snapToInterval={pageH}
-          decelerationRate="fast"
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={32}
-          onScroll={(e) => {
-            const i = Math.round(e.nativeEvent.contentOffset.y / pageH);
-            if (i !== index) setIndex(i);
-          }}>
-          {list.map((clip, i) => (
-            <View key={clip.id} style={{ height: pageH, alignItems: 'center', justifyContent: 'center' }}>
-              <ClipPage
-                clip={clip}
-                active={i === current}
-                near={Math.abs(i - current) <= 1}
-                width={frameW}
-                height={frameH}
-                rounded={isDesktop}
-                muted={muted}
-                onMute={setMuted}
-                autoplay={!saver}
-                quality={isDesktop && !saver ? 'high' : 'low'}
-                insetTop={isDesktop ? 0 : insets.top}
-                insetBottom={isDesktop ? 0 : insets.bottom}
-              />
-            </View>
-          ))}
-          {list.length === 0 && (
-            <View style={[styles.empty, { height: pageH }]}>
-              <Text style={{ fontSize: 40 }}>🎬</Text>
-              <Text variant="title" style={{ color: '#fff' }}>
-                No clips here yet
-              </Text>
-              <Text variant="small" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                Be the first — tap + to post one.
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-      )}
-
-      {/* Chrome over the clips: back to Posts, filters and a new clip. */}
-      <View
-        style={[
-          styles.top,
-          // On desktop the chrome sits inside the centred frame, not across the whole page.
-          isDesktop && box ? { top: (box.h - frameH) / 2, left: (box.w - frameW) / 2, right: undefined, width: frameW, paddingTop: 12 } : { paddingTop: insets.top + 6 },
-        ]}
-        pointerEvents="box-none">
-        <View style={styles.topRow} pointerEvents="box-none">
-          <RoundButton icon="chevron-back" label="Back to the feed" onPress={backToFeed} />
-          <View style={styles.switch}>
-            <Tap onPress={backToFeed} accessibilityRole="button" accessibilityLabel="Posts" hitSlop={8}>
-              <Text style={styles.switchOff}>Posts</Text>
-            </Tap>
-            <Text style={styles.switchOn}>Clips</Text>
-          </View>
-          <RoundButton icon="add" label="New clip" onPress={() => setRecording(true)} />
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topics} style={{ flexGrow: 0 }}>
-          {TOPICS.map((tp) => {
-            const on = topic === tp.key;
-            return (
-              <Tap key={tp.key} onPress={() => pickTopic(tp.key)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.topic, on && styles.topicOn]}>
-                <Text variant="smallStrong" style={{ color: on ? '#0D0C1D' : '#fff', fontSize: 12 }}>
-                  {tp.label}
+    <View style={styles.root}>
+      <View style={styles.stage} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {box && (
+          <ScrollView
+            ref={scroll}
+            pagingEnabled
+            snapToInterval={pageH}
+            decelerationRate="fast"
+            scrollEnabled={!under}
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={32}
+            onScroll={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.y / pageH);
+              if (i !== index) setIndex(i);
+            }}>
+            {list.map((clip, i) => (
+              <View key={clip.id} style={{ height: pageH, alignItems: 'center', justifyContent: 'center' }}>
+                <ClipPage
+                  clip={clip}
+                  active={i === current}
+                  near={Math.abs(i - current) <= 1}
+                  width={frameW}
+                  height={frameH}
+                  desktop={isDesktop}
+                  muted={muted}
+                  onMute={setMuted}
+                  autoplay={!saver}
+                  quality={isDesktop && !saver ? 'high' : 'low'}
+                  insetTop={isDesktop ? 0 : insets.top}
+                  insetBottom={isDesktop ? 0 : insets.bottom}
+                  commentsOpen={commentsFor === clip.id}
+                  onComments={() => setCommentsFor(commentsFor === clip.id ? null : clip.id)}
+                  shrinkTo={under && commentsFor === clip.id ? box.h - underH - insets.top - 8 : 0}
+                />
+              </View>
+            ))}
+            {list.length === 0 && (
+              <View style={[styles.empty, { height: pageH }]}>
+                <Text style={{ fontSize: 40 }}>🎬</Text>
+                <Text variant="title" style={{ color: '#fff' }}>
+                  No clips here yet
                 </Text>
-              </Tap>
-            );
-          })}
-        </ScrollView>
+                <Text variant="small" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                  Be the first — tap + to post one.
+                </Text>
+              </View>
+            )}
+          </ScrollView>
+        )}
+
+        {/* TikTok-style chrome: a slim row of text tabs, with back and a new clip at the ends. */}
+        {!under && (
+          <View
+            style={[styles.top, isDesktop && box ? { top: (box.h - frameH) / 2, left: frameLeft, right: undefined, width: frameW, paddingTop: 6 } : { paddingTop: insets.top + 2 }]}
+            pointerEvents="box-none">
+            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.45)', 'transparent']} style={StyleSheet.absoluteFill} />
+            <Tap onPress={backToFeed} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the feed" style={styles.iconBtn}>
+              <Icon name="chevron-back" size={22} tint="#fff" />
+            </Tap>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={styles.tabsWrap}>
+              {TOPICS.map((tp) => {
+                const on = topic === tp.key;
+                return (
+                  <Tap key={tp.key} scaleTo={0.96} onPress={() => pickTopic(tp.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={styles.tab}>
+                    <Text style={[styles.tabText, on && styles.tabOn]}>{tp.label}</Text>
+                    <View style={[styles.tabLine, !on && { opacity: 0 }]} />
+                  </Tap>
+                );
+              })}
+            </ScrollView>
+            <Tap onPress={() => setRecording(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="New clip" style={styles.iconBtn}>
+              <Icon name="add-circle-outline" size={22} tint="#fff" />
+            </Tap>
+          </View>
+        )}
       </View>
+
+      {commentsClip && wide && (
+        <Animated.View entering={FadeIn.duration(220)} style={[styles.side, { backgroundColor: t.surfaceSolid, borderLeftColor: t.border }]}>
+          <Comments post={clipAsPost(commentsClip)} onClose={() => setCommentsFor(null)} />
+        </Animated.View>
+      )}
+      {commentsClip && under && (
+        <Animated.View entering={SlideInDown.duration(220)} style={[styles.under, { height: underH, backgroundColor: t.surfaceSolid }]}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+            <Comments post={clipAsPost(commentsClip)} onClose={() => setCommentsFor(null)} grabber />
+          </KeyboardAvoidingView>
+        </Animated.View>
+      )}
 
       <CampusCamera
         visible={recording}
@@ -208,13 +241,16 @@ function ClipPage({
   near,
   width,
   height,
-  rounded,
+  desktop,
   muted,
   onMute,
   autoplay,
   quality,
   insetTop,
   insetBottom,
+  commentsOpen,
+  onComments,
+  shrinkTo,
 }: {
   clip: Clip;
   active: boolean;
@@ -222,13 +258,18 @@ function ClipPage({
   near: boolean;
   width: number;
   height: number;
-  rounded: boolean;
+  /** Rounded frame, actions beside it. */
+  desktop: boolean;
   muted: boolean;
   onMute: (muted: boolean) => void;
   autoplay: boolean;
   quality: 'low' | 'high';
   insetTop: number;
   insetBottom: number;
+  commentsOpen: boolean;
+  onComments: () => void;
+  /** Phones with the comments open: the height the clip shrinks into, above them (0 = full size). */
+  shrinkTo: number;
 }) {
   const author = authors[clip.authorId];
   const vendor = clip.vendorId ? vendorById(clip.vendorId) : undefined;
@@ -244,13 +285,27 @@ function ClipPage({
   // Data Saver: nothing downloads until you tap play.
   const [started, setStarted] = useState(autoplay);
   const [ready, setReady] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [flash, setFlash] = useState<{ key: number; icon: IconName } | null>(null);
-  const [sheet, setSheet] = useState<'comments' | 'share' | 'menu' | 'report' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'send' | 'report' | null>(null);
   const lastTap = useRef(0);
   const followed = clip.authorId === 'me' || following.has(clip.authorId) || followedHere;
   const comments = clip.comments + (myComments?.length ?? 0);
-
   const uri = quality === 'high' ? clip.video.high : clip.video.low;
+  const shrunk = shrinkTo > 0;
+
+  // The shrink keeps its last size while it animates back to full.
+  const [target, setTarget] = useState(shrinkTo || height);
+  useOnChange(shrinkTo, (to) => {
+    if (to) setTarget(to);
+  });
+  const k = useSharedValue(0);
+  useEffect(() => {
+    k.set(withTiming(shrunk ? 1 : 0, { duration: 220, easing: Easing.out(Easing.quad) }));
+  }, [shrunk, k]);
+  const scale = Math.min(1, target / Math.max(1, height));
+  const lift = insetTop + 4 + target / 2 - height / 2;
+  const shrinkStyle = useAnimatedStyle(() => ({ transform: [{ translateY: k.value * lift }, { scale: 1 - k.value * (1 - scale) }] }));
 
   // Scrolled far away: the video is dropped, so show the still again when it comes back.
   useOnChange(near, (isNear) => {
@@ -264,9 +319,11 @@ function ClipPage({
     return () => clearTimeout(timer);
   }, [flash]);
 
-  const menu = [
+  // Share and more, in one sheet like TikTok's: send, copy, not interested, report.
+  const menu: SheetAction[] = [
+    { icon: 'paper-plane-outline', label: 'Send in a chat', onPress: () => setTimeout(() => setSheet('send'), 250) },
     {
-      icon: 'link-outline' as IconName,
+      icon: 'link-outline',
       label: 'Copy link',
       onPress: () => {
         Clipboard.setStringAsync(postLink(clip.id));
@@ -280,137 +337,153 @@ function ClipPage({
           { icon: 'flag-outline' as IconName, label: 'Report', danger: true, onPress: () => setTimeout(() => setSheet('report'), 250) },
         ]),
   ];
+  const openMenu = () => setSheet('menu');
+  const followNow = () => {
+    follow(clip.authorId);
+    toast(`Following ${author.name}`, '✨');
+  };
 
-  return (
-    <View style={[styles.page, { width, height }, rounded && styles.rounded]}>
-      {clip.poster ? (
-        <Photo id={clip.poster} requestWidth={Math.round(width)} requestHeight={Math.round(height)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#111' }]} />
-      )}
-      {/* Keyed by file: on the web a source swap (replace) would start every loaded clip playing. */}
-      {near && started && <ClipVideo key={uri} uri={uri} active={active} muted={muted} onReady={() => setReady(true)} />}
-      {/* The still covers the player until its first frame is ready. */}
-      {near && started && !ready && clip.poster && (
-        <Photo id={clip.poster} requestWidth={Math.round(width)} requestHeight={Math.round(height)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
-      )}
-
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        accessibilityLabel={muted ? 'Tap for sound' : 'Tap to mute'}
-        onLongPress={() => {
-          longPressHaptic();
-          setSheet('menu');
-        }}
-        onPress={() => {
-          if (!started) {
-            setStarted(true);
-            return;
-          }
-          const now = Date.now();
-          const double = now - lastTap.current < 300;
-          lastTap.current = double ? 0 : now;
-          // A tap mutes or unmutes; a second tap straight after puts it back and likes instead.
-          onMute(!muted);
-          if (double) {
-            if (!liked) toggleLike(clip.id);
-            setFlash({ key: now, icon: 'heart' });
-          } else setFlash({ key: now, icon: muted ? 'volume-high' : 'volume-mute' });
-        }}
-      />
-
-      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.5)', 'transparent']} style={[styles.shade, { top: 0, height: 140 + insetTop }]} />
-      <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.7)']} style={[styles.shade, { bottom: 0, height: 260 + insetBottom }]} />
-
-      {!started && (
-        <View pointerEvents="none" style={styles.center}>
-          <View style={styles.play}>
-            <Icon name="play" size={34} tint="#fff" />
-          </View>
-          <Text variant="smallStrong" style={styles.saverNote}>
-            Data Saver is on · tap to play (about 1 MB)
-          </Text>
-        </View>
-      )}
-      {flash && (
-        <Animated.View key={flash.key} entering={FadeIn.duration(120)} exiting={FadeOut.duration(250)} pointerEvents="none" style={styles.center}>
-          <View style={[styles.flash, flash.icon === 'heart' && { backgroundColor: 'transparent' }]}>
-            <Icon name={flash.icon} size={flash.icon === 'heart' ? 96 : 30} tint={flash.icon === 'heart' ? '#FF3B5C' : '#fff'} />
-          </View>
-        </Animated.View>
-      )}
-      {muted && started && active && !flash && (
-        <View pointerEvents="none" style={[styles.soundHint, { top: insetTop + 104 }]}>
-          <Icon name="volume-mute" size={14} tint="#fff" />
-          <Text variant="smallStrong" style={{ color: '#fff', fontSize: 12 }}>
-            Tap for sound
-          </Text>
-        </View>
-      )}
-
-      {/* Right: like, comments, save, send, more. */}
-      <View style={[styles.actions, { bottom: 96 + insetBottom }]}>
-        <Action icon={liked ? 'heart' : 'heart-outline'} tint={liked ? '#FF3B5C' : '#fff'} label={compact(clip.likes + (liked ? 1 : 0))} a11y={liked ? 'Unlike' : 'Like'} onPress={() => toggleLike(clip.id)} />
-        <Action icon="chatbubble-ellipses" label={compact(comments)} a11y="Comments" onPress={() => setSheet('comments')} />
-        <Action
-          icon={saved ? 'bookmark' : 'bookmark-outline'}
-          tint={saved ? palette.volt : '#fff'}
-          label={saved ? 'Saved' : 'Save'}
-          a11y={saved ? 'Remove from saved' : 'Save'}
-          onPress={() => {
-            toggleSave(clip.id);
-            if (!saved) toast('Saved — find it under Saved', '🔖');
-          }}
-        />
-        <Action icon="paper-plane" label={compact(clip.shares)} a11y="Send in a chat" onPress={() => setSheet('share')} />
-        <Action icon="ellipsis-horizontal" label="" a11y="More" onPress={() => setSheet('menu')} />
-      </View>
-
-      {/* Bottom: who, caption, sound, and the store for a vendor's clip. */}
-      <View style={[styles.info, { bottom: 18 + insetBottom }]} pointerEvents="box-none">
-        <View style={styles.inline}>
-          <Avatar photo={author.avatar} initials={author.initials} size={36} gradient="flame" />
-          <Text variant="title" numberOfLines={1} style={{ color: '#fff', flexShrink: 1 }}>
-            {clip.authorId === 'me' ? 'You' : author.name}
-          </Text>
-          {!followed && (
-            <Tap
-              onPress={() => {
-                follow(clip.authorId);
-                toast(`Following ${author.name}`, '✨');
-              }}
-              accessibilityRole="button"
-              style={styles.follow}>
-              <Text variant="smallStrong" style={{ color: '#fff', fontSize: 12 }}>
-                Follow
-              </Text>
-            </Tap>
-          )}
-        </View>
-        {!!clip.caption && (
-          <Text numberOfLines={3} style={styles.caption}>
-            {clip.caption}
-          </Text>
-        )}
-        <View style={styles.inline}>
-          <Icon name="musical-notes" size={14} tint="#fff" />
-          <Text variant="small" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.9)', flexShrink: 1 }}>
-            {clip.sound}
-            {clip.views ? ` · ${compact(clip.views)} views` : ''}
-          </Text>
-        </View>
-        {vendor && (
-          <Tap onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })} accessibilityRole="button" style={styles.order}>
-            <Icon name="bag-handle" size={16} tint="#0D0C1D" />
-            <Text variant="smallStrong" style={{ color: '#0D0C1D' }}>
-              Order from {vendor.name}
-            </Text>
+  const rail = (
+    <View style={desktop ? styles.railOut : [styles.rail, { bottom: 72 + insetBottom }]}>
+      <View style={styles.avatarWrap}>
+        <Avatar photo={author.avatar} initials={author.initials} size={desktop ? 46 : 42} gradient="flame" />
+        {!followed && (
+          <Tap onPress={followNow} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Follow ${author.name}`} style={styles.plus}>
+            <Icon name="add" size={13} tint="#fff" />
           </Tap>
         )}
       </View>
+      <Action boxed={desktop} icon="heart" tint={liked ? '#FF3B5C' : '#fff'} label={compact(clip.likes + (liked ? 1 : 0))} a11y={liked ? 'Unlike' : 'Like'} onPress={() => toggleLike(clip.id)} />
+      <Action boxed={desktop} on={commentsOpen} icon="chatbubble-ellipses" label={compact(comments)} a11y={commentsOpen ? 'Hide comments' : 'Comments'} onPress={onComments} />
+      <Action
+        boxed={desktop}
+        icon="bookmark"
+        tint={saved ? palette.volt : '#fff'}
+        label={saved ? 'Saved' : 'Save'}
+        a11y={saved ? 'Remove from saved' : 'Save'}
+        onPress={() => {
+          toggleSave(clip.id);
+          if (!saved) toast('Saved — find it under Saved', '🔖');
+        }}
+      />
+      <Action boxed={desktop} icon="arrow-redo" label={compact(clip.shares)} a11y="Share" onPress={openMenu} />
+      {/* The sound, as a still record (no spinning: calm motion). */}
+      <View style={styles.disc}>
+        <Avatar photo={author.avatar} initials={author.initials} size={desktop ? 26 : 22} gradient="flame" />
+      </View>
+    </View>
+  );
 
-      {sheet === 'comments' && <CommentsSheet post={clipAsPost(clip)} onClose={() => setSheet(null)} />}
-      {sheet === 'share' && (
+  return (
+    <View style={[styles.group, desktop && { gap: RAIL_GAP }]}>
+      <Animated.View style={[styles.page, { width, height }, (desktop || shrunk) && styles.rounded, shrinkStyle]}>
+        {clip.poster ? (
+          <Photo id={clip.poster} requestWidth={Math.round(width)} requestHeight={Math.round(height)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#111' }]} />
+        )}
+        {/* Keyed by file: on the web a source swap (replace) would start every loaded clip playing. */}
+        {near && started && <ClipVideo key={uri} uri={uri} active={active} muted={muted} onReady={() => setReady(true)} />}
+        {/* The still covers the player until its first frame is ready. */}
+        {near && started && !ready && clip.poster && (
+          <Photo id={clip.poster} requestWidth={Math.round(width)} requestHeight={Math.round(height)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
+        )}
+
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityLabel={shrunk ? 'Close comments' : muted ? 'Tap for sound' : 'Tap to mute'}
+          delayLongPress={350}
+          onLongPress={() => {
+            longPressHaptic();
+            openMenu();
+          }}
+          {...contextMenu(openMenu)}
+          onPress={() => {
+            // Shrunk above the comments: a tap on the clip closes them.
+            if (shrunk) return onComments();
+            if (!started) {
+              setStarted(true);
+              return;
+            }
+            const now = Date.now();
+            const double = now - lastTap.current < 300;
+            lastTap.current = double ? 0 : now;
+            // A tap mutes or unmutes; a second tap straight after puts it back and likes instead.
+            onMute(!muted);
+            if (double) {
+              if (!liked) toggleLike(clip.id);
+              setFlash({ key: now, icon: 'heart' });
+            } else setFlash({ key: now, icon: muted ? 'volume-high' : 'volume-mute' });
+          }}
+        />
+
+        {!shrunk && (
+          <>
+            <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.55)']} style={[styles.shade, { bottom: 0, height: 220 + insetBottom }]} />
+            {!started && (
+              <View pointerEvents="none" style={styles.center}>
+                <View style={styles.play}>
+                  <Icon name="play" size={26} tint="#fff" />
+                </View>
+                <Text style={styles.saverNote}>Data Saver · tap to play (about 1 MB)</Text>
+              </View>
+            )}
+            {flash && (
+              <Animated.View key={flash.key} entering={FadeIn.duration(120)} exiting={FadeOut.duration(250)} pointerEvents="none" style={styles.center}>
+                <View style={[styles.flash, flash.icon === 'heart' && { backgroundColor: 'transparent' }]}>
+                  <Icon name={flash.icon} size={flash.icon === 'heart' ? 84 : 24} tint={flash.icon === 'heart' ? '#FF3B5C' : '#fff'} />
+                </View>
+              </Animated.View>
+            )}
+            {muted && started && active && !flash && (
+              <View pointerEvents="none" style={[styles.soundHint, { top: insetTop + 52 }]}>
+                <Icon name="volume-mute" size={12} tint="#fff" />
+                <Text style={styles.hintText}>Tap for sound</Text>
+              </View>
+            )}
+
+            {!desktop && rail}
+
+            {/* Bottom left: who, what, the sound, and the store for a vendor's clip. */}
+            <View style={[styles.info, { bottom: 14 + insetBottom, right: desktop ? 14 : 72 }]} pointerEvents="box-none">
+              <View style={styles.inline}>
+                <Text numberOfLines={1} style={styles.handle}>
+                  {clip.authorId === 'me' ? 'You' : author.handle}
+                </Text>
+                <AuthorMark author={author} size={13} />
+                {!followed && desktop && (
+                  <Tap onPress={followNow} accessibilityRole="button" style={styles.follow}>
+                    <Text style={styles.followText}>Follow</Text>
+                  </Tap>
+                )}
+              </View>
+              {!!clip.caption && (
+                <Text onPress={() => setExpanded(!expanded)} numberOfLines={expanded ? 8 : 2} style={styles.caption}>
+                  {clip.caption}
+                </Text>
+              )}
+              <View style={styles.inline}>
+                <Icon name="musical-notes" size={11} tint="#fff" />
+                <Text numberOfLines={1} style={styles.sound}>
+                  {clip.sound}
+                </Text>
+              </View>
+              {vendor && (
+                <Tap onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })} accessibilityRole="button" style={styles.order}>
+                  <Icon name="bag-handle" size={12} tint="#0D0C1D" />
+                  <Text style={styles.orderText} numberOfLines={1}>
+                    Order · {vendor.name}
+                  </Text>
+                </Tap>
+              )}
+            </View>
+          </>
+        )}
+      </Animated.View>
+
+      {desktop && rail}
+
+      {sheet === 'send' && (
         <ChatPickerModal
           title="Send to…"
           onClose={() => setSheet(null)}
@@ -466,56 +539,68 @@ function ClipVideo({ uri, active, muted, onReady }: { uri: string; active: boole
   );
 }
 
-function Action({ icon, label, a11y, onPress, tint = '#fff' }: { icon: IconName; label: string; a11y: string; onPress: () => void; tint?: string }) {
+/** One button in the actions column: a plain icon over the video, or a round button beside it (desktop). */
+function Action({ icon, label, a11y, onPress, tint = '#fff', boxed, on }: { icon: IconName; label: string; a11y: string; onPress: () => void; tint?: string; boxed?: boolean; on?: boolean }) {
+  const t = useTheme();
   return (
-    <Tap scaleTo={0.88} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={styles.action}>
-      <Icon name={icon} size={30} tint={tint} />
-      {!!label && (
-        <Text variant="smallStrong" style={{ color: '#fff', fontSize: 12 }}>
-          {label}
-        </Text>
+    <Tap scaleTo={0.88} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={on ? { selected: true } : undefined} style={styles.action}>
+      {boxed ? (
+        <View style={[styles.boxed, { backgroundColor: on ? t.primary : 'rgba(255,255,255,0.12)' }]}>
+          <Icon name={icon} size={21} tint={tint} />
+        </View>
+      ) : (
+        <Icon name={icon} size={27} tint={on ? palette.volt : tint} />
       )}
+      {!!label && <Text style={styles.actionText}>{label}</Text>}
     </Tap>
   );
 }
 
-function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.round}>
-      <Icon name={icon} size={22} tint="#fff" />
-    </Tap>
-  );
-}
+const shadow = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
+  root: { flex: 1, flexDirection: 'row', backgroundColor: '#000' },
+  stage: { flex: 1 },
+  group: { flexDirection: 'row', alignItems: 'flex-end' },
   page: { overflow: 'hidden', backgroundColor: '#000' },
   rounded: { borderRadius: radius.xl },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, gap: 10 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
-  switch: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  switchOff: { color: 'rgba(255,255,255,0.65)', fontFamily: fonts.bold, fontSize: 17 },
-  switchOn: { color: '#fff', fontFamily: fonts.extrabold, fontSize: 17, borderBottomWidth: 2, borderBottomColor: '#fff', paddingBottom: 2 },
-  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
-  topics: { gap: 8, paddingHorizontal: 14 },
-  topic: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)' },
-  topicOn: { backgroundColor: '#fff' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 6 },
+  iconBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  tabsWrap: { flex: 1, flexGrow: 1 },
+  tabs: { flexGrow: 1, justifyContent: 'center', gap: 14, paddingHorizontal: 6 },
+  tab: { alignItems: 'center', gap: 3, paddingTop: 4 },
+  tabText: { color: 'rgba(255,255,255,0.68)', fontFamily: fonts.semibold, fontSize: 14, ...shadow },
+  tabOn: { color: '#fff', fontFamily: fonts.bold },
+  tabLine: { width: 18, height: 2, borderRadius: 1, backgroundColor: '#fff' },
   shade: { position: 'absolute', left: 0, right: 0 },
-  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  play: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', paddingLeft: 5, backgroundColor: 'rgba(255,90,31,0.9)' },
-  saverNote: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, overflow: 'hidden' },
-  flash: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
-  soundHint: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.45)' },
-  actions: { position: 'absolute', right: 10, alignItems: 'center', gap: 18 },
-  action: { alignItems: 'center', gap: 3, minWidth: 48 },
-  info: { position: 'absolute', left: 14, right: 84, gap: 8 },
-  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  follow: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: '#fff' },
-  caption: { color: '#fff', fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
-  order: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: palette.volt },
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  play: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', paddingLeft: 4, backgroundColor: 'rgba(255,90,31,0.9)' },
+  saverNote: { color: '#fff', fontFamily: fonts.semibold, fontSize: 12, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, overflow: 'hidden' },
+  flash: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  soundHint: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.4)' },
+  hintText: { color: '#fff', fontFamily: fonts.semibold, fontSize: 11 },
+  rail: { position: 'absolute', right: 8, alignItems: 'center', gap: 14 },
+  railOut: { width: RAIL_W, alignItems: 'center', gap: 14, paddingBottom: 4 },
+  avatarWrap: { marginBottom: 6 },
+  plus: { position: 'absolute', bottom: -8, alignSelf: 'center', width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.ember },
+  action: { alignItems: 'center', gap: 2, minWidth: 44 },
+  boxed: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  actionText: { color: '#fff', fontFamily: fonts.semibold, fontSize: 11, ...shadow },
+  disc: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1D1B2A', borderWidth: 5, borderColor: '#2A2838', marginTop: 2 },
+  info: { position: 'absolute', left: 12, gap: 5 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  handle: { color: '#fff', fontFamily: fonts.bold, fontSize: 15, flexShrink: 1, ...shadow },
+  follow: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },
+  followText: { color: '#fff', fontFamily: fonts.bold, fontSize: 11 },
+  caption: { color: '#fff', fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, ...shadow },
+  sound: { color: 'rgba(255,255,255,0.92)', fontFamily: fonts.medium, fontSize: 12, flexShrink: 1, ...shadow },
+  order: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: palette.volt, marginTop: 2 },
+  orderText: { color: '#0D0C1D', fontFamily: fonts.bold, fontSize: 12 },
+  side: { width: SIDE_W, borderLeftWidth: StyleSheet.hairlineWidth },
+  under: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, overflow: 'hidden' },
   // A web <video> keeps its own size unless it's given one: insets alone don't stretch it.
   video: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+  track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, backgroundColor: 'rgba(255,255,255,0.25)' },
   bar: { height: '100%', backgroundColor: '#fff' },
 });
