@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CampusMap } from '@/components/campus-map';
 import { messageSummary } from '@/components/chat/chat-list';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,7 @@ import { Sheet, SheetSection } from '@/components/ui/sheet';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import { confirmNote, dropSpots, placeById, places, type PlaceKind } from '@/data/campus';
+import { confirmNote, dropSpots, placeById, places, type Place, type PlaceKind } from '@/data/campus';
 import { people, personName } from '@/data/chat';
 import { useNow } from '@/hooks/use-now';
 import { toTrusted } from '@/lib/clock';
@@ -221,8 +222,33 @@ const PLACE_GROUPS: { title: string; kinds: PlaceKind[] }[] = [
 export function LocationPicker({ onClose, onSend }: { onClose: () => void; onSend: (location: SharedLocation) => void }) {
   const t = useTheme();
   const hostel = useProfile((s) => s.hostelPlaceId);
+  const [picked, setPicked] = useState<Place>();
+  const pickedNote = picked && confirmNote(picked);
   return (
     <Sheet title="Share a location" onClose={onClose}>
+      <SheetSection title="Pick a place on the map">
+        <View style={styles.map}>
+          <CampusMap to={picked} you={placeById(hostel).door} onPlacePress={setPicked} aspectRatio={1.35} label="Campus map — tap a place to share it" />
+        </View>
+        {picked ? (
+          <View style={styles.pickedRow}>
+            <Text style={{ fontSize: 22 }}>{picked.emoji}</Text>
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{picked.name}</Text>
+              {pickedNote && (
+                <Text variant="small" color="textFaint">
+                  {pickedNote}
+                </Text>
+              )}
+            </View>
+            <Button title="Send" icon="send" size="sm" onPress={() => onSend({ placeId: picked.id, name: picked.name })} />
+          </View>
+        ) : (
+          <Text variant="small" color="textMuted">
+            Tap a place on the map to share it — or choose from the lists below.
+          </Text>
+        )}
+      </SheetSection>
       <SheetSection title="Live location">
         <Text variant="small" color="textMuted">
           The chat sees the campus building you’re nearest, never your exact spot, until the time runs out or you stop. You’re near {placeById(hostel).name}.
@@ -290,4 +316,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill },
   place: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  map: { borderRadius: radius.lg, overflow: 'hidden' },
+  pickedRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

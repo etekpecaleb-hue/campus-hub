@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/business/ui';
+import { CampusMap } from '@/components/campus-map';
 import { CodeInput } from '@/components/onboarding/code-input';
 import { RunnerBadge } from '@/components/runners/runner-ui';
 import { ScanSheet } from '@/components/scan/scan-sheet';
@@ -22,12 +23,14 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { Toggle } from '@/components/ui/toggle';
+import { placeById, spotById } from '@/data/campus';
 import { BADGES, TIER_ORDER } from '@/data/runners';
 import { rider } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
 import { RUNNER_NO_SHOW_FEE } from '@/lib/pricing';
+import { walkLabel, walkRoute } from '@/lib/walk';
 import { myPay, runnerProfile, runnerTier, useRunner, type RunnerJob } from '@/store/runner';
 import { useSession } from '@/store/session';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -177,6 +180,11 @@ function ActiveJob() {
   if (!active) return null;
   const { job, stage } = active;
   const vendor = vendorById(job.vendorId);
+  // The delivery leg on the campus map: store → drop spot, along the paths.
+  const spot = spotById(job.dropSpotId);
+  const store = vendor ? placeById(vendor.placeId) : undefined;
+  const drop = spot ? placeById(spot.placeId) : undefined;
+  const trip = store && drop && store.id !== drop.id ? walkRoute(store.id, drop.id) : undefined;
   const pay = myPay(job.fee);
   const waited = waitingSince ? Math.min(NO_SHOW_MINUTES, tick) : 0;
   const first = job.student.split(' ')[0];
@@ -202,6 +210,27 @@ function ActiveJob() {
           You earn {naira(pay)}
         </Text>
       </View>
+
+      {trip && store && drop && (
+        <View style={{ gap: 8 }}>
+          <View style={styles.tripMap}>
+            <CampusMap
+              route={trip}
+              from={store}
+              to={drop}
+              aspectRatio={1.7}
+              label={`Map: ${vendor?.name ?? store.name} to ${job.drop}, about ${trip.minutes} minutes on foot`}
+            />
+          </View>
+          <View style={styles.inline}>
+            <Icon name="walk" size={16} color="primary" />
+            <Text variant="smallStrong">{walkLabel(trip)}</Text>
+            <Text variant="small" color="textMuted" style={{ flex: 1 }} numberOfLines={1}>
+              {stage === 'to_pickup' ? `once you have the bag` : `to ${job.drop}`}
+            </Text>
+          </View>
+        </View>
+      )}
 
       {stage === 'to_pickup' ? (
         <>
@@ -579,6 +608,7 @@ const styles = StyleSheet.create({
   scrollDesk: { paddingHorizontal: 32, paddingTop: 28, width: '100%', maxWidth: 1180, alignSelf: 'center' },
   cols: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
   active: { borderRadius: radius.xxl, borderWidth: 2, padding: 18, gap: 14 },
+  tripMap: { borderRadius: radius.lg, overflow: 'hidden' },
   note: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.lg, alignItems: 'flex-start' },
   demo: { padding: 12, borderRadius: radius.lg },
   waitScan: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed' },

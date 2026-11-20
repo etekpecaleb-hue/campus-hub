@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 
+import { dropSpots } from '@/data/campus';
 import { BADGES, isEdible, runnerById, tierOf } from '@/data/runners';
 import { vendorById } from '@/data/vendors';
 import { RUNNER_NO_SHOW_FEE, runnerPay } from '@/lib/pricing';
+import { walkRoute } from '@/lib/walk';
 
 /** The signed-in runner in the prototype. Their badge sets the share of each fee they keep. */
 export const RUNNER_ID = 'emeka';
@@ -15,11 +17,14 @@ export type RunnerJob = {
   id: string;
   vendorId: string;
   student: string;
+  /** The drop spot (data/campus) — for the map and the route. */
+  dropSpotId: string;
   drop: string;
   dropDetail: string;
   items: number;
   /** Delivery fee the student paid upfront; the runner gets their badge's share of it (myPay). */
   fee: number;
+  /** Along the campus paths, from the store to the drop spot. */
   distanceM: number;
   code: string;
   /** Number on the tamper-evident seal the vendor puts on the bag. */
@@ -61,13 +66,8 @@ const SEAL_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const sealNumber = () => `${Array.from({ length: 3 }, () => SEAL_LETTERS[Math.floor(Math.random() * SEAL_LETTERS.length)]).join('')}-${digits(3)}`;
 const min = 60_000;
 
-const DROPS = [
-  { drop: 'Amina Hall', dropDetail: 'Block C gate' },
-  { drop: 'Kuti Hall', dropDetail: 'Porter’s lodge' },
-  { drop: 'Bello Hall', dropDetail: 'Main entrance' },
-  { drop: 'Library', dropDetail: 'Ground floor lobby' },
-  { drop: 'Faculty of Science', dropDetail: 'LT 2 entrance' },
-];
+/** Students' drop spots — the same list checkout offers. */
+const DROPS = dropSpots;
 const STUDENTS = ['Tobi A.', 'Ngozi E.', 'Seyi B.', 'Ada N.', 'Chidi O.', 'Zainab B.', 'Femi A.'];
 const PICKUP_VENDORS = ['iya-basira', 'grill-masters', 'campus-brew', 'mama-t', 'printpro', 'freshmart'];
 
@@ -75,16 +75,19 @@ let counter = 0;
 function newJob(): RunnerJob {
   counter += 1;
   const vendorId = PICKUP_VENDORS[counter % PICKUP_VENDORS.length];
-  const where = DROPS[(counter * 3) % DROPS.length];
+  const spot = DROPS[(counter * 3) % DROPS.length];
   const vendor = vendorById(vendorId);
+  const route = vendor ? walkRoute(vendor.placeId, spot.placeId) : undefined;
   return {
     id: `CH-${5100 + counter * 7}`,
     vendorId,
     student: STUDENTS[(counter * 5) % STUDENTS.length],
-    ...where,
+    dropSpotId: spot.id,
+    drop: spot.label,
+    dropDetail: spot.detail,
     items: 1 + (counter % 3),
     fee: vendor?.deliveryFee || 400,
-    distanceM: 350 + ((counter * 170) % 650),
+    distanceM: route ? Math.max(50, Math.round(route.metres / 10) * 10) : 500,
     code: digits(4),
     seal: sealNumber(),
     food: !!vendor && isEdible(vendor.category),
@@ -93,10 +96,10 @@ function newJob(): RunnerJob {
 
 const now = Date.now();
 const seedHistory: RunnerEntry[] = [
-  { id: 'h1', kind: 'drop', title: 'Iya Basira’s Kitchen → Amina Hall', amount: myPay(500), at: now - 38 * min },
+  { id: 'h1', kind: 'drop', title: 'Iya Basira’s Kitchen → Hostel A', amount: myPay(500), at: now - 38 * min },
   { id: 'h2', kind: 'drop', title: 'Campus Brew → Library', amount: myPay(400), at: now - 74 * min },
-  { id: 'h3', kind: 'no_show', title: 'Mama T Snacks → Kuti Hall (no-show)', amount: RUNNER_NO_SHOW_FEE, at: now - 110 * min },
-  { id: 'h4', kind: 'drop', title: 'Grill Masters Suya → Bello Hall', amount: myPay(500), at: now - 150 * min },
+  { id: 'h3', kind: 'no_show', title: 'Mama T Snacks → Hostel B (no-show)', amount: RUNNER_NO_SHOW_FEE, at: now - 110 * min },
+  { id: 'h4', kind: 'drop', title: 'Grill Masters Suya → Hostel C', amount: myPay(500), at: now - 150 * min },
   { id: 'h5', kind: 'drop', title: 'PrintPro Hub → Faculty of Science', amount: myPay(300), at: now - 190 * min },
 ];
 

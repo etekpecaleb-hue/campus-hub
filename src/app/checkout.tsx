@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CampusMap } from '@/components/campus-map';
 import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +18,7 @@ import { Stepper } from '@/components/ui/stepper';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { spotById } from '@/data/campus';
+import { placeById, spotById } from '@/data/campus';
 import { isEdible } from '@/data/runners';
 import { me } from '@/data/user';
 import { prepLabel, type Fulfillment } from '@/data/vendors';
@@ -27,6 +28,7 @@ import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
 import { MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, quote } from '@/lib/pricing';
+import { walkLabel, walkRoute } from '@/lib/walk';
 import { useCart, useCartDetails, useCarts } from '@/store/cart';
 import { useOps } from '@/store/ops';
 import { useOrders, type PaymentMethod, type RunnerChoice } from '@/store/orders';
@@ -192,6 +194,12 @@ export default function CheckoutScreen() {
     </Card>
   );
 
+  // Where the chosen drop spot is, and the runner's way there from the store.
+  const spot = spotById(dropSpot);
+  const spotPlace = spot ? placeById(spot.placeId) : undefined;
+  const storePlace = placeById(vendor.placeId);
+  const leg = spotPlace && spotPlace.id !== storePlace.id ? walkRoute(storePlace.id, spotPlace.id) : undefined;
+
   const fulfillmentSection = (
     <Section title="How do you want it?">
       {vendor.fulfillment.length > 1 ? (
@@ -221,6 +229,26 @@ export default function CheckoutScreen() {
             account.spots.map((d) => (
               <Chip key={d.id} label={d.label} icon="location-outline" selected={dropSpot === d.id} onPress={() => setDropSpot(d.id)} />
             )),
+          )}
+          {spot && spotPlace && (
+            <View style={styles.spotMap}>
+              <CampusMap
+                route={leg}
+                from={leg ? storePlace : undefined}
+                to={spotPlace}
+                focus={leg ? undefined : spotPlace.door}
+                interactive={false}
+                aspectRatio={2.4}
+                label={`Map: ${spot.label}, ${spot.detail}${leg ? `, ${walkLabel(leg)} from ${vendor.name}` : ''}`}
+              />
+              <View style={[styles.spotCaption, { backgroundColor: t.glassThick }]}>
+                <Icon name="location" size={13} color="violet" />
+                <Text variant="small" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  <Text variant="smallStrong">{spot.label}</Text> · {spot.detail}
+                  {leg ? ` · ${leg.minutes} min from ${vendor.name}` : ''}
+                </Text>
+              </View>
+            </View>
           )}
           <Text variant="smallStrong" color="textMuted" style={{ marginTop: 6 }}>
             Your runner
@@ -492,6 +520,8 @@ function SummaryRow({ label, value, struck, hint }: { label: string; value: stri
 }
 
 const styles = StyleSheet.create({
+  spotMap: { borderRadius: radius.lg, overflow: 'hidden' },
+  spotCaption: { position: 'absolute', left: 8, top: 8, right: 8, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, maxWidth: '96%' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 32 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   addMore: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14 },

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, Text as RNText, View } from 'react-native';
-import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Polyline, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -35,6 +35,8 @@ type Props = {
   aspectRatio?: number;
   /** What screen readers hear. */
   label?: string;
+  /** Tap a place's marker to choose it (the location picker). `to` then shows the choice without moving the map. */
+  onPlacePress?: (place: Place) => void;
 };
 
 const DESTINATION_SIZE = 16;
@@ -53,18 +55,20 @@ const DROP_PLACES = new Set(dropSpots.map((d) => d.placeId));
  * them. While a gesture runs the drawing just moves and scales; when it ends the map redraws sharp
  * at the new zoom with labels to suit.
  */
-export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾', showMarker = false, interactive = true, focus, aspectRatio = 1.2, label }: Props) {
+export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾', showMarker = false, interactive = true, focus, aspectRatio = 1.2, label, onPlacePress }: Props) {
   const t = useTheme();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const { w, h } = size;
   const ready = w > 0 && h > 0;
   const pad = interactive ? Math.round(Math.max(w, h) * 0.5) : 0;
+  const picking = !!onPlacePress;
 
-  // The view: fitted to the route (or the focus) until someone moves the map.
+  // The view: fitted to the route (or the focus) until someone moves the map. When picking, choosing
+  // a place mustn't move the map, so the choice isn't part of the key.
   const pts = route?.points;
   const first = pts?.[0];
   const last = pts?.[pts.length - 1];
-  const fitKey = `${w}x${h}|${focus ? `${focus.x},${focus.y}` : ''}|${pts?.length ?? 0}:${first?.x},${first?.y}>${last?.x},${last?.y}|${to?.id ?? ''}`;
+  const fitKey = `${w}x${h}|${focus ? `${focus.x},${focus.y}` : ''}|${pts?.length ?? 0}:${first?.x},${first?.y}>${last?.x},${last?.y}|${picking ? '' : (to?.id ?? '')}`;
   const [moved, setMoved] = useState<{ key: string; view: MapView; seq: number } | null>(null);
   const home: MapView = !ready
     ? { cx: 0, cy: 0, k: 1 }
@@ -72,7 +76,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
       ? clampView({ cx: focus.x, cy: focus.y, k: 0.9 }, w, h)
       : pts && pts.length > 1
         ? fitView(pts, w, h)
-        : to
+        : to && !picking
           ? clampView({ cx: to.x, cy: to.y, k: 1.3 }, w, h)
           : fitView([], w, h);
   const view = moved && moved.key === fitKey ? moved.view : home;
@@ -197,7 +201,31 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
       zoomSmooth(2, e.x - w / 2, e.y - h / 2);
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, doubleTap);
+
+  /** A tap when picking: the place marker nearest the finger, within reach, is chosen. */
+  const pickAt = (x: number, y: number, ttx: number, tty: number, s: number) => {
+    let best: Place | undefined;
+    let bestD = 28;
+    for (const p of places) {
+      const sp = toScreen(p, view, w, h);
+      const d = Math.hypot((sp.x - w / 2) * s + ttx + w / 2 - x, (sp.y - h / 2) * s + tty + h / 2 - y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    if (best) onPlacePress?.(best);
+  };
+  const tap = useTapGesture({
+    enabled: interactive && picking,
+    numberOfTaps: 1,
+    onActivate: (e) => {
+      'worklet';
+      scheduleOnRN(pickAt, e.x, e.y, tx.get(), ty.get(), sc.get());
+    },
+  });
+  const taps = useExclusiveGestures(doubleTap, tap);
+  const gesture = useSimultaneousGestures(pan, pinch, taps);
 
   // Web: Ctrl/⌘ + scroll (and trackpad pinches, which arrive as Ctrl + wheel) zoom; a plain scroll
   // still scrolls the page, with a hint. The listener is added once and calls the latest handlers.
