@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -5,6 +6,7 @@ import { CampusMap } from '@/components/campus-map';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
+import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { campus, confirmNote, places, placeById, type Place } from '@/data/campus';
 import { walkLabel, walkRoute } from '@/lib/walk';
@@ -30,7 +32,16 @@ export function FindYourWay({ wide }: { wide?: boolean }) {
   return (
     <Card style={{ gap: 12 }}>
       <View style={{ gap: 2 }}>
-        <Text variant="h2">Find your way</Text>
+        <View style={styles.titleRow}>
+          <Text variant="h2" style={{ flex: 1 }}>
+            Find your way
+          </Text>
+          <Tap onPress={() => router.push('/guide')} accessibilityRole="link" hitSlop={8}>
+            <Text variant="smallStrong" color="primary">
+              Campus guide →
+            </Text>
+          </Tap>
+        </View>
         <Text variant="small" color="textMuted">
           Pick a place to see the walk from the {gate.name}
           {confirmNote(gate) ? ' (its name is still to confirm)' : ''}.
@@ -60,6 +71,11 @@ export function FindYourWay({ wide }: { wide?: boolean }) {
           )}
           {!!to.about && <Text variant="small">{to.about}</Text>}
           {note && <Badge label={note} tone="warning" icon="help-circle-outline" />}
+          <Tap onPress={() => router.push(`/guide/${to.id}`)} accessibilityRole="link" style={{ alignSelf: 'flex-start' }}>
+            <Text variant="smallStrong" color="primary">
+              More about {to.name} in the campus guide →
+            </Text>
+          </Tap>
         </View>
       ) : (
         <Text variant="small" color="textFaint">
@@ -72,4 +88,5 @@ export function FindYourWay({ wide }: { wide?: boolean }) {
 
 const styles = StyleSheet.create({
   chips: { gap: 8, paddingRight: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

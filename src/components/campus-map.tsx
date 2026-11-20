@@ -408,6 +408,7 @@ function MapButton({ icon, label, onPress, active = false }: { icon: IconName; l
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
+      aria-selected={active}
       hitSlop={4}
       style={[styles.button, { backgroundColor: active ? t.primarySoft : t.glassThick, borderColor: active ? t.primary : t.glassBorder }]}>
       <Icon name={icon} size={17} color={active ? 'primary' : 'text'} />

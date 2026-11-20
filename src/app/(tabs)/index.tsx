@@ -172,6 +172,10 @@ function HomeMobile() {
           </ScrollView>
         </View>
 
+        <View style={{ paddingHorizontal: 20 }}>
+          <GuideCard />
+        </View>
+
         <View style={{ gap: 14 }}>
           <SectionHeader title="Study corner 📚" action="E-Library" onAction={() => router.push('/library')} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
@@ -280,7 +284,7 @@ function HomeDesktop() {
     </View>
   );
 
-  const railCards = [<SpacesCard key="spaces" />, <LibraryCard key="library" />, <EventsCard key="events" />, ...(plan === 'free' ? [<PlusCard key="plus" />] : [])];
+  const railCards = [<SpacesCard key="spaces" />, <LibraryCard key="library" />, <EventsCard key="events" />, <GuideCard key="guide" />, ...(plan === 'free' ? [<PlusCard key="plus" />] : [])];
 
   return (
     <Page>
@@ -618,6 +622,24 @@ function LibraryCard() {
           </Text>
         </View>
       </View>
+    </Tap>
+  );
+}
+
+/** The Campus Guide: where offices, faculties, food and banks are, and the walk there. */
+function GuideCard() {
+  const t = useTheme();
+  return (
+    <Tap hoverLift scaleTo={0.98} onPress={() => router.push('/guide')} accessibilityRole="link" style={[styles.railCard, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <View style={styles.between}>
+        <Text variant="h3">🧭 Campus guide</Text>
+        <Text variant="smallStrong" color="primary">
+          Open →
+        </Text>
+      </View>
+      <Text variant="small" color="textMuted">
+        Where everything is on campus — offices, faculties, food and banks — and the walk there. Handy for freshers and visitors.
+      </Text>
     </Tap>
   );
 }

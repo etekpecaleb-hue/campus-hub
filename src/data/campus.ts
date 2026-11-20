@@ -86,6 +86,8 @@ const CURATED: Curated[] = [
   { id: 'edc', name: 'EDC', emoji: '💡', kind: 'landmark', osm: 'w761720593', confirm: 'name' },
   { id: 'senate', name: 'Senate building', emoji: '🏛️', kind: 'office', osm: 'w761720592', confirm: 'spot', about: 'The university’s main administration offices.' },
   { id: 'filling-station', name: 'Filling station', emoji: '⛽', kind: 'landmark', osm: 'w761816851', about: 'Fuel.' },
+  // OSM maps several car parks; this is the one nearest the RSU Road entrance.
+  { id: 'car-park', name: 'Car park', emoji: '🅿️', kind: 'landmark', osm: 'w1064589369', about: 'Parking for cars.' },
 
   // Sport — OSM maps the pitches (football, basketball) without names.
   { id: 'sports', name: 'Sports field', emoji: '⚽', kind: 'sports', osm: 'w761720587', confirm: 'name', about: 'Football pitches.' },

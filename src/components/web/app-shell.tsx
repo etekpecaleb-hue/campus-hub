@@ -74,12 +74,15 @@ const STAFF_NAV: NavItem[] = [
   NAV[5],
 ];
 
+/** The Campus Guide: open to everyone. */
+const GUIDE_NAV: NavItem = { label: 'Campus guide', href: '/guide', icon: ['compass', 'compass-outline'], match: (p) => p.startsWith('/guide') };
+
 /** Guests (no account): what's open to everyone, then the student spaces that joining opens. */
-const GUEST_NAV: NavItem[] = [NAV[0], NAV[2], NAV[5]];
+const GUEST_NAV: NavItem[] = [NAV[0], NAV[2], NAV[5], GUIDE_NAV];
 const GUEST_LOCKED_NAV: NavItem[] = [NAV[1], NAV[3], NAV[4]];
 
 /** Routes that render without the student sidebar and top bar. */
-const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops'];
+const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/guide'];
 
 const EXPANDED_W = 264;
 const RAIL_W = 84;

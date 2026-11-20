@@ -148,6 +148,7 @@ function Hero() {
             <TextLink label="Become a vendor" href="/join/vendor" light />
             <TextLink label="Earn as a runner" href="/join/runner" light />
             <TextLink label="Look around as a guest" href="/guest" light />
+            <TextLink label="Campus guide" href="/guide" light />
           </View>
           <View style={[styles.inline, { gap: 12, marginTop: 4 }]}>
             <View style={{ flexDirection: 'row' }}>
@@ -719,6 +720,7 @@ function Footer({ wide }: { wide: boolean }) {
         { label: 'Runner portal', href: { pathname: '/login', params: { portal: 'runner' } } },
       ],
     },
+    { title: 'Explore', links: [{ label: 'Campus guide', href: '/guide' }, { label: 'Look around as a guest', href: '/guest' }] },
     { title: 'Company', links: [{ label: 'About CaChi Cloud', url: 'https://cachicloud.com' }, { label: 'Privacy', href: '/privacy' }, { label: 'Terms', href: '/terms' }] },
   ];
   return (
