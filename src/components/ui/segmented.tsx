@@ -53,7 +53,7 @@ export function Segmented<K extends string>({ options, value, onChange }: Props<
             key={o.key}
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             style={styles.option}>
             <View style={styles.labelRow}>
               {o.icon && <Icon name={o.icon} size={16} color={active ? 'primary' : 'textMuted'} />}

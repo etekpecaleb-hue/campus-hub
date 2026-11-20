@@ -1077,7 +1077,7 @@ function Bubble(props: BubbleProps) {
   return (
     <View style={[styles.bubbleRow, selecting && styles.selectRow, selected && { backgroundColor: t.primarySoft }]}>
       {/* While selecting, a tap anywhere on the row ticks it. */}
-      {selecting && <Pressable style={StyleSheet.absoluteFill} onPress={props.onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel="Select message" />}
+      {selecting && <Pressable style={StyleSheet.absoluteFill} onPress={props.onToggle} accessibilityRole="checkbox" aria-checked={selected} accessibilityLabel="Select message" />}
       {selecting && (
         <View style={styles.check} pointerEvents="none">
           <Icon name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={22} tint={selected ? t.primary : t.textFaint} />

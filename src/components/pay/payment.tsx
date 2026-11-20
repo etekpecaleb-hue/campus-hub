@@ -34,7 +34,7 @@ export function PaymentPicker({ value, onChange }: { value: PaymentMethod; onCha
         return (
           <View key={p.key}>
             {i > 0 && <Divider style={{ marginLeft: 64 }} />}
-            <Tap onPress={() => onChange(p.key)} scaleTo={0.99} style={styles.payRow} accessibilityRole="radio" accessibilityState={{ selected }}>
+            <Tap onPress={() => onChange(p.key)} scaleTo={0.99} style={styles.payRow} accessibilityRole="radio" aria-checked={selected}>
               <View style={[styles.payIcon, { backgroundColor: selected ? t.primarySoft : t.surfaceAlt }]}>
                 <Icon name={p.icon} size={20} color={selected ? 'primary' : 'textMuted'} />
               </View>

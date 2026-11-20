@@ -75,7 +75,7 @@ export function Verification() {
               {checks.map((c) => {
                 const on = a.done.includes(c);
                 return (
-                  <Tap key={c} disabled={decided} onPress={() => toggleCheck(a.id, c)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={styles.check}>
+                  <Tap key={c} disabled={decided} onPress={() => toggleCheck(a.id, c)} accessibilityRole="checkbox" aria-checked={on} style={styles.check}>
                     <Icon name={on ? 'checkbox' : 'square-outline'} size={20} color={on ? 'success' : 'textFaint'} />
                     <Text style={{ flex: 1 }} color={on ? 'text' : 'textMuted'}>
                       {c}

@@ -233,7 +233,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
                 setQty((n) => Math.min(n, Math.min(MAX_TICKETS_PER_ORDER, x.left ?? MAX_TICKETS_PER_ORDER)));
               }}
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              aria-checked={selected}
               style={[styles.tier, { backgroundColor: selected ? t.primarySoft : t.surface, borderColor: selected ? t.primary : t.border }]}>
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={styles.inline}>

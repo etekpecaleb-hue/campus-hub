@@ -28,7 +28,7 @@ export function Chip({ label, selected, onPress, onLongPress, emoji, icon }: Pro
       delayLongPress={350}
       {...(onLongPress ? contextMenu(onLongPress) : {})}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      aria-selected={selected}
       style={[
         styles.chip,
         {

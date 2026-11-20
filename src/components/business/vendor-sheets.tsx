@@ -92,7 +92,7 @@ export function InviteStaffSheet({ onClose }: { onClose: () => void }) {
         {ROLES.map((r) => {
           const on = role === r.role;
           return (
-            <Tap key={r.role} scaleTo={0.99} onPress={() => setRole(r.role)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.role, { borderColor: on ? t.primary : t.border }]}>
+            <Tap key={r.role} scaleTo={0.99} onPress={() => setRole(r.role)} accessibilityRole="radio" aria-checked={on} style={[styles.role, { borderColor: on ? t.primary : t.border }]}>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong">{r.role}</Text>
                 <Text variant="small" color="textMuted">

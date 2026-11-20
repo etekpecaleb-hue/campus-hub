@@ -71,7 +71,7 @@ export function SelectMenu<T extends string>({
                     onChange(o.value);
                   }}
                   accessibilityRole="menuitem"
-                  accessibilityState={{ selected }}
+                  aria-selected={selected}
                   accessibilityLabel={o.label}
                   style={[styles.row, selected && { backgroundColor: t.primarySoft }]}>
                   {o.icon && <Icon name={o.icon} size={18} color={selected ? 'primary' : 'text'} />}

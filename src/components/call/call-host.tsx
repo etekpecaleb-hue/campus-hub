@@ -439,7 +439,7 @@ function VideoCall(p: CallProps) {
                   key={v}
                   onPress={press(() => setView(v))}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: view === v }}
+                  aria-selected={view === v}
                   style={[styles.viewBtn, view === v && styles.viewOn]}>
                   <Icon name={v === 'gallery' ? 'grid-outline' : 'person-outline'} size={15} tint={view === v ? '#0D0C1D' : '#fff'} />
                   {isDesktop && <Text style={[styles.viewText, view === v && { color: '#0D0C1D' }]}>{v === 'gallery' ? 'Gallery' : 'Speaker'}</Text>}

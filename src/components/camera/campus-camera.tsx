@@ -259,7 +259,7 @@ function CameraFlow({ purpose, onClose, onDone }: { purpose: CameraPurpose; onCl
               {PHOTO_FILTERS.map((f) => {
                 const on = look === f.id;
                 return (
-                  <Tap key={f.id} scaleTo={0.95} onPress={() => pickLook(f.id)} accessibilityRole="button" accessibilityLabel={`${f.name} filter`} accessibilityState={{ selected: on }} style={styles.lookItem}>
+                  <Tap key={f.id} scaleTo={0.95} onPress={() => pickLook(f.id)} accessibilityRole="button" accessibilityLabel={`${f.name} filter`} aria-selected={on} style={styles.lookItem}>
                     <View style={[styles.lookThumb, on && { borderColor: palette.volt }]}>
                       <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
                       <FilterLayers id={f.id} />

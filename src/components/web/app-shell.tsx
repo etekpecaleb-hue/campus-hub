@@ -165,7 +165,7 @@ function Sidebar() {
                 onPress={() => router.navigate(item.href)}
                 accessibilityRole="link"
                 accessibilityLabel={item.label}
-                accessibilityState={{ selected: on }}
+                aria-selected={on}
                 style={[styles.navItem, !expanded && styles.navItemRail, on && [styles.navOn, { shadowColor: t.primary }]]}>
                 {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />}
                 <Icon name={on ? item.icon[0] : item.icon[1]} size={21} tint={on ? '#fff' : t.textMuted} />

@@ -180,7 +180,7 @@ export function ClipsFeed({ start }: { start?: string }) {
               {TOPICS.map((tp) => {
                 const on = topic === tp.key;
                 return (
-                  <Tap key={tp.key} scaleTo={0.96} onPress={() => pickTopic(tp.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={styles.tab}>
+                  <Tap key={tp.key} scaleTo={0.96} onPress={() => pickTopic(tp.key)} accessibilityRole="tab" aria-selected={on} style={styles.tab}>
                     <Text style={[styles.tabText, on && styles.tabOn]}>{tp.label}</Text>
                     <View style={[styles.tabLine, !on && { opacity: 0 }]} />
                   </Tap>
@@ -536,7 +536,7 @@ function ClipVideo({ uri, active, muted, onReady }: { uri: string; active: boole
 function Action({ icon, label, a11y, onPress, tint = '#fff', boxed, on }: { icon: IconName; label: string; a11y: string; onPress: () => void; tint?: string; boxed?: boolean; on?: boolean }) {
   const t = useTheme();
   return (
-    <Tap scaleTo={0.88} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={on ? { selected: true } : undefined} style={styles.action}>
+    <Tap scaleTo={0.88} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} aria-selected={on ? true : undefined} style={styles.action}>
       {boxed ? (
         <View style={[styles.boxed, { backgroundColor: on ? t.primary : 'rgba(255,255,255,0.12)' }]}>
           <Icon name={icon} size={21} tint={tint} />

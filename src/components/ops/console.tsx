@@ -191,7 +191,7 @@ function Sidebar({ section, go, counts }: { section: Section; go: (s: Section) =
             const on = s.key === section;
             const badge = counts[s.key];
             return (
-              <Tap key={s.key} scaleTo={0.97} onPress={() => go(s.key)} accessibilityRole="link" accessibilityLabel={s.label} accessibilityState={{ selected: on }} style={styles.navItem}>
+              <Tap key={s.key} scaleTo={0.97} onPress={() => go(s.key)} accessibilityRole="link" accessibilityLabel={s.label} aria-selected={on} style={styles.navItem}>
                 {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />}
                 <Icon name={on ? s.icon[0] : s.icon[1]} size={20} tint={on ? '#fff' : 'rgba(255,255,255,0.65)'} />
                 <Text variant="bodyStrong" style={{ flex: 1, color: on ? '#fff' : 'rgba(255,255,255,0.85)' }}>

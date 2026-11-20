@@ -49,7 +49,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
               haptic
               onPress={onPress}
               accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               accessibilityLabel={label}
               style={styles.item}>
               <Animated.View layout={LinearTransition.duration(220)} style={styles.pill}>

@@ -268,7 +268,7 @@ function Faq() {
       {FAQ.map((f, i) => (
         <View key={f.q}>
           {i > 0 && <Divider />}
-          <Tap scaleTo={0.99} onPress={() => setOpen(open === i ? undefined : i)} style={styles.faqQ} accessibilityRole="button" accessibilityState={{ expanded: open === i }}>
+          <Tap scaleTo={0.99} onPress={() => setOpen(open === i ? undefined : i)} style={styles.faqQ} accessibilityRole="button" aria-expanded={open === i}>
             <Text variant="bodyStrong" style={{ flex: 1 }}>
               {f.q}
             </Text>

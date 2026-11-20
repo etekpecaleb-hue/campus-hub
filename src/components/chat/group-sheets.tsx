@@ -43,7 +43,7 @@ function PeopleList({ ids, picked, onToggle }: { ids: string[]; picked: string[]
         const p = people[id];
         const on = picked.includes(id);
         return (
-          <Tap key={id} scaleTo={0.99} onPress={() => onToggle(id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={p.name} style={styles.person}>
+          <Tap key={id} scaleTo={0.99} onPress={() => onToggle(id)} accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={p.name} style={styles.person}>
             <Avatar photo={p.avatar} initials={p.initials} size={40} gradient="flame" />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="bodyStrong" numberOfLines={1}>
@@ -231,7 +231,7 @@ export function NewCommunitySheet({ onClose, onCreated }: { onClose: () => void;
       </SheetSection>
       <SheetSection title="Kind">
         {KINDS.map((k) => (
-          <Tap key={k.kind} scaleTo={0.99} onPress={() => setKind(k.kind)} accessibilityRole="radio" accessibilityState={{ selected: kind === k.kind }} style={styles.person}>
+          <Tap key={k.kind} scaleTo={0.99} onPress={() => setKind(k.kind)} accessibilityRole="radio" aria-checked={kind === k.kind} style={styles.person}>
             <View style={{ flex: 1 }}>
               <Text variant="bodyStrong">{k.label}</Text>
               <Text variant="small" color="textMuted">

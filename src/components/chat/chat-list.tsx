@@ -649,7 +649,7 @@ function FolderSheet({ folder, preselect, onClose, onSaved }: { folder?: ChatFol
               onPress={() => setEmoji(e)}
               accessibilityRole="button"
               accessibilityLabel={`Use ${e}`}
-              accessibilityState={{ selected: e === emoji }}
+              aria-selected={e === emoji}
               style={[styles.emoji, { backgroundColor: e === emoji ? t.primarySoft : t.surfaceAlt, borderColor: e === emoji ? t.primary : 'transparent' }]}>
               <Text style={{ fontSize: 20 }}>{e}</Text>
             </Tap>
@@ -665,7 +665,7 @@ function FolderSheet({ folder, preselect, onClose, onSaved }: { folder?: ChatFol
               scaleTo={0.99}
               onPress={() => setPicked((list) => (list.includes(c.id) ? list.filter((x) => x !== c.id) : [...list, c.id]))}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
+              aria-checked={on}
               style={styles.pickRow}>
               <ChatAvatar chat={c} size={38} />
               <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>

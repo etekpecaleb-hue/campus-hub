@@ -144,7 +144,7 @@ export default function LoginScreen() {
               scaleTo={0.98}
               onPress={() => choose(key)}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              aria-checked={on}
               style={[styles.portal, isDesktop && styles.portalCell, { backgroundColor: on ? t.primarySoft : t.surface, borderColor: on ? t.primary : t.border }]}>
               {on ? (
                 <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.portalIcon}>

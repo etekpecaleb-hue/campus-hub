@@ -275,7 +275,7 @@ export function PollCard({ poll, mine, onVote, onViewVotes }: { poll: Poll; mine
             scaleTo={0.98}
             onPress={() => onVote(o.id)}
             accessibilityRole={poll.multi ? 'checkbox' : 'radio'}
-            accessibilityState={{ checked: picked }}
+            aria-checked={picked}
             accessibilityLabel={`${o.text}, ${o.votes.length} vote${o.votes.length === 1 ? '' : 's'}`}
             style={{ gap: 6 }}>
             <View style={styles.inline}>

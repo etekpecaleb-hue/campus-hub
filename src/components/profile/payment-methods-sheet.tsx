@@ -68,7 +68,7 @@ export function PaymentMethodsSheet({ onClose }: { onClose: () => void }) {
                 scaleTo={0.99}
                 onPress={() => setPreferred(p.key)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
+                aria-checked={on}
                 style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
                 <Icon name={p.icon} size={20} color={on ? 'primary' : 'textMuted'} />
                 <Text variant="bodyStrong" style={{ flex: 1 }}>

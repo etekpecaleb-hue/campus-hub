@@ -173,7 +173,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
             </Text>
           </View>
           {post.trendingRank && <TrendingPill rank={post.trendingRank} compact={!isDesktop} />}
-          <Tap onPress={openMenu} hitSlop={10} accessibilityLabel="More options">
+          <Tap onPress={openMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="More options">
             <Icon name="ellipsis-horizontal" size={20} color="textMuted" />
           </Tap>
         </View>
