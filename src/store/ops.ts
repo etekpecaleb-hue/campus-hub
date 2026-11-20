@@ -34,6 +34,8 @@ type OpsState = {
   resolveReport: (id: string, status: 'removed' | 'suspended' | 'dismissed') => void;
   /** People suspended by the team: their chats and requests disappear from the app. */
   suspended: Record<string, true>;
+  /** Posts, clips and comments the team took down: gone from every feed. */
+  removed: Record<string, true>;
 
   /** Runners paused while an incident is reviewed. */
   pausedRunners: Record<string, true>;
@@ -90,9 +92,11 @@ export const useOps = create<OpsState>((set) => ({
       return {
         reports: s.reports.map((r) => (r.id === reportId ? { ...r, status } : r)),
         suspended: status === 'suspended' && target?.targetId ? { ...s.suspended, [target.targetId]: true } : s.suspended,
+        removed: status === 'removed' && target?.targetId ? { ...s.removed, [target.targetId]: true } : s.removed,
       };
     }),
   suspended: {},
+  removed: {},
 
   pausedRunners: {},
   pauseRunner: (runnerId, paused) =>

@@ -30,6 +30,7 @@ import '@/lib/web-video';
 import { postLink, snippet } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { useFeed } from '@/store/feed';
+import { useOps } from '@/store/ops';
 import { useSettings } from '@/store/settings';
 import { fonts, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -69,6 +70,7 @@ export function ClipsFeed({ start }: { start?: string }) {
   const saver = useSettings((s) => s.dataSaver);
   const mine = useFeed((s) => s.myClips);
   const hidden = useFeed((s) => s.hidden);
+  const removed = useOps((s) => s.removed);
   const follows = useFeed((s) => s.follows);
   const addClip = useFeed((s) => s.addClip);
   const addPost = useFeed((s) => s.addPost);
@@ -83,9 +85,9 @@ export function ClipsFeed({ start }: { start?: string }) {
   const list = useMemo(
     () =>
       [...mine, ...clips].filter(
-        (c) => !hidden[c.id] && (topic === 'all' || (topic === 'following' ? following.has(c.authorId) || !!follows[c.authorId] : c.topics.includes(topic))),
+        (c) => !hidden[c.id] && !removed[c.id] && (topic === 'all' || (topic === 'following' ? following.has(c.authorId) || !!follows[c.authorId] : c.topics.includes(topic))),
       ),
-    [mine, hidden, follows, topic],
+    [mine, hidden, removed, follows, topic],
   );
   const startAt = Math.max(0, list.findIndex((c) => c.id === start));
   const [index, setIndex] = useState(startAt);

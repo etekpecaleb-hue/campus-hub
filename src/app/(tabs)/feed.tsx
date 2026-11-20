@@ -22,6 +22,7 @@ import { SideRail } from '@/components/web/side-rail';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useFeed } from '@/store/feed';
+import { useOps } from '@/store/ops';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -41,6 +42,8 @@ export default function FeedScreen() {
   const hidden = useFeed((s) => s.hidden);
   const muted = useFeed((s) => s.mutedAuthors);
   const unhide = useFeed((s) => s.unhide);
+  // Taken down by Campus Hub's team (ops console → Reports).
+  const removed = useOps((s) => s.removed);
 
   useOnChange(params.saved, (next) => {
     if (next === '1') setSavedOnly(true);
@@ -58,14 +61,14 @@ export default function FeedScreen() {
   const closeStory = useCallback(() => setStory(null), []);
 
   const list = useMemo(() => {
-    let all = [...mine, ...posts].filter((p) => !muted[p.authorId]);
+    let all = [...mine, ...posts].filter((p) => !muted[p.authorId] && !removed[p.id]);
     if (savedOnly) return all.filter((p) => savedIds[p.id]);
     if (tab === 'trending') all = all.filter((p) => p.trendingRank).sort((a, b) => a.trendingRank! - b.trendingRank!);
     if (tab === 'spaces') all = all.filter((p) => p.space);
     if (tab === 'following') all = all.filter((p) => following.has(p.authorId));
     if (tag) all = all.filter((p) => p.text.toLowerCase().includes(tag.toLowerCase()));
     return all;
-  }, [tab, tag, mine, muted, savedOnly, savedIds]);
+  }, [tab, tag, mine, muted, removed, savedOnly, savedIds]);
 
   const onTag = (next: string) => setTag((prev) => (prev === next ? undefined : next));
   const onPost = (text: string, photo?: Capture) => {

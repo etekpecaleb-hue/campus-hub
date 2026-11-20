@@ -35,6 +35,7 @@ export function Comments({ post, onClose, grabber }: { post: Post; onClose: () =
   const mine = useFeed((s) => s.comments[post.id]);
   const liked = useFeed((s) => s.likedComments);
   const hidden = useFeed((s) => s.hiddenComments);
+  const removed = useOps((s) => s.removed);
   const addComment = useFeed((s) => s.addComment);
   const deleteComment = useFeed((s) => s.deleteComment);
   const toggleLike = useFeed((s) => s.toggleCommentLike);
@@ -48,7 +49,7 @@ export function Comments({ post, onClose, grabber }: { post: Post; onClose: () =
   const [input, setInput] = useState<ComponentRef<typeof TextInput> | null>(null);
   const author = authors[post.authorId];
 
-  const all = [...seeded, ...(mine ?? [])].filter((c) => !hidden[c.id]);
+  const all = [...seeded, ...(mine ?? [])].filter((c) => !hidden[c.id] && !removed[c.id]);
   const top = all.filter((c) => !c.parentId);
   // Your new comments go first, like Instagram; then everyone else's.
   const ordered = [...top.filter((c) => c.authorId === 'me').reverse(), ...top.filter((c) => c.authorId !== 'me')];
