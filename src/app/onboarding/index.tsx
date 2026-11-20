@@ -27,6 +27,7 @@ export default function Welcome() {
     <View style={{ gap: 10 }}>
       <Button title="Get started" variant="brand" size="lg" full iconRight="arrow-forward" onPress={() => router.push('/onboarding/phone')} />
       <Button title="I already have an account" variant={isDesktop ? 'secondary' : 'ghost'} size="lg" full onPress={() => router.push({ pathname: '/onboarding/phone', params: { mode: 'signin' } })} />
+      <Button title="Just looking? Explore as a guest" variant="ghost" size="lg" full icon="compass-outline" onPress={() => router.push('/guest')} />
       <Text variant="small" color={isDesktop ? 'textFaint' : 'textFaint'} center style={{ fontSize: 12 }}>
         By continuing you agree to the Terms and Privacy Policy. Only verified students can join campus spaces.
       </Text>

@@ -241,6 +241,13 @@ export default function LoginScreen() {
           {p.join.label} →
         </Text>
       </Tap>
+      {portal !== 'ops' && (
+        <Tap onPress={() => router.push('/guest')}>
+          <Text variant="smallStrong" color="textMuted">
+            Just visiting? Explore as a guest →
+          </Text>
+        </Tap>
+      )}
       <ByCaChi />
     </View>
   );

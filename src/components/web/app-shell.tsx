@@ -7,7 +7,9 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { THEME_ICON, THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
+import { GuestLock, guestLockFor } from '@/components/guest/guest-lock';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { AmbientGlow, WEB_BLUR } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PulseDot } from '@/components/ui/pulse-dot';
@@ -25,7 +27,7 @@ import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder, useOrders } from '@/store/orders';
 import { useProfile } from '@/store/profile';
-import { useSession, useStaffMode } from '@/store/session';
+import { useGuest, useSession, useStaffMode } from '@/store/session';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { useStaff } from '@/store/staff';
 import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
@@ -72,6 +74,10 @@ const STAFF_NAV: NavItem[] = [
   NAV[5],
 ];
 
+/** Guests (no account): what's open to everyone, then the student spaces that joining opens. */
+const GUEST_NAV: NavItem[] = [NAV[0], NAV[2], NAV[5]];
+const GUEST_LOCKED_NAV: NavItem[] = [NAV[1], NAV[3], NAV[4]];
+
 /** Routes that render without the student sidebar and top bar. */
 const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops'];
 
@@ -90,13 +96,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The vendor area brings its own shell; sign-up and the public website are full screen.
   const pathname = usePathname();
   const studentShell = isDesktop && !FULL_SCREEN.some((p) => pathname.startsWith(p));
+  // Guests meet a friendly lock over student-only screens (chats, feed, library, checkout…).
+  const guest = useGuest();
+  const lock = guest ? guestLockFor(pathname) : undefined;
   return (
     <View style={[styles.fill, studentShell && styles.row, { backgroundColor: t.background }]}>
       {studentShell && <AmbientGlow />}
       {studentShell && <Sidebar />}
       <View style={styles.fill}>
         {studentShell && <TopBar />}
-        <View style={styles.fill}>{children}</View>
+        <View style={styles.fill}>
+          {children}
+          {lock && <GuestLock lock={lock} />}
+        </View>
       </View>
     </View>
   );
@@ -113,7 +125,8 @@ function Sidebar() {
   const staff = account.role === 'staff';
   const studentToo = useSession((s) => s.student);
   const shopAs = useSession((s) => s.shopAs);
-  const nav = staff ? STAFF_NAV : NAV;
+  const guest = useGuest();
+  const nav = guest ? GUEST_NAV : staff ? STAFF_NAV : NAV;
   const unreadChats = useUnreadChats();
   const setSidebar = useSettings((s) => s.setSidebar);
 
@@ -187,6 +200,33 @@ function Sidebar() {
           })}
         </View>
 
+        {guest && (
+          <View style={{ gap: 4, alignSelf: 'stretch' }}>
+            {expanded && (
+              <Text variant="caption" color="textFaint" style={{ paddingHorizontal: 12, marginBottom: 2 }}>
+                For verified students
+              </Text>
+            )}
+            {GUEST_LOCKED_NAV.map((item) => (
+              <Tap
+                key={item.label}
+                scaleTo={0.97}
+                onPress={() => router.navigate(item.href)}
+                accessibilityRole="link"
+                accessibilityLabel={`${item.label}, for verified students`}
+                style={[styles.navItem, !expanded && styles.navItemRail]}>
+                <Icon name={item.icon[1]} size={21} tint={t.textFaint} />
+                {expanded && (
+                  <Text variant="bodyStrong" style={{ flex: 1, color: t.textMuted }}>
+                    {item.label}
+                  </Text>
+                )}
+                {expanded && <Icon name="lock-closed" size={14} color="textFaint" />}
+              </Tap>
+            ))}
+          </View>
+        )}
+
         {expanded && staff && (
           <View style={{ gap: 6, alignSelf: 'stretch' }}>
             <Text variant="caption" color="textFaint" style={{ paddingHorizontal: 12, marginBottom: 2 }}>
@@ -205,7 +245,7 @@ function Sidebar() {
             ))}
           </View>
         )}
-        {expanded && !staff && (
+        {expanded && !staff && !guest && (
           <View style={{ gap: 6, alignSelf: 'stretch' }}>
             <Text variant="caption" color="textFaint" style={{ paddingHorizontal: 12, marginBottom: 2 }}>
               Your spaces
@@ -229,7 +269,9 @@ function Sidebar() {
 
       <View style={[styles.sideFooter, { borderColor: t.border }, !expanded && { alignItems: 'center' }]}>
         {expanded &&
-          (staff ? (
+          (guest ? (
+            <GuestSideCard />
+          ) : staff ? (
             <View style={[styles.planCard, { backgroundColor: t.surfaceAlt }]}>
               <View style={styles.inline}>
                 <Icon name="shield-checkmark" size={16} color="trust" />
@@ -272,15 +314,15 @@ function Sidebar() {
             </View>
           ))}
         <View style={[styles.inline, { gap: 10 }, !expanded && { flexDirection: 'column' }]}>
-          <Tap onPress={() => router.navigate(staff ? '/staff' : '/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel="Your profile">
-            <Avatar photo={account.photo} initials={account.initials} size={36} />
+          <Tap onPress={() => router.navigate(staff ? '/staff' : '/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel={guest ? 'Join Campus Hub' : 'Your profile'}>
+            <Avatar photo={guest ? undefined : account.photo} initials={guest ? 'G' : account.initials} size={36} />
             {expanded && (
               <View style={{ flex: 1 }}>
                 <Text variant="smallStrong" numberOfLines={1}>
-                  {account.name}
+                  {guest ? 'Guest' : account.name}
                 </Text>
                 <Text variant="small" color="textMuted" style={{ fontSize: 12 }} numberOfLines={1}>
-                  {account.line}
+                  {guest ? 'Not signed in' : account.line}
                 </Text>
               </View>
             )}
@@ -312,6 +354,8 @@ function TopBar() {
   // Staff see their office instead of a hostel room.
   const staff = useStaffMode();
   const office = spotById(useStaff((s) => s.officeSpotId));
+  // Guests have no hostel, alerts or search (those cover students' chats, people and posts).
+  const guest = useGuest();
 
   const submit = () => {
     const q = query.trim();
@@ -321,26 +365,28 @@ function TopBar() {
 
   return (
     <View style={[styles.topbar, WEB_BLUR, { borderColor: t.glassBorder, backgroundColor: t.glass }]}>
-      {/* The search page has its own big box; two would compete. */}
-      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.glassBorder }, pathname === '/search' && { opacity: 0, pointerEvents: 'none' }]}>
-        <Icon name="search" size={18} color="textMuted" />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={submit}
-          placeholder="Search food, people, events, past questions…"
-          placeholderTextColor={t.textFaint}
-          returnKeyType="search"
-          style={[styles.searchInput, { color: t.text }]}
-        />
-        <View style={[styles.kbd, { borderColor: t.border }]}>
-          <Text variant="caption" color="textFaint" style={{ fontSize: 10 }}>
-            Enter
-          </Text>
+      {/* The search page has its own big box; two would compete. Guests get none: search covers students' chats, people and posts. */}
+      {!guest && (
+        <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.glassBorder }, pathname === '/search' && { opacity: 0, pointerEvents: 'none' }]}>
+          <Icon name="search" size={18} color="textMuted" />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={submit}
+            placeholder="Search food, people, events, past questions…"
+            placeholderTextColor={t.textFaint}
+            returnKeyType="search"
+            style={[styles.searchInput, { color: t.text }]}
+          />
+          <View style={[styles.kbd, { borderColor: t.border }]}>
+            <Text variant="caption" color="textFaint" style={{ fontSize: 10 }}>
+              Enter
+            </Text>
+          </View>
         </View>
-      </View>
+      )}
 
-      {width >= 1180 && (
+      {width >= 1180 && !guest && (
         <View style={[styles.location, { backgroundColor: t.surface, borderColor: t.glassBorder }]}>
           <Icon name="location" size={14} color="primary" />
           <Text variant="smallStrong">{staff ? office?.label : hostel.name}</Text>
@@ -363,9 +409,9 @@ function TopBar() {
         </Text>
       </Tap>
       <Tap
-        onPress={() => router.navigate('/notifications')}
-        accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-        style={[styles.iconBtn, styles.bordered, { backgroundColor: pathname === '/notifications' ? t.primarySoft : t.surface, borderColor: t.border }]}>
+        onPress={() => router.navigate(guest ? '/login' : '/notifications')}
+        accessibilityLabel={guest ? 'Log in' : unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        style={[styles.iconBtn, styles.bordered, guest && styles.hidden, { backgroundColor: pathname === '/notifications' ? t.primarySoft : t.surface, borderColor: t.border }]}>
         <Icon name={pathname === '/notifications' ? 'notifications' : 'notifications-outline'} size={19} color={pathname === '/notifications' ? 'primary' : 'text'} />
         {unread > 0 && (
           <View style={[styles.bellCount, { backgroundColor: t.primary, borderColor: t.background }]}>
@@ -387,8 +433,31 @@ function TopBar() {
   );
 }
 
+/** The sidebar card for guests: why some spaces are locked, and the way in. */
+function GuestSideCard() {
+  const t = useTheme();
+  return (
+    <View style={[styles.planCard, { backgroundColor: t.trustSoft }]}>
+      <View style={styles.inline}>
+        <Icon name="shield-checkmark" size={16} color="trust" />
+        <Text variant="smallStrong">Exploring as a guest</Text>
+      </View>
+      <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+        Join as a verified student to open chats, the feed and the library.
+      </Text>
+      <Button title="Join" size="sm" variant="brand" full onPress={() => router.navigate('/onboarding')} />
+      <Tap onPress={() => router.navigate('/login')} style={{ alignSelf: 'center' }}>
+        <Text variant="smallStrong" color="primary" style={{ fontSize: 12 }}>
+          I have an account — log in
+        </Text>
+      </Tap>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  hidden: { display: 'none' },
   row: { flexDirection: 'row' },
   sidebar: { borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

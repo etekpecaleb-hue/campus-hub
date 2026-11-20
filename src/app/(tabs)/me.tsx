@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { GuestMe } from '@/components/guest/guest-me';
 import { PlanCard } from '@/components/plans/plan-card';
 import { EditProfileSheet } from '@/components/profile/edit-profile-sheet';
 import { PaymentMethodsSheet } from '@/components/profile/payment-methods-sheet';
@@ -34,14 +35,20 @@ import { clockTime, naira } from '@/lib/format';
 import { profileLink } from '@/lib/share';
 import { useNow } from '@/hooks/use-now';
 import { useOrders } from '@/store/orders';
-import { useSession } from '@/store/session';
+import { useGuest, useSession } from '@/store/session';
 import { initialsOf, useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 
-export default function MeScreen() {
+/** Guests get the ways to join here instead of a profile. */
+export default function MeRoute() {
+  const guest = useGuest();
+  return guest ? <GuestMe /> : <MeScreen />;
+}
+
+function MeScreen() {
   const { isDesktop, bottomSpace } = useLayout();
   const body = (
     <>

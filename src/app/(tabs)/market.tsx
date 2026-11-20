@@ -8,7 +8,7 @@ import { ShopFilters, ShopResults, useShop } from '@/components/market/shop';
 import { ProfileButton } from '@/components/profile-button';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/layout';
 import { Segmented } from '@/components/ui/segmented';
 import { Tap } from '@/components/ui/tap';
@@ -21,6 +21,7 @@ import { LISTING_CATEGORIES, type ListingCategory } from '@/data/listings';
 import { categories, products, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
+import { useGuest } from '@/store/session';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useCarts } from '@/store/cart';
 import { useListings } from '@/store/listings';
@@ -115,24 +116,23 @@ export default function MarketScreen() {
     setTabState(next);
     router.setParams({ tab: next });
   };
+  // Guests shop the stores; buying from other students needs a verified student account.
+  const guest = useGuest();
+  const view: MarketTab = guest && tab === 'students' ? 'shop' : tab;
 
-  return isDesktop ? <MarketDesktop tab={tab} setTab={setTab} /> : <MarketMobile tab={tab} setTab={setTab} />;
+  return isDesktop ? <MarketDesktop tab={view} setTab={setTab} /> : <MarketMobile tab={view} setTab={setTab} />;
 }
 
 type TabProps = { tab: MarketTab; setTab: (tab: MarketTab) => void };
 
 function MarketTabs({ tab, setTab, vendorCount, studentCount }: TabProps & { vendorCount: number; studentCount: number }) {
-  return (
-    <Segmented<MarketTab>
-      value={tab}
-      onChange={setTab}
-      options={[
-        { key: 'shop', label: 'Shop', icon: 'bag-handle-outline' },
-        { key: 'stores', label: `Stores · ${vendorCount}`, icon: 'storefront-outline' },
-        { key: 'students', label: `Students · ${studentCount}`, icon: 'people-outline' },
-      ]}
-    />
-  );
+  const guest = useGuest();
+  const options: { key: MarketTab; label: string; icon: IconName }[] = [
+    { key: 'shop', label: 'Shop', icon: 'bag-handle-outline' },
+    { key: 'stores', label: `Stores · ${vendorCount}`, icon: 'storefront-outline' },
+    { key: 'students', label: `Students · ${studentCount}`, icon: 'people-outline' },
+  ];
+  return <Segmented<MarketTab> value={tab} onChange={setTab} options={guest ? options.filter((o) => o.key !== 'students') : options} />;
 }
 
 function MarketMobile({ tab, setTab }: TabProps) {

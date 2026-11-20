@@ -147,6 +147,7 @@ function Hero() {
           <View style={[styles.inline, { flexWrap: 'wrap', gap: 18 }]}>
             <TextLink label="Become a vendor" href="/join/vendor" light />
             <TextLink label="Earn as a runner" href="/join/runner" light />
+            <TextLink label="Look around as a guest" href="/guest" light />
           </View>
           <View style={[styles.inline, { gap: 12, marginTop: 4 }]}>
             <View style={{ flexDirection: 'row' }}>

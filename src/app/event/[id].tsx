@@ -34,6 +34,7 @@ import { eventLink } from '@/lib/share';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
 import { usePayments } from '@/store/payments';
+import { useGuest } from '@/store/session';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -61,6 +62,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
   const plan = useSettings((s) => s.plan);
+  const guest = useGuest();
   const tickets = useEvents((s) => s.tickets);
   const interested = useEvents((s) => !!s.interested[event.id]);
   const toggleInterested = useEvents((s) => s.toggleInterested);
@@ -100,7 +102,18 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
     );
   };
 
-  const cta = (
+  // Guests can look at every event; tickets live in an account (it's also how refunds reach you).
+  const cta = guest ? (
+    <View style={{ gap: 8 }}>
+      <Button title="Join to get tickets" variant="brand" size="lg" full icon="person-add" onPress={() => router.push('/onboarding')} />
+      <Text variant="small" color="textMuted" center>
+        Tickets live in your account.{' '}
+        <Text variant="smallStrong" color="primary" onPress={() => router.push('/login')}>
+          Log in
+        </Text>
+      </Text>
+    </View>
+  ) : (
     <Button
       title={q.total > 0 ? `Pay ${naira(q.total)}` : qty > 1 ? `Get ${qty} free tickets` : 'Get free ticket'}
       variant="brand"

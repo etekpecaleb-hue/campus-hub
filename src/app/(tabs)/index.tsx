@@ -6,6 +6,7 @@ import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import { ActiveOrderBanner } from '@/components/active-order-banner';
 import { CampusBanner } from '@/components/campus-banner';
+import { GuestHome } from '@/components/guest/guest-home';
 import { ProfileButton } from '@/components/profile-button';
 import { EventCard, EventRow } from '@/components/events/event-card';
 import { ArtTile } from '@/components/ui/art-tile';
@@ -39,7 +40,7 @@ import { zonedDate } from '@/lib/clock';
 import { compact, greeting, naira } from '@/lib/format';
 import { useCart } from '@/store/cart';
 import { useUnreadNotifications } from '@/store/notifications';
-import { useSession } from '@/store/session';
+import { useGuest, useSession } from '@/store/session';
 import { isActive, useActiveOrder, useOrders } from '@/store/orders';
 import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
@@ -61,10 +62,13 @@ export default function HomeScreen() {
   const { isDesktop } = useLayout();
   const signedIn = useSession((s) => s.student);
   const shopAs = useSession((s) => s.shopAs);
+  const guest = useGuest();
   // The student home means the shared app (Market, checkout, orders) is your student account again.
   useEffect(() => {
     if (signedIn) shopAs('student');
   }, [signedIn, shopAs]);
+  // Visitors exploring without an account get their own home.
+  if (guest) return <GuestHome />;
   // On the web, the site opens on the landing page until a student logs in.
   if (Platform.OS === 'web' && !signedIn) return <Redirect href="/welcome" />;
   return isDesktop ? <HomeDesktop /> : <HomeMobile />;

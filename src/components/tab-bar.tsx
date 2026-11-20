@@ -10,6 +10,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { useLayout } from '@/hooks/use-layout';
 import { useUnreadChats } from '@/store/chats';
+import { useGuest } from '@/store/session';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -17,10 +18,12 @@ type PillTabBarProps = BottomTabBarProps & {
   icons: Record<string, [IconName, IconName]>;
   badges?: Record<string, number>;
   hidden?: Set<string>;
+  /** Tab names to show instead of the screen titles. */
+  labels?: Record<string, string>;
 };
 
 /** Floating glass tab bar for phones; the active tab grows into a gradient pill with its label. */
-export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, badges = {}, hidden }: PillTabBarProps) {
+export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, badges = {}, hidden, labels }: PillTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
@@ -34,7 +37,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
         {state.routes.map((route, index) => {
           if (hidden?.has(route.name)) return null;
           const focused = state.index === index;
-          const label = descriptors[route.key].options.title ?? route.name;
+          const label = labels?.[route.name] ?? descriptors[route.key].options.title ?? route.name;
           const [on, off] = icons[route.name] ?? ['ellipse', 'ellipse-outline'];
           const badge = badges[route.name];
 
@@ -90,8 +93,19 @@ const STUDENT_ICONS: Record<string, [IconName, IconName]> = {
 /** Not in the phone tab bar: Hub opens from the feed, your profile from your photo (top-left of every tab). */
 const STUDENT_HIDDEN = new Set(['hub', 'me']);
 
+/** Guests: what's open without an account, and a Join tab where students have their profile. */
+const GUEST_ICONS: Record<string, [IconName, IconName]> = {
+  index: ['compass', 'compass-outline'],
+  market: ['storefront', 'storefront-outline'],
+  me: ['person-add', 'person-add-outline'],
+};
+const GUEST_HIDDEN = new Set(['feed', 'library', 'chats', 'hub']);
+const GUEST_LABELS = { index: 'Explore', me: 'Join' };
+
 export function HubTabBar(props: BottomTabBarProps) {
   const unreadChats = useUnreadChats();
+  const guest = useGuest();
+  if (guest) return <PillTabBar {...props} icons={GUEST_ICONS} hidden={GUEST_HIDDEN} labels={GUEST_LABELS} />;
   return <PillTabBar {...props} icons={STUDENT_ICONS} hidden={STUDENT_HIDDEN} badges={{ chats: unreadChats }} />;
 }
 
