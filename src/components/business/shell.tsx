@@ -55,7 +55,7 @@ export function useOrderFeed() {
         useBusiness.getState().receive({
           id: o.id,
           code: o.code,
-          customer: { name: 'Tobi A.', hostel: 'Amina Hall · Block C' },
+          customer: { name: 'Tobi A.', hostel: 'Hostel A · Block C' },
           lines: o.lines.map((l) => ({ name: l.name, emoji: l.emoji, qty: l.qty, price: l.price })),
           total: o.quote.subtotal,
           fulfillment: o.fulfillment,

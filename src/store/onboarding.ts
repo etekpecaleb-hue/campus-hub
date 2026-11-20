@@ -36,7 +36,7 @@ export const useOnboarding = create<OnboardingState>((set) => ({
   lastName: 'Adeyemi',
   department: 'Computer Science',
   level: '300L',
-  hostel: 'Amina Hall',
+  hostel: 'Hostel A',
   photoPicked: false,
   interests: ['Tech', 'Football'],
   set: (patch) => set(patch),
@@ -67,4 +67,4 @@ export const initialsOf = (first: string, last: string) => `${first.trim()[0] ??
 
 export const DEPARTMENTS =['Computer Science', 'Mathematics', 'Physics', 'Mass Communication', 'Economics', 'Mechanical Engineering', 'Fine Arts', 'Law'];
 export const LEVELS = ['100L', '200L', '300L', '400L', '500L'];
-export const HOSTELS = ['Amina Hall', 'Kuti Hall', 'Bello Hall', 'Off campus'];
+export const HOSTELS = ['Hostel A', 'Hostel B', 'Hostel C', 'PG Hostel', 'Off campus'];

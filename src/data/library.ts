@@ -28,8 +28,8 @@ export type LibraryDoc = {
 /** The student's courses this semester (CSC 300L, second semester). */
 /** Exams coming up for the signed-in student's courses (from the exam timetable). */
 export const upcomingExams = [
-  { code: 'CSC 305', title: 'Operating Systems', inDays: 9, venue: 'Main Auditorium' },
-  { code: 'CSC 301', title: 'Data Structures', inDays: 16, venue: 'LT 2' },
+  { code: 'CSC 305', title: 'Operating Systems', inDays: 9, venue: 'Convocation Arena' },
+  { code: 'CSC 301', title: 'Data Structures', inDays: 16, venue: 'Lecture theatre' },
 ];
 
 export const myCourses = [

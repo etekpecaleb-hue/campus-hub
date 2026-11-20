@@ -35,7 +35,7 @@ const seed: VendorOrder[] = [
   {
     id: 'CH-4821',
     code: '4829',
-    customer: { name: 'Ngozi E.', hostel: 'Kuti Hall' },
+    customer: { name: 'Ngozi E.', hostel: 'Hostel B' },
     lines: [
       { name: 'Jollof Rice & Chicken', emoji: '🍛', qty: 2, price: 2500 },
       { name: 'Dodo (Fried Plantain)', emoji: '🍌', qty: 1, price: 500 },
@@ -60,7 +60,7 @@ const seed: VendorOrder[] = [
   {
     id: 'CH-4812',
     code: '6620',
-    customer: { name: 'Zainab B.', hostel: 'Bello Hall' },
+    customer: { name: 'Zainab B.', hostel: 'Hostel C' },
     lines: [
       { name: 'Amala, Ewedu & Gbegiri', emoji: '🥣', qty: 1, price: 1800 },
       { name: 'Zobo (50cl)', emoji: '🧃', qty: 2, price: 500 },
@@ -73,7 +73,7 @@ const seed: VendorOrder[] = [
   {
     id: 'CH-4809',
     code: '3054',
-    customer: { name: 'Seyi B.', hostel: 'Amina Hall · Block A' },
+    customer: { name: 'Seyi B.', hostel: 'Hostel A · Block A' },
     lines: [{ name: 'Fried Rice & Turkey', emoji: '🍗', qty: 1, price: 3200 }],
     total: 3200,
     fulfillment: 'pickup',
@@ -96,7 +96,7 @@ const seed: VendorOrder[] = [
   ...['Tunde A.', 'Tobi A.', 'Ngozi E.', 'Chidi O.'].map((name, i) => ({
     id: `CH-47${90 - i}`,
     code: digits(4),
-    customer: { name, hostel: 'Amina Hall' },
+    customer: { name, hostel: 'Hostel A' },
     lines: [{ name: 'Jollof Rice & Chicken', emoji: '🍛', qty: 1 + (i % 2), price: 2500 }],
     total: 2500 * (1 + (i % 2)),
     fulfillment: (i % 2 ? 'delivery' : 'pickup') as 'pickup' | 'delivery',

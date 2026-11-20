@@ -52,10 +52,10 @@ export const topItems = [
 ];
 
 export const customerMix = [
-  { label: 'Amina Hall', share: 0.34 },
-  { label: 'Kuti Hall', share: 0.22 },
+  { label: 'Hostel A', share: 0.34 },
+  { label: 'Hostel B', share: 0.22 },
   { label: 'Faculty of Science', share: 0.18 },
-  { label: 'Bello Hall', share: 0.14 },
+  { label: 'Hostel C', share: 0.14 },
   { label: 'Other', share: 0.12 },
 ];
 
@@ -86,7 +86,7 @@ export const adResults = {
   taps: 310,
   orders: 52,
   sales: 156000,
-  topHostel: 'Amina Hall',
+  topHostel: 'Hostel A',
   bestSlot: '12–2pm',
   daily: [320, 410, 380, 520, 610, 700, 760, 500],
 };
@@ -109,11 +109,11 @@ export const staff = [
 
 /** Students who might order — used when simulating new orders. */
 export const customers = [
-  { name: 'Tobi A.', hostel: 'Amina Hall · Block C' },
-  { name: 'Ngozi E.', hostel: 'Kuti Hall' },
+  { name: 'Tobi A.', hostel: 'Hostel A · Block C' },
+  { name: 'Ngozi E.', hostel: 'Hostel B' },
   { name: 'Chidi O.', hostel: 'Faculty of Science' },
-  { name: 'Zainab B.', hostel: 'Bello Hall' },
-  { name: 'Seyi B.', hostel: 'Amina Hall · Block A' },
+  { name: 'Zainab B.', hostel: 'Hostel C' },
+  { name: 'Seyi B.', hostel: 'Hostel A · Block A' },
   { name: 'Ada N.', hostel: 'Library' },
-  { name: 'Tunde A.', hostel: 'Kuti Hall' },
+  { name: 'Tunde A.', hostel: 'Hostel B' },
 ];

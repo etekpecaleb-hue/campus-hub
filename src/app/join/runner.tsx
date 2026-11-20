@@ -25,7 +25,7 @@ import { useTheme } from '@/theme/use-theme';
 
 type Transport = 'foot' | 'bicycle' | 'bike';
 
-const ZONES = ['Amina Hall', 'Kuti Hall', 'Bello Hall', 'Faculty of Science', 'Food Court', 'Library', 'Sports Complex'];
+const ZONES = ['Hostel A', 'Hostel B', 'Hostel C', 'Faculty of Science', 'Food Court', 'Library', 'Sports field'];
 const SHIFTS = ['Mornings · 7–10', 'Lunch rush · 12–3', 'Evenings · 5–9', 'Late · 9–11'];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -42,7 +42,7 @@ const HOW_PAY: { icon: IconName; title: string; body: string }[] = [
 export default function RunnerApplication() {
   const t = useTheme();
   const savedPhone = useOnboarding((s) => s.phone);
-  const [zones, setZones] = useState<string[]>(['Amina Hall', 'Food Court']);
+  const [zones, setZones] = useState<string[]>(['Hostel A', 'Food Court']);
   const [shifts, setShifts] = useState<string[]>(['Lunch rush · 12–3', 'Evenings · 5–9']);
   const [days, setDays] = useState<string[]>(['Mon', 'Wed', 'Fri']);
   const [transport, setTransport] = useState<Transport>('foot');

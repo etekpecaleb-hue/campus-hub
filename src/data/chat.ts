@@ -52,7 +52,7 @@ export const phoneContacts: PhoneContact[] = [
 /** Same course or hostel, not in your phone — campus-native discovery. */
 export const peopleYouMayKnow = [
   { personId: 'ngozi', reason: 'In 3 of your groups' },
-  { personId: 'seyi', reason: 'Amina Hall · Block C' },
+  { personId: 'seyi', reason: 'Hostel A · Block C' },
   { personId: 'ada', reason: 'Follows Tech Society' },
 ];
 
@@ -104,7 +104,7 @@ export const communities: Community[] = [
   },
   {
     id: 'amina-hall',
-    name: 'Amina Hall',
+    name: 'Hostel A',
     kind: 'Official',
     photo: photos.studying,
     emoji: '🏠',
@@ -115,7 +115,7 @@ export const communities: Community[] = [
     groups: [
       { chatId: 'ann-amina', name: 'Announcements', members: 1204, emoji: '📣', announcements: true },
       { chatId: 'grp-block-c', name: 'Block C', members: 96, emoji: '🚪' },
-      { chatId: 'grp-amina-market', name: 'Amina Hall Market', members: 640, emoji: '🛍️' },
+      { chatId: 'grp-amina-market', name: 'Hostel A Market', members: 640, emoji: '🛍️' },
       { chatId: 'grp-amina-games', name: 'Games & Sports', members: 210, emoji: '🎮' },
     ],
   },
@@ -237,7 +237,7 @@ export const groupMembers: Record<string, GroupMember[]> = {
 
 export const groupDetails: Record<string, { description: string; createdBy: string; createdOn: string }> = {
   'grp-csc300l': { description: 'Official class group for CSC 300L. Tests, assignments and lecture changes. No adverts please 🙏🏾', createdBy: 'femi', createdOn: '2 Sept 2025' },
-  'grp-block-c': { description: 'Amina Hall, Block C residents. Water, power and maintenance updates.', createdBy: 'amina-hall', createdOn: '28 Aug 2025' },
+  'grp-block-c': { description: 'Hostel A, Block C residents. Water, power and maintenance updates.', createdBy: 'amina-hall', createdOn: '28 Aug 2025' },
   'grp-hackathon': { description: 'Team Jollof Stack 🍛 — RSU Hackathon 2026. Build fast, sleep later.', createdBy: 'chidi', createdOn: 'Today' },
   'grp-dinner': { description: 'Planning the NACOSS departmental dinner: venue, tickets, dress code (Black & Gold ✨).', createdBy: 'ada', createdOn: '10 Oct 2026' },
   'grp-csc-dept': { description: 'All Computer Science students. Department news, internships and opportunities.', createdBy: 'femi', createdOn: '1 Sept 2024' },

@@ -145,7 +145,7 @@ const m = (from: string, at: number, rest: Partial<Message>): Message => ({ id: 
 const seedMessages: Record<string, Message[]> = {
   'dm-amaka': [
     m('amaka', ago(190), { text: 'Tobiii 👋🏾' }),
-    m('amaka', ago(188), { kind: 'image', photo: photos.sunset, text: 'Crest Lake yesterday 😍' }),
+    m('amaka', ago(188), { kind: 'image', photo: photos.sunset, text: 'Sunset at the sports field yesterday 😍' }),
     m('me', ago(150), { text: 'I saw your post 😂 the lake is doing too much', status: 'read' }),
     m('amaka', ago(120), { kind: 'voice', duration: '0:18' }),
     m('me', ago(100), { text: 'Lol I’ll listen when I’m out of class', status: 'read', reactions: ['😂'] }),
@@ -155,7 +155,7 @@ const seedMessages: Record<string, Message[]> = {
   'grp-csc300l': [
     m('system', ago(60 * 24 * 40), { kind: 'system', text: 'Femi (Class Rep) created this group' }),
     m('femi', ago(25), { text: 'Good morning everyone 🙏🏾' }),
-    m('femi', ago(24), { id: 'm-test-moved', text: '📌 CSC 305 test has been moved to Friday, 10am in LT 2.' }),
+    m('femi', ago(24), { id: 'm-test-moved', text: '📌 CSC 305 test has been moved to Friday, 10am in the lecture theatre.' }),
     m('ngozi', ago(22), { text: 'Thank God 😭 I wasn’t ready at all', reactions: ['😂', '🙏🏾'] }),
     m('chidi', ago(21), { text: 'Who has the past questions?' }),
     m('femi', ago(19), { kind: 'doc', docId: 'csc305-pq', text: 'Here — 2019 to 2024. Repeated questions are marked 🔥' }),
@@ -213,7 +213,7 @@ const seedMessages: Record<string, Message[]> = {
   ],
   'ann-tech': [
     m('kemi', ago(240), { text: '⏰ Hackathon registration closes TONIGHT. Teams of 2–4.' }),
-    m('kemi', ago(239), { kind: 'image', photo: photos.hackathon, text: 'Venue: ICT Centre · Saturday 9am' }),
+    m('kemi', ago(239), { kind: 'image', photo: photos.hackathon, text: 'Venue: Centre for Continuous Education · Saturday 9am' }),
   ],
   'dm-chidi': [
     m('chidi', ago(320), { text: 'Hackathon team? We need someone who can build APIs' }),
@@ -243,7 +243,7 @@ const REPLIES: Record<string, string[]> = {
   amaka: ['Omo thank you!! 🙏🏾😭', 'You’re a legend fr'],
   dayo: ['😂😂 I knew it was you', 'Bring it back before night o'],
   chidi: ['Bet. Jollof Stack is winning this 🚀'],
-  zainab: ['I can drop it at Amina Hall by 5 😊'],
+  zainab: ['I can drop it at Hostel A by 5 😊'],
   emeka: ['On my way 🛵'],
   support: ['Thanks — I’m checking with the vendor and runner now. Hold on a moment 🙏🏾', 'Got it. I’ve flagged it and you’ll hear back within 10 minutes.'],
 };

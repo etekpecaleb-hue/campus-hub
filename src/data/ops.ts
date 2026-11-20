@@ -32,12 +32,12 @@ export type CampusOrder = {
 };
 
 export const campusOrders: CampusOrder[] = [
-  { id: 'CH-5307', vendorId: 'iya-basira', student: 'Daniel A.', spot: 'Kuti Hall · Porter’s lodge', runnerId: 'tunde', status: 'on_the_way', total: 3650, delivery: true, placedAt: ago(52), promisedMins: 30, items: 'Jollof Rice & Chicken ×2', seal: 'KTR-418' },
-  { id: 'CH-5311', vendorId: 'grill-masters', student: 'Esther N.', spot: 'Amina Hall · Block C gate', runnerId: 'ifeoma', status: 'on_the_way', total: 2900, delivery: true, placedAt: ago(24), promisedMins: 30, items: 'Beef suya ×2, Zobo', seal: 'GMS-207' },
+  { id: 'CH-5307', vendorId: 'iya-basira', student: 'Daniel A.', spot: 'Hostel B · Porter’s lodge', runnerId: 'tunde', status: 'on_the_way', total: 3650, delivery: true, placedAt: ago(52), promisedMins: 30, items: 'Jollof Rice & Chicken ×2', seal: 'KTR-418' },
+  { id: 'CH-5311', vendorId: 'grill-masters', student: 'Esther N.', spot: 'Hostel A · Block C gate', runnerId: 'ifeoma', status: 'on_the_way', total: 2900, delivery: true, placedAt: ago(24), promisedMins: 30, items: 'Beef suya ×2, Zobo', seal: 'GMS-207' },
   { id: 'CH-5314', vendorId: 'campus-brew', student: 'Kemi A.', spot: 'Library · Ground floor lobby', status: 'preparing', total: 1800, delivery: true, placedAt: ago(9), promisedMins: 20, items: 'Iced coffee ×2' },
-  { id: 'CH-5316', vendorId: 'mama-t', student: 'Samuel B.', spot: 'Bello Hall · Main entrance', status: 'accepted', total: 2450, delivery: true, placedAt: ago(6), promisedMins: 35, items: 'Fried Rice & Turkey' },
+  { id: 'CH-5316', vendorId: 'mama-t', student: 'Samuel B.', spot: 'Hostel C · Main entrance', status: 'accepted', total: 2450, delivery: true, placedAt: ago(6), promisedMins: 35, items: 'Fried Rice & Turkey' },
   { id: 'CH-5318', vendorId: 'printpro', student: 'Precious A.', spot: 'Pickup at PrintPro', status: 'ready', total: 1200, delivery: false, placedAt: ago(14), promisedMins: 15, items: 'Printing · 40 pages, spiral binding' },
-  { id: 'CH-5319', vendorId: 'freshmart', student: 'Blessing O.', spot: 'Faculty of Science · LT 2 entrance', status: 'placed', total: 5300, delivery: true, placedAt: ago(2), promisedMins: 40, items: 'Bottled water ×12, tissue, biscuits' },
+  { id: 'CH-5319', vendorId: 'freshmart', student: 'Blessing O.', spot: 'Faculty of Science · Main entrance', status: 'placed', total: 5300, delivery: true, placedAt: ago(2), promisedMins: 40, items: 'Bottled water ×12, tissue, biscuits' },
 ];
 
 /** Today so far (the live orders above come on top). */
@@ -55,10 +55,10 @@ export const ordersByHour = [
 ];
 
 export const ordersByHall = [
-  { label: 'Amina Hall', share: 0.31 },
-  { label: 'Kuti Hall', share: 0.24 },
+  { label: 'Hostel A', share: 0.31 },
+  { label: 'Hostel B', share: 0.24 },
   { label: 'Faculty of Science', share: 0.18 },
-  { label: 'Bello Hall', share: 0.15 },
+  { label: 'Hostel C', share: 0.15 },
   { label: 'Library', share: 0.12 },
 ];
 
@@ -117,7 +117,7 @@ export const CHECKS: Record<ApplicationKind, string[]> = {
 };
 
 export const seedApplications: Application[] = [
-  { id: 'app-v1', kind: 'vendor', name: 'Mama Nkechi Pepper Soup', detail: 'Food · near Kuti Hall · pickup and delivery', at: ago(60 * 20), done: ['Stall visited and photographed'], status: 'new' },
+  { id: 'app-v1', kind: 'vendor', name: 'Mama Nkechi Pepper Soup', detail: 'Food · near Hostel B · pickup and delivery', at: ago(60 * 20), done: ['Stall visited and photographed'], status: 'new' },
   { id: 'app-r1', kind: 'runner', name: 'Samuel Briggs', detail: 'Civil Engineering · 300L · on foot', at: ago(60 * 5), done: ['Phone number verified'], status: 'new' },
   { id: 'app-r2', kind: 'runner', name: 'Joy Ikiriko', detail: 'Biochemistry · 200L · bicycle', at: ago(90), done: [], status: 'new' },
   { id: 'app-s1', kind: 'staff', name: 'Mr. Tamuno Harry', detail: 'Non-teaching staff · Bursary · tamuno.harry@rsu.edu.ng', at: ago(60 * 3), done: ['University email confirmed'], status: 'new' },

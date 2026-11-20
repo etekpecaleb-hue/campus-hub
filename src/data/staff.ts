@@ -30,7 +30,7 @@ export type Course = {
 };
 
 export const myCourses: Course[] = [
-  { code: 'CSC 305', title: 'Operating Systems', students: 142, chatId: 'grp-csc300l', next: 'Friday 10:00 · LT 2 (test)' },
+  { code: 'CSC 305', title: 'Operating Systems', students: 142, chatId: 'grp-csc300l', next: 'Friday 10:00 · Lecture theatre (test)' },
   { code: 'CSC 311', title: 'Database Systems', students: 610, chatId: 'grp-csc-dept', next: 'Tuesday 12:00 · LT 1' },
 ];
 

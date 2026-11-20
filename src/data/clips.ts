@@ -93,7 +93,7 @@ export const clips: Clip[] = [
   {
     id: 'clip-goal',
     authorId: 'cvu-football',
-    caption: 'WHAT A FINISH ⚽ Inter-faculty semis. Science vs Engineering final is Saturday at the Sports Complex. #RSUFootball',
+    caption: 'WHAT A FINISH ⚽ Inter-faculty semis. Science vs Engineering final is Saturday at the Sports field. #RSUFootball',
     sound: 'Crowd noise — RSU Football',
     video: mixkit(43499),
     poster: photos.football,
@@ -172,7 +172,7 @@ export const clips: Clip[] = [
   {
     id: 'clip-walk',
     authorId: 'chidi',
-    caption: 'Walking back to Bello Hall like it’s a music video 🎧 #CampusMoments',
+    caption: 'Walking back to Hostel C like it’s a music video 🎧 #CampusMoments',
     sound: 'Original sound — Chidi Okafor',
     video: mixkit(4855),
     poster: photos.campusAerial,

@@ -35,7 +35,7 @@ export default function BusinessAds() {
   const items = vendor.menu.flatMap((s) => s.items).filter((i) => !i.soldOut);
   const [boostItem, setBoostItem] = useState(items[0].name);
   const [days, setDays] = useState(3);
-  const [targets, setTargets] = useState<Record<string, boolean>>({ 'Amina Hall': true, 'Lunch 12–2pm': true });
+  const [targets, setTargets] = useState<Record<string, boolean>>({ 'Hostel A': true, 'Lunch 12–2pm': true });
   const roi = Math.round(adResults.sales / adResults.spent);
 
   return (
@@ -83,7 +83,7 @@ export default function BusinessAds() {
             Pick where and when your sponsored spot appears.
           </Text>
           <View style={[styles.inline, { flexWrap: 'wrap' }]}>
-            {['Amina Hall', 'Kuti Hall', 'Bello Hall', 'Faculty of Science', '100L freshers', 'Lunch 12–2pm', 'Evening 6–9pm'].map((x) => (
+            {['Hostel A', 'Hostel B', 'Hostel C', 'Faculty of Science', '100L freshers', 'Lunch 12–2pm', 'Evening 6–9pm'].map((x) => (
               <Chip key={x} label={x} selected={!!targets[x]} onPress={() => setTargets({ ...targets, [x]: !targets[x] })} />
             ))}
           </View>

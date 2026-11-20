@@ -17,7 +17,7 @@ export const LISTING_CATEGORIES: { key: ListingCategory; emoji: string }[] = [
 export const CONDITIONS: Condition[] = ['New', 'Like new', 'Good', 'Fair'];
 
 /** Where students meet to hand things over — public, busy, on campus. */
-export const MEETUP_SPOTS = ['Amina Hall gate', 'Kuti Hall gate', 'Faculty of Science foyer', 'Library steps', 'Food Court', 'Sports Complex'];
+export const MEETUP_SPOTS = ['Hostel A gate', 'Hostel B gate', 'Faculty of Science foyer', 'Library steps', 'Food Court', 'Sports field'];
 
 /** Student-to-student listing. Sellers are verified students; money is held until handover. */
 export type Listing = {
@@ -57,7 +57,7 @@ export const seedListings: Listing[] = [
     emoji: '🔌',
     gradient: 'peach',
     description: 'Barely used — I upgraded my laptop. Fits most HP and Dell (blue tip). Mouse has a fresh battery. Clearing out before exams.',
-    meetup: 'Amina Hall gate',
+    meetup: 'Hostel A gate',
     postedAt: now - 6 * hr,
     views: 214,
     saves: 18,
@@ -123,7 +123,7 @@ export const seedListings: Listing[] = [
     emoji: '🌀',
     gradient: 'gold',
     description: 'Saved my life during the last light-out week. Battery still holds about 6 hours on medium. Moving off campus, so it has to go.',
-    meetup: 'Amina Hall gate',
+    meetup: 'Hostel A gate',
     postedAt: now - 9 * hr,
     views: 188,
     saves: 29,
@@ -139,7 +139,7 @@ export const seedListings: Listing[] = [
     emoji: '🧮',
     gradient: 'flame',
     description: 'Exam-approved scientific calculator. Original, not a copy — you can check the serial number before you pay.',
-    meetup: 'Sports Complex',
+    meetup: 'Sports field',
     postedAt: now - 2 * 24 * hr,
     views: 127,
     saves: 9,

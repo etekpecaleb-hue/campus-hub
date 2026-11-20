@@ -190,7 +190,7 @@ function HeroVisual({ compact }: { compact: boolean }) {
           <View style={{ flex: 1 }}>
             <Text variant="smallStrong">Runner on the way</Text>
             <Text variant="small" color="textMuted" style={{ fontSize: 11 }}>
-              Emeka · 6 min to Amina Hall
+              Emeka · 6 min to Hostel A
             </Text>
           </View>
         </View>

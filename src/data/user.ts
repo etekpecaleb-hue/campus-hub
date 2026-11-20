@@ -14,7 +14,7 @@ export const me = {
   nextClass: {
     code: 'CSC 301',
     title: 'Data Structures',
-    venue: 'LT 2, Faculty of Science',
+    venue: 'Lecture theatre',
     endsAt: '1:50 PM',
     readyAt: '1:55 PM',
   },
