@@ -8,9 +8,29 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PulseDot } from '@/components/ui/pulse-dot';
 import { Tap } from '@/components/ui/tap';
+import { AREA, AREA_JUNCTIONS, AREA_PLACES, AREA_ROAD_NAMES, AREA_ROADS, type AreaPlaceKind } from '@/data/campus-area';
 import { BUILDINGS, GEO } from '@/data/campus-geo';
-import { dropSpots, places, type Place, type Point } from '@/data/campus';
-import { clampView, fitView, K_MAX, kMin, mapLayers, osmBuildingNames, placeWithoutOverlap, ROAD_STYLE, roadNames, textWidth, toScreen, type MapView, type Placeable } from '@/lib/campus-map';
+import { campus, dropSpots, places, type Place, type Point } from '@/data/campus';
+import {
+  BLOCK_ZOOM,
+  clampView,
+  DRAWN_ROAD_STYLE,
+  drawnLayers,
+  fitView,
+  K_MAX,
+  kMin,
+  mapLayers,
+  neighbourhoodShows,
+  osmBuildingNames,
+  placeWithoutOverlap,
+  ROAD_STYLE,
+  roadNames,
+  textWidth,
+  toScreen,
+  type MapVariant,
+  type MapView,
+  type Placeable,
+} from '@/lib/campus-map';
 import type { Walk } from '@/lib/walk';
 import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -37,6 +57,8 @@ type Props = {
   label?: string;
   /** Tap a place's marker to choose it (the location picker). `to` then shows the choice without moving the map. */
   onPlacePress?: (place: Place) => void;
+  /** The simple drawn map (default) or every footprint as mapped; interactive maps can switch. */
+  variant?: MapVariant;
 };
 
 const DESTINATION_SIZE = 16;
@@ -55,13 +77,17 @@ const DROP_PLACES = new Set(dropSpots.map((d) => d.placeId));
  * them. While a gesture runs the drawing just moves and scales; when it ends the map redraws sharp
  * at the new zoom with labels to suit.
  */
-export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾', showMarker = false, interactive = true, focus, aspectRatio = 1.2, label, onPlacePress }: Props) {
+export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾', showMarker = false, interactive = true, focus, aspectRatio = 1.2, label, onPlacePress, variant: initialVariant = 'drawn' }: Props) {
   const t = useTheme();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const { w, h } = size;
   const ready = w > 0 && h > 0;
   const pad = interactive ? Math.round(Math.max(w, h) * 0.5) : 0;
   const picking = !!onPlacePress;
+  const [variant, setVariant] = useState<MapVariant>(initialVariant);
+  // Interactive maps can zoom out to the 5 km neighbourhood; thumbnails stay on campus.
+  const wide = interactive;
+  const bounds = wide ? AREA.bounds : { x0: 0, y0: 0, x1: GEO.width, y1: GEO.height };
 
   // The view: fitted to the route (or the focus) until someone moves the map. When picking, choosing
   // a place mustn't move the map, so the choice isn't part of the key.
@@ -73,12 +99,12 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   const home: MapView = !ready
     ? { cx: 0, cy: 0, k: 1 }
     : focus
-      ? clampView({ cx: focus.x, cy: focus.y, k: 0.9 }, w, h)
+      ? clampView({ cx: focus.x, cy: focus.y, k: 0.9 }, w, h, wide)
       : pts && pts.length > 1
-        ? fitView(pts, w, h)
+        ? fitView(pts, w, h, 44, 2.4, wide)
         : to && !picking
-          ? clampView({ cx: to.x, cy: to.y, k: 1.3 }, w, h)
-          : fitView([], w, h);
+          ? clampView({ cx: to.x, cy: to.y, k: 1.3 }, w, h, wide)
+          : fitView([], w, h, 44, 2.4, wide);
   const view = moved && moved.key === fitKey ? moved.view : home;
   const seq = moved?.seq ?? 0;
 
@@ -103,10 +129,11 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   }, [view.cx, view.cy, view.k, seq, vx, vy, vk, tx, ty, sc]);
 
   const commit = (cx: number, cy: number, k: number) => {
-    setMoved((m) => ({ key: fitKey, view: clampView({ cx, cy, k }, w, h), seq: (m?.seq ?? 0) + 1 }));
+    setMoved((m) => ({ key: fitKey, view: clampView({ cx, cy, k }, w, h, wide), seq: (m?.seq ?? 0) + 1 }));
   };
 
-  const lo = ready ? kMin(w, h) : 0.01;
+  const lo = ready ? kMin(w, h, wide) : 0.01;
+  const { x0: bx0, y0: by0, x1: bx1, y1: by1 } = bounds;
 
   /** Turns the gesture transform into a new view and hands it to React. */
   const settle = () => {
@@ -120,7 +147,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   const clampMove = (x: number, y: number, s: number) => {
     'worklet';
     const k = vk.get() * s;
-    return [Math.min(vx.get() * k, Math.max((vx.get() - GEO.width) * k, x)), Math.min(vy.get() * k, Math.max((vy.get() - GEO.height) * k, y))] as const;
+    return [Math.min((vx.get() - bx0) * k, Math.max((vx.get() - bx1) * k, x)), Math.min((vy.get() - by0) * k, Math.max((vy.get() - by1) * k, y))] as const;
   };
 
   /** Scale by `factor` around a point (screen pixels from the centre), straight away. */
@@ -320,7 +347,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
             <GestureDetector gesture={gesture}>
               <Animated.View style={StyleSheet.absoluteFill} collapsable={false} {...a11y}>
                 <Animated.View style={[StyleSheet.absoluteFill, layerStyle]}>
-                  <MapDrawing view={view} w={w} h={h} pad={pad} route={route} from={from} to={to} you={you} markerAtEnd={showMarker} />
+                  <MapDrawing view={view} w={w} h={h} pad={pad} route={route} from={from} to={to} you={you} markerAtEnd={showMarker} variant={variant} wide={wide} />
                   {you && (
                     <Animated.View pointerEvents="none" style={[styles.you, youStyle]}>
                       <YouDot color={t.info} ring={t.surfaceSolid} />
@@ -337,7 +364,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
           </GestureHandlerRootView>
         ) : (
           <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11y}>
-            <MapDrawing view={view} w={w} h={h} pad={0} route={route} from={from} to={to} you={you} />
+            <MapDrawing view={view} w={w} h={h} pad={0} route={route} from={from} to={to} you={you} variant={variant} wide={false} />
             {you && (
               <Animated.View style={[styles.you, youStyle]}>
                 <YouDot color={t.info} ring={t.surfaceSolid} />
@@ -351,6 +378,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
           <MapButton icon="add" label="Zoom in" onPress={() => zoomSmooth(2, 0, 0)} />
           <MapButton icon="remove" label="Zoom out" onPress={() => zoomSmooth(0.5, 0, 0)} />
           {isMoved && <MapButton icon="scan" label={route ? 'Back to the route' : 'Back to the start'} onPress={recentre} />}
+          <MapButton icon="map" label={variant === 'drawn' ? 'Show every building as mapped' : 'Show the simple map'} active={variant === 'detailed'} onPress={() => setVariant(variant === 'drawn' ? 'detailed' : 'drawn')} />
         </View>
       )}
       {wheelHint && (
@@ -372,11 +400,17 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
 
 const isMac = () => isWeb && typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
-function MapButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function MapButton({ icon, label, onPress, active = false }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
   const t = useTheme();
   return (
-    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={4} style={[styles.button, { backgroundColor: t.glassThick, borderColor: t.glassBorder }]}>
-      <Icon name={icon} size={17} color="text" />
+    <Tap
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      hitSlop={4}
+      style={[styles.button, { backgroundColor: active ? t.primarySoft : t.glassThick, borderColor: active ? t.primary : t.glassBorder }]}>
+      <Icon name={icon} size={17} color={active ? 'primary' : 'text'} />
     </Tap>
   );
 }
@@ -389,18 +423,45 @@ function YouDot({ color, ring }: { color: string; ring: string }) {
   );
 }
 
-type DrawingProps = { view: MapView; w: number; h: number; pad: number; route?: Walk; from?: Place; to?: Place; you?: Point; markerAtEnd?: boolean };
+/** Neighbourhood places get an icon each; neighbourhood names (`area`) are labels only. */
+const AREA_ICON: Record<Exclude<AreaPlaceKind, 'area'>, string> = { bus: '🚌', market: '🛒', shop: '🛍️', hospital: '🏥', bank: '🏦', lodge: '🛏️' };
+const AREA_PRIORITY: Record<AreaPlaceKind, number> = { hospital: 34, bus: 33, market: 32, lodge: 31, bank: 30, shop: 29, area: 26 };
+/** Neighbourhood road widths in screen pixels: trunk, primary, secondary, tertiary. */
+const AREA_ROAD_PX = [4.5, 3.4, 2.4, 1.6];
+const ZONES = ['plain', 'academic', 'hostel', 'office', 'food'] as const;
+
+type DrawingProps = {
+  view: MapView;
+  w: number;
+  h: number;
+  pad: number;
+  route?: Walk;
+  from?: Place;
+  to?: Place;
+  you?: Point;
+  markerAtEnd?: boolean;
+  variant: MapVariant;
+  /** Draw the 5 km neighbourhood when zoomed out far enough. */
+  wide: boolean;
+};
 
 /** Everything on the map at one zoom: the ground, buildings, paths, the route, markers and labels. */
-function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false }: DrawingProps) {
+function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false, variant, wide }: DrawingProps) {
   const t = useTheme();
   const L = mapLayers();
+  const D = drawnLayers();
   const { k } = view;
+  const drawn = variant === 'drawn';
+  const area = wide && neighbourhoodShows(k, w);
+  // Far out, the campus is a few dozen pixels: just its name, not its places.
+  const compact = area && GEO.width * k < 150;
   const px = (n: number) => n / k; // screen pixels → map metres
   const W = w + 2 * pad;
   const H = h + 2 * pad;
   const viewBox = `${view.cx - W / 2 / k} ${view.cy - H / 2 / k} ${W / k} ${H / k}`;
-  const roadWidth = (i: number) => Math.max(ROAD_STYLE[i].metres, px(ROAD_STYLE[i].minPx));
+  const style = drawn ? DRAWN_ROAD_STYLE : ROAD_STYLE;
+  const roadWidth = (i: number) => Math.max(style[i].metres, px(style[i].minPx));
+  const zoneFill = { plain: t.mapBuilding, academic: t.mapZoneAcademic, hostel: t.mapZoneHostel, office: t.mapZoneOffice, food: t.mapZoneFood };
   const highlight = new Map<string, string>();
   if (from) highlight.set(from.osm, t.primary);
   if (to) highlight.set(to.osm, t.violet);
@@ -418,8 +479,9 @@ function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false
     let sx = s.x;
     let sy = s.y + dy;
     if (keepInside) {
+      // Inside the box, and above the OpenStreetMap credit along the bottom.
       sx = Math.min(w - tw / 2 - 6, Math.max(tw / 2 + 6, sx));
-      sy = Math.min(h - size, Math.max(size, sy));
+      sy = Math.min(h - size - 16, Math.max(size, sy));
     }
     const x = view.cx + (sx - w / 2) / k;
     const y = view.cy + (sy + size * 0.35 - h / 2) / k;
@@ -443,8 +505,31 @@ function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false
       ),
     });
   };
+  /** A round icon marker; a dashed ring when its spot isn't confirmed. */
+  const markerAt = (key: string, p: Point, emoji: string, r: number, priority: number, opts: { unsure?: boolean; drop?: boolean } = {}) => {
+    const s = screen(p);
+    items.push({
+      key,
+      kind: 'marker',
+      x: s.x,
+      y: s.y,
+      w: r * 2 + 2,
+      h: r * 2 + 2,
+      priority,
+      draw: () => (
+        <G key={key}>
+          <Circle cx={p.x} cy={p.y} r={px(r)} fill={t.surfaceSolid} stroke={opts.unsure ? t.textFaint : t.mapBuildingEdge} strokeWidth={px(1.2)} strokeDasharray={opts.unsure ? [px(2.5), px(2)] : undefined} />
+          <SvgText x={p.x} y={p.y + px(r * 0.4)} fontSize={px(r * 1.1)} textAnchor="middle">
+            {emoji}
+          </SvgText>
+          {opts.drop && <Circle cx={p.x + px(r * 0.75)} cy={p.y - px(r * 0.75)} r={px(3)} fill={t.primary} stroke={t.surfaceSolid} strokeWidth={px(1)} />}
+        </G>
+      ),
+    });
+  };
 
-  for (const p of places) {
+  // Campus places. The drawn map labels them sooner and larger, and always shows landmarks and gates.
+  for (const p of compact ? [] : places) {
     const isTo = p.id === to?.id;
     const isFrom = p.id === from?.id;
     if (isTo || isFrom) {
@@ -454,50 +539,52 @@ function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false
       labelAt(p.id, at, p.name, 12, isTo ? t.violet : t.primary, isTo ? 1000 : 900, isTo ? above : 21, fonts.extrabold, true);
       continue;
     }
-    const base = p.kind === 'hostel' || p.kind === 'food' ? 60 : p.kind === 'academic' ? 50 : 40;
-    const s = screen(p);
-    const r = 10;
-    const unsure = p.confirm === 'spot' || p.confirm === 'both';
+    const landmark = p.kind === 'landmark' || p.kind === 'gate';
+    const base = p.kind === 'hostel' || p.kind === 'food' ? 60 : p.kind === 'academic' ? 50 : drawn && landmark ? 55 : 40;
+    const r = drawn ? 11 : 10;
+    markerAt(p.id, p, p.emoji, r, base + (DROP_PLACES.has(p.id) ? 5 : 0), { unsure: p.confirm === 'spot' || p.confirm === 'both', drop: DROP_PLACES.has(p.id) });
+    if (k >= (drawn ? 0.45 : 0.85)) labelAt(p.id, p, p.name, drawn ? 11.5 : 10.5, drawn ? t.text : t.textMuted, base - 0.5, r + 9);
+  }
+  if (k >= 1.6) for (const b of osmBuildingNames()) labelAt(b.key, b, b.name, 9.5, t.textMuted, 20, 0, fonts.semibold);
+  const roadLabel = (key: string, r: { name: string; x: number; y: number; angle: number }, size: number, priority: number) => {
+    const s = screen(r);
     items.push({
-      key: p.id,
-      kind: 'marker',
+      key,
+      kind: 'label',
       x: s.x,
       y: s.y,
-      w: r * 2 + 2,
-      h: r * 2 + 2,
-      priority: base + (DROP_PLACES.has(p.id) ? 5 : 0),
+      w: textWidth(r.name, size),
+      h: size + 3,
+      priority,
       draw: () => (
-        <G key={p.id}>
-          <Circle cx={p.x} cy={p.y} r={px(r)} fill={t.surfaceSolid} stroke={unsure ? t.textFaint : t.mapBuildingEdge} strokeWidth={px(1.2)} strokeDasharray={unsure ? [px(2.5), px(2)] : undefined} />
-          <SvgText x={p.x} y={p.y + px(4)} fontSize={px(11)} textAnchor="middle">
-            {p.emoji}
+        <G key={key} transform={`rotate(${r.angle} ${r.x} ${r.y})`}>
+          <SvgText x={r.x} y={r.y + px(size * 0.35)} fontSize={px(size)} fontFamily={fonts.semibold} textAnchor="middle" fill={halo} stroke={halo} strokeWidth={px(2.5)} strokeLinejoin="round">
+            {r.name}
           </SvgText>
-          {DROP_PLACES.has(p.id) && <Circle cx={p.x + px(7.5)} cy={p.y - px(7.5)} r={px(3)} fill={t.primary} stroke={t.surfaceSolid} strokeWidth={px(1)} />}
+          <SvgText x={r.x} y={r.y + px(size * 0.35)} fontSize={px(size)} fontFamily={fonts.semibold} textAnchor="middle" fill={t.textFaint}>
+            {r.name}
+          </SvgText>
         </G>
       ),
     });
-    if (k >= 0.85) labelAt(p.id, { x: p.x, y: p.y }, p.name, 10.5, t.textMuted, base - 0.5, r + 9);
-  }
-  if (k >= 1.6) for (const b of osmBuildingNames()) labelAt(b.key, b, b.name, 9.5, t.textMuted, 20, 0, fonts.semibold);
-  if (k >= 1.9) {
-    for (const r of roadNames()) {
-      const s = screen(r);
-      items.push({
-        key: `road:${r.name}`,
-        kind: 'label',
-        x: s.x,
-        y: s.y,
-        w: textWidth(r.name, 9),
-        h: 12,
-        priority: 10,
-        draw: () => (
-          <SvgText key={`road:${r.name}`} x={r.x} y={r.y} fontSize={px(9)} fontFamily={fonts.semibold} textAnchor="middle" fill={t.textFaint} rotation={r.angle} origin={`${r.x}, ${r.y}`}>
-            {r.name}
-          </SvgText>
-        ),
-      });
+  };
+  if (k >= 1.9) for (const r of roadNames()) roadLabel(`road:${r.name}`, r, 9, 10);
+
+  // The neighbourhood: main roads, junctions, named places and neighbourhood names.
+  if (area) {
+    // The campus's name along its bottom edge, so it never covers the places, the route or the pins.
+    labelAt('campus', { x: GEO.width / 2, y: GEO.height }, campus.name, 12, t.primary, 1500, 4, fonts.extrabold, true);
+    for (const r of AREA_ROAD_NAMES) if (r.rank <= 1 || k >= 0.1) roadLabel(`aroad:${r.name}`, r, r.rank <= 1 ? 10 : 9, 28 - r.rank * 3);
+    for (const p of AREA_PLACES) {
+      if (p.kind === 'area') {
+        labelAt(`area:${p.name}`, p, p.name.toUpperCase(), 9.5, t.textFaint, AREA_PRIORITY.area, 0, fonts.bold);
+        continue;
+      }
+      markerAt(`a:${p.kind}:${p.name}:${p.x}`, p, AREA_ICON[p.kind], 9, AREA_PRIORITY[p.kind]);
+      if (k >= 0.12) labelAt(`a:${p.kind}:${p.name}:${p.x}`, p, p.name, 9.5, t.textMuted, AREA_PRIORITY[p.kind] - 0.5, 18);
     }
   }
+
   // The route's ends and "you" are always drawn, so nothing else may sit on them.
   const fixed: Placeable[] = [];
   const ends = route?.points.length ? [route.points[0], route.points[route.points.length - 1]] : [];
@@ -512,6 +599,16 @@ function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false
 
   return (
     <Svg width={W} height={H} viewBox={viewBox} style={{ position: 'absolute', left: -pad, top: -pad }}>
+      {area && (
+        <G>
+          {[3, 2, 1, 0].map((i) => (AREA_ROADS[i] ? <Path key={`ac${i}`} d={AREA_ROADS[i]} fill="none" stroke={t.mapRoadEdge} strokeWidth={px(AREA_ROAD_PX[i] + 1.6)} strokeLinecap="round" strokeLinejoin="round" /> : null))}
+          {[3, 2, 1, 0].map((i) => (AREA_ROADS[i] ? <Path key={`ar${i}`} d={AREA_ROADS[i]} fill="none" stroke={t.mapRoad} strokeWidth={px(AREA_ROAD_PX[i])} strokeLinecap="round" strokeLinejoin="round" /> : null))}
+          {k >= 0.05 &&
+            Array.from({ length: AREA_JUNCTIONS.length / 2 }, (_, i) => (
+              <Circle key={`j${i}`} cx={AREA_JUNCTIONS[i * 2]} cy={AREA_JUNCTIONS[i * 2 + 1]} r={px(2.4)} fill={t.surfaceSolid} stroke={t.mapRoadEdge} strokeWidth={px(1.2)} />
+            ))}
+        </G>
+      )}
       <Path d={L.outline} fill={t.mapLand} />
       <Path d={L.areas.wetland} fill={t.mapGreen} opacity={0.6} />
       <Path d={L.areas.green} fill={t.mapGreen} />
@@ -523,14 +620,29 @@ function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false
       {[2, 1, 0].map((i) => (L.roads[i] ? <Path key={`r${i}`} d={L.roads[i]} fill="none" stroke={t.mapRoad} strokeWidth={roadWidth(i)} strokeLinecap="round" strokeLinejoin="round" /> : null))}
       <Path d={L.roads[3]} fill="none" stroke={t.mapCovered} strokeWidth={roadWidth(3)} strokeLinecap="round" strokeLinejoin="round" />
       <Path d={L.roads[4]} fill="none" stroke={t.mapRoad} strokeWidth={roadWidth(4)} strokeDasharray={[px(3), px(3)]} strokeLinecap="round" />
-      <Path d={L.plain} fill={t.mapBuilding} fillRule="evenodd" stroke={t.mapBuildingEdge} strokeWidth={px(0.8)} />
-      <Path d={L.known} fill={t.mapBuildingKnown} fillRule="evenodd" stroke={t.mapBuildingEdge} strokeWidth={px(0.8)} />
+      {drawn ? (
+        ZONES.map((zone) =>
+          D[zone].map((d, size) => (d && k >= BLOCK_ZOOM[size] ? <Path key={`${zone}${size}`} d={d} fill={zoneFill[zone]} stroke={t.mapBuildingEdge} strokeWidth={px(0.8)} strokeLinejoin="round" /> : null)),
+        )
+      ) : (
+        <>
+          <Path d={L.plain} fill={t.mapBuilding} fillRule="evenodd" stroke={t.mapBuildingEdge} strokeWidth={px(0.8)} />
+          <Path d={L.known} fill={t.mapBuildingKnown} fillRule="evenodd" stroke={t.mapBuildingEdge} strokeWidth={px(0.8)} />
+        </>
+      )}
       {BUILDINGS.filter((b) => highlight.has(b.id)).map((b) => (
-        <Path key={b.id} d={b.d} fill={highlight.get(b.id)} fillOpacity={0.3} fillRule="evenodd" stroke={highlight.get(b.id)} strokeWidth={px(1.8)} />
+        <Path key={b.id} d={drawn ? (b.block ?? b.d) : b.d} fill={highlight.get(b.id)} fillOpacity={0.3} fillRule="evenodd" stroke={highlight.get(b.id)} strokeWidth={px(1.8)} strokeLinejoin="round" />
       ))}
-      {/* Off campus fades back; the boundary is a soft line. */}
-      <Path d={L.mask} fill={t.mapOutside} opacity={0.62} fillRule="evenodd" />
-      <Path d={L.outline} fill="none" stroke={t.mapBuildingEdge} strokeWidth={px(1.2)} strokeDasharray={[px(5), px(4)]} />
+      {area ? (
+        // Zoomed out: the campus stands out against the neighbourhood.
+        <Path d={L.outline} fill={t.primary} fillOpacity={0.08} stroke={t.primary} strokeWidth={px(2)} strokeLinejoin="round" />
+      ) : (
+        <>
+          {/* Off campus fades back; the boundary is a soft line. */}
+          <Path d={L.mask} fill={t.mapOutside} opacity={0.62} fillRule="evenodd" />
+          <Path d={L.outline} fill="none" stroke={t.mapBuildingEdge} strokeWidth={px(1.2)} strokeDasharray={[px(5), px(4)]} />
+        </>
+      )}
 
       {routeLine && (
         <>

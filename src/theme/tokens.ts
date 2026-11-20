@@ -86,6 +86,11 @@ const light = {
   mapPitch: '#D3DFB2',
   mapWater: '#CFE1E6',
   mapParking: '#EAE3D8',
+  /** Zones on the simple drawn map: faculties, halls, offices, food. */
+  mapZoneAcademic: '#D8DEEF',
+  mapZoneHostel: '#D5E6CE',
+  mapZoneOffice: '#E6DAEE',
+  mapZoneFood: '#F7D6BF',
   /**
    * Glass for floating chrome (see `Glass`). `glass` is the see-through fill where the web blurs
    * behind it; `glassThick` is the same material without live blur (Android, older iPhones) or under
@@ -142,6 +147,10 @@ const dark: typeof light = {
   mapPitch: '#223026',
   mapWater: '#1A2830',
   mapParking: '#241D29',
+  mapZoneAcademic: '#2A3149',
+  mapZoneHostel: '#24352A',
+  mapZoneOffice: '#35293F',
+  mapZoneFood: '#46291F',
   glass: 'rgba(30,24,37,0.52)',
   glassThick: 'rgba(30,24,37,0.92)',
   glassBorder: 'rgba(255,255,255,0.07)',

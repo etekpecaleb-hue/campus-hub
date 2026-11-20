@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 /**
- * Builds Campus Hub's map of Rivers State University (src/data/campus-geo.ts) from OpenStreetMap.
+ * Builds Campus Hub's map of Rivers State University (src/data/campus-geo.ts) and the neighbourhood
+ * around it (src/data/campus-area.ts) from OpenStreetMap.
  *
- *   node scripts/build-campus-map.mjs --fetch            download a fresh extract from the OSM API, then build
- *   node scripts/build-campus-map.mjs --in <folder>      build from a saved extract (campus.json + area.json)
- *   add --preview <file.svg>                              also draw the result as an SVG to check by eye
+ *   node scripts/build-campus-map.mjs --fetch            download fresh extracts, then build
+ *   node scripts/build-campus-map.mjs --fetch-surroundings   refresh only the 5 km neighbourhood
+ *   node scripts/build-campus-map.mjs --in <folder>      build from a saved extract (campus.json + area.json
+ *                                                         [+ surroundings.json])
+ *   add --preview <file.svg>                              also draw the campus as an SVG to check by eye
  *
  * What it does: joins the campus boundary (relation 10559059), projects everything to metres, keeps
  * buildings, green areas, water, pitches and parking around the campus, simplifies the shapes, turns
  * the roads and footpaths inside the boundary into a walking graph (with the small gaps in the map
  * data bridged), and finds where each building meets its nearest path — that's where walks start.
+ * Each building also gets a "block" (its smallest enclosing rectangle) for the simple drawn map.
+ * The neighbourhood layer keeps only main roads and named places within SURROUNDINGS_RADIUS — one
+ * filtered Overpass query, so it stays small — in the same map space as the campus.
  *
  * The extract is untrusted input: it is only ever parsed as JSON and checked field by field, tag keys
  * are stored without prototypes, and names are cleaned and escaped with JSON.stringify on the way out.
@@ -23,7 +29,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'src/data/campus-geo.ts');
+const AREA_OUT = join(ROOT, 'src/data/campus-area.ts');
 const CACHE = join(ROOT, 'node_modules/.cache/campus-map');
+
+/** How far the neighbourhood layer reaches from the middle of campus, in metres. */
+const SURROUNDINGS_RADIUS = 5500;
+/** Public Overpass servers, tried in turn (the main ones are often busy). */
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
 /** Rivers State University, Port Harcourt (amenity=university). */
 const RELATION = 10559059;
@@ -55,8 +67,12 @@ const option = (name) => {
 async function main() {
   let folder = option('--in');
   if (args.includes('--fetch')) folder = await fetchExtract();
+  if (args.includes('--fetch') || args.includes('--fetch-surroundings')) {
+    folder ??= CACHE;
+    await fetchSurroundings(folder);
+  }
   if (!folder) {
-    console.log('Usage: node scripts/build-campus-map.mjs --fetch | --in <folder> [--preview out.svg]');
+    console.log('Usage: node scripts/build-campus-map.mjs --fetch | --fetch-surroundings | --in <folder> [--preview out.svg]');
     process.exit(1);
   }
   const campusFile = join(folder, 'campus.json');
@@ -74,6 +90,16 @@ async function main() {
   if (preview) {
     writeFileSync(preview, result.preview);
     console.log(`Preview: ${preview}`);
+  }
+
+  const surroundingsFile = join(folder, 'surroundings.json');
+  if (existsSync(surroundingsFile)) {
+    const area = buildSurroundings(readElements(surroundingsFile), result.projection);
+    writeFileSync(AREA_OUT, area.module);
+    console.log(`Wrote ${AREA_OUT} (${(Buffer.byteLength(area.module) / 1024).toFixed(1)} KB)`);
+    for (const line of area.report) console.log(line);
+  } else {
+    console.log(`No ${surroundingsFile} — run with --fetch-surroundings to build the neighbourhood layer.`);
   }
 }
 
@@ -105,6 +131,56 @@ async function fetchExtract() {
   console.log(`Downloading the area ${bbox.join(',')}…`);
   writeFileSync(join(CACHE, 'area.json'), await download(`${API}/map.json?bbox=${bbox.join(',')}`));
   return CACHE;
+}
+
+/**
+ * The neighbourhood: main roads and named places within SURROUNDINGS_RADIUS of the middle of campus.
+ * One filtered Overpass query (a few hundred KB) instead of every building in a 10 km square from the
+ * main API, which would mean dozens of tile requests.
+ */
+async function fetchSurroundings(folder) {
+  const osm = new Osm();
+  osm.add(readElements(join(folder, 'campus.json')));
+  const ring = osm.relationRings(RELATION).outer.flat();
+  if (!ring.length) throw new Error('The campus relation has no closed outline');
+  const lat = ((Math.min(...ring.map((n) => n.lat)) + Math.max(...ring.map((n) => n.lat))) / 2).toFixed(6);
+  const lon = ((Math.min(...ring.map((n) => n.lon)) + Math.max(...ring.map((n) => n.lon))) / 2).toFixed(6);
+  const around = `(around:${SURROUNDINGS_RADIUS},${lat},${lon})`;
+  const query = [
+    '[out:json][timeout:90];',
+    `way["highway"~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$"]${around};`,
+    'out geom qt;',
+    '(',
+    `  nwr["amenity"~"^(bus_station|taxi|marketplace|hospital|bank)$"]["name"]${around};`,
+    `  nwr["healthcare"="hospital"]["name"]${around};`,
+    `  nwr["shop"~"^(mall|supermarket)$"]["name"]${around};`,
+    `  nwr["tourism"~"^(hostel|guest_house)$"]["name"]${around};`,
+    `  nwr["building"="dormitory"]["name"]${around};`,
+    `  node["place"~"^(suburb|neighbourhood|quarter|village|town)$"]["name"]${around};`,
+    ');',
+    'out center tags qt;',
+  ].join('\n');
+  for (const server of OVERPASS) {
+    try {
+      console.log(`Asking ${new URL(server).host} for the neighbourhood…`);
+      const res = await fetch(server, {
+        method: 'POST',
+        headers: { 'User-Agent': USER_AGENT, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (text.length > 40 * 1024 * 1024) throw new Error('response too large');
+      const data = JSON.parse(text);
+      if (!Array.isArray(data.elements) || !data.elements.length) throw new Error('empty answer');
+      writeFileSync(join(folder, 'surroundings.json'), text);
+      return;
+    } catch (err) {
+      console.log(`  ${err.message}`);
+    }
+  }
+  console.log('No Overpass server answered; keeping the neighbourhood from the last download, if any.');
 }
 
 // ── Reading untrusted OSM JSON ───────────────────────────────────────────────
@@ -371,6 +447,57 @@ function labelPoint(rings) {
   return c;
 }
 
+/** Convex hull (Andrew's monotone chain). */
+function convexHull(points) {
+  const pts = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const out = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return half(pts).concat(half(pts.slice().reverse()));
+}
+
+/** The smallest rectangle around a shape (rotating calipers over its hull), as four corners. */
+function blockOf(ring) {
+  const hull = convexHull(ring);
+  if (hull.length < 3) return null;
+  let best = null;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i];
+    const b = hull[(i + 1) % hull.length];
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of hull) {
+      const u = p[0] * cos + p[1] * sin;
+      const v = -p[0] * sin + p[1] * cos;
+      x0 = Math.min(x0, u);
+      x1 = Math.max(x1, u);
+      y0 = Math.min(y0, v);
+      y1 = Math.max(y1, v);
+    }
+    const area = (x1 - x0) * (y1 - y0);
+    if (!best || area < best.area) best = { area, cos, sin, x0, x1, y0, y1 };
+  }
+  const { cos, sin, x0, x1, y0, y1 } = best;
+  return [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ].map(([u, v]) => [u * cos - v * sin, u * sin + v * cos]);
+}
+
 /** Cuts a polygon to a rectangle (Sutherland–Hodgman; the rectangle is convex, so it's exact). */
 function clipRingToRect(ring, w, h) {
   const edges = [
@@ -573,7 +700,8 @@ function build(osm) {
     const type = /^[a-z_]{2,30}$/.test(tags.building) && tags.building !== 'yes' ? tags.building : undefined;
     const levels = /^\d{1,2}$/.test(tags['building:levels'] ?? '') ? Number(tags['building:levels']) : undefined;
     const height = /^\d{1,3}(\.\d+)?( ?m)?$/.test(tags.height ?? '') ? parseFloat(tags.height) : undefined;
-    buildings.push({ id, rings: simple, raw: rings, x: Math.round(label[0]), y: Math.round(label[1]), area: Math.round(area), name: cleanName(tags.name), kind: buildingKind(tags), type, levels: levels || undefined, height: height || undefined, off: !onCampus(label) });
+    const block = blockOf(rings[0]);
+    buildings.push({ id, rings: simple, raw: rings, block: block && roundRing(block), x: Math.round(label[0]), y: Math.round(label[1]), area: Math.round(area), name: cleanName(tags.name), kind: buildingKind(tags), type, levels: levels || undefined, height: height || undefined, off: !onCampus(label) });
   };
   for (const way of osm.ways.values()) {
     const t = way.tags;
@@ -818,7 +946,141 @@ function build(osm) {
 
   const module = writeModule({ W, H, lat0, lon0, mLat, mLon, newest: osm.newest, outline: outlineRounded, buildings: buildingsKept, areas, graph, outsideRoads, roadNames: [...roadNames.values()], gates });
   const preview = writePreview({ W, H, outline: outlineRounded, buildings: buildingsKept, areas, graph, outsideRoads, gates });
-  return { module, preview, report };
+  return { module, preview, report, projection: { xy, W, H, outline } };
+}
+
+// ── The neighbourhood (5 km layer) ──────────────────────────────────────────
+
+/** Main road classes for the neighbourhood: 0 motorway/trunk, 1 primary, 2 secondary, 3 tertiary. */
+const AREA_ROAD = { motorway: 0, trunk: 0, primary: 1, secondary: 2, tertiary: 3 };
+
+function surroundingsKind(tags) {
+  if (tags.amenity === 'bus_station' || tags.amenity === 'taxi') return 'bus';
+  if (tags.amenity === 'marketplace') return 'market';
+  if (tags.shop === 'mall' || tags.shop === 'supermarket') return 'shop';
+  if (tags.amenity === 'hospital' || tags.healthcare === 'hospital') return 'hospital';
+  if (tags.amenity === 'bank') return 'bank';
+  if (tags.tourism === 'hostel' || tags.tourism === 'guest_house' || tags.building === 'dormitory') return 'lodge';
+  if (tags.place) return 'area';
+  return undefined;
+}
+
+/**
+ * Main roads (clipped to a square SURROUNDINGS_RADIUS from the middle of campus), one label per
+ * named road, junctions where differently named main roads meet, and named places — all in the
+ * campus's map space, so the two layers line up.
+ */
+function buildSurroundings(elements, { xy, W, H, outline }) {
+  const report = [];
+  let newest = '';
+  const c = [W / 2, H / 2];
+  const R = SURROUNDINGS_RADIUS;
+  const clip = (line) => clipLineToRect(line.map((p) => [p[0] - c[0] + R, p[1] - c[1] + R]), 2 * R, 2 * R).map((l) => l.map((p) => [p[0] + c[0] - R, p[1] + c[1] - R]));
+  const roads = [[], [], [], []];
+  const names = new Map();
+  const nodeRoads = new Map();
+  for (const e of elements) {
+    if (!e || typeof e !== 'object' || e.type !== 'way' || !Array.isArray(e.geometry) || e.geometry.length > 5000) continue;
+    if (typeof e.timestamp === 'string' && e.timestamp.slice(0, 10) > newest) newest = e.timestamp.slice(0, 10);
+    const tags = cleanTags(e.tags);
+    const cls = AREA_ROAD[String(tags.highway ?? '').replace(/_link$/, '')];
+    if (cls === undefined) continue;
+    const pts = e.geometry.map((g) => (g && Number.isFinite(g.lat) && Number.isFinite(g.lon) ? xy(g) : null));
+    if (pts.length < 2 || pts.some((p) => !p)) continue;
+    for (const piece of clip(pts)) {
+      const line = roundLine(simplifyLine(piece, 4));
+      if (line.length > 1) roads[cls].push(line);
+    }
+    const name = cleanName(tags.name);
+    if (name) {
+      let best = null;
+      for (let i = 1; i < pts.length; i++) {
+        const l = dist(pts[i - 1], pts[i]);
+        if (!best || l > best.l) best = { l, a: pts[i - 1], b: pts[i] };
+      }
+      const mid = [(best.a[0] + best.b[0]) / 2, (best.a[1] + best.b[1]) / 2];
+      const prev = names.get(name);
+      if (Math.abs(mid[0] - c[0]) < R && Math.abs(mid[1] - c[1]) < R && best.l > 60 && (!prev || cls < prev.rank || (cls === prev.rank && best.l > prev.l))) {
+        let angle = (Math.atan2(best.b[1] - best.a[1], best.b[0] - best.a[0]) * 180) / Math.PI;
+        if (angle > 90) angle -= 180;
+        if (angle < -90) angle += 180;
+        names.set(name, { name, x: Math.round(mid[0]), y: Math.round(mid[1]), angle: Math.round(angle), rank: cls, l: best.l });
+      }
+    }
+    if (cls <= 2 && Array.isArray(e.nodes) && e.nodes.length === pts.length) {
+      e.nodes.forEach((id, i) => {
+        if (!isId(id)) return;
+        const j = nodeRoads.get(id) ?? { roads: new Set(), p: pts[i] };
+        j.roads.add(name ?? `way ${e.id}`);
+        nodeRoads.set(id, j);
+      });
+    }
+  }
+  const junctions = [];
+  for (const j of nodeRoads.values()) {
+    if (j.roads.size < 2 || Math.abs(j.p[0] - c[0]) > R || Math.abs(j.p[1] - c[1]) > R) continue;
+    if (junctions.some((p) => dist(p, j.p) < 80)) continue;
+    junctions.push(j.p.map(Math.round));
+  }
+  const places = [];
+  for (const e of elements) {
+    if (!e || typeof e !== 'object' || !isId(e.id)) continue;
+    const tags = cleanTags(e.tags);
+    const name = cleanName(tags.name);
+    const kind = name && surroundingsKind(tags);
+    if (!kind) continue;
+    const at = e.type === 'node' ? e : e.center;
+    if (!at || !Number.isFinite(at.lat) || !Number.isFinite(at.lon)) continue;
+    const p = xy(at);
+    if (Math.abs(p[0] - c[0]) > R || Math.abs(p[1] - c[1]) > R || inside(p, outline)) continue;
+    // The same place mapped twice (or one neighbourhood under three spellings) keeps its first entry.
+    if (places.some((q) => q.kind === kind && (q.name === name || kind === 'area') && dist([q.x, q.y], p) < (kind === 'area' ? 150 : 200))) continue;
+    places.push({ kind, name, x: Math.round(p[0]), y: Math.round(p[1]) });
+  }
+  const order = { area: 0, bus: 1, market: 2, hospital: 3, shop: 4, bank: 5, lodge: 6 };
+  places.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
+  const roadNames = [...names.values()].sort((a, b) => a.rank - b.rank || b.l - a.l);
+
+  const L = [];
+  L.push('// Generated by scripts/build-campus-map.mjs from OpenStreetMap — do not edit by hand.');
+  L.push('// Rebuild with `node scripts/build-campus-map.mjs --fetch-surroundings`.');
+  L.push('// Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL 1.0):');
+  L.push('// https://www.openstreetmap.org/copyright');
+  L.push('');
+  L.push('/**');
+  L.push(' * The neighbourhood around RSU, in the same map space as GEO in campus-geo.ts (metres east and south');
+  L.push(' * of its corner — negative is west or north of it), so the campus and its surroundings line up.');
+  L.push(' */');
+  L.push('export const AREA = {');
+  L.push(`  radius: ${R},`);
+  if (newest) L.push(`  dataAsOf: ${JSON.stringify(newest)},`);
+  L.push(`  centre: { x: ${Math.round(c[0])}, y: ${Math.round(c[1])} },`);
+  L.push(`  bounds: { x0: ${Math.round(c[0] - R)}, y0: ${Math.round(c[1] - R)}, x1: ${Math.round(c[0] + R)}, y1: ${Math.round(c[1] + R)} },`);
+  L.push('};');
+  L.push('');
+  L.push('/** Main roads as SVG paths: [motorway and trunk, primary, secondary, tertiary]. */');
+  L.push('export const AREA_ROADS: string[] = [');
+  for (const list of roads) L.push(`  ${JSON.stringify(list.map(linePath).join(''))},`);
+  L.push('];');
+  L.push('');
+  L.push('/** One label per named main road, on its longest straight stretch. rank: 0 trunk … 3 tertiary. */');
+  L.push('export const AREA_ROAD_NAMES: { name: string; x: number; y: number; angle: number; rank: number }[] = [');
+  for (const r of roadNames) L.push(`  { name: ${JSON.stringify(r.name)}, x: ${r.x}, y: ${r.y}, angle: ${r.angle}, rank: ${r.rank} },`);
+  L.push('];');
+  L.push('');
+  L.push('/** Where differently named main roads meet: [x0, y0, x1, y1, …]. */');
+  L.push(`export const AREA_JUNCTIONS: number[] = [${junctions.flat().join(',')}];`);
+  L.push('');
+  L.push("export type AreaPlaceKind = 'area' | 'bus' | 'market' | 'hospital' | 'shop' | 'bank' | 'lodge';");
+  L.push('');
+  L.push('/** Named places off campus, as OpenStreetMap names them. `area` is a neighbourhood name. */');
+  L.push('export const AREA_PLACES: { kind: AreaPlaceKind; name: string; x: number; y: number }[] = [');
+  for (const p of places) L.push(`  { kind: '${p.kind}', name: ${JSON.stringify(p.name)}, x: ${p.x}, y: ${p.y} },`);
+  L.push('];');
+  L.push('');
+  const counts = places.reduce((m, p) => ({ ...m, [p.kind]: (m[p.kind] ?? 0) + 1 }), {});
+  report.push(`Neighbourhood: ${roads.map((l, i) => `${l.length} ${['trunk', 'primary', 'secondary', 'tertiary'][i]}`).join(', ')} road pieces; ${roadNames.length} road names; ${junctions.length} junctions; places: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'}.`);
+  return { module: L.join('\n'), report };
 }
 
 /** Turns clipped road pieces into junctions and stretches between them. */
@@ -1088,6 +1350,8 @@ function writeModule({ W, H, lat0, lon0, mLat, mLon, newest, outline, buildings,
   L.push('  kind?: GeoBuildingKind;');
   L.push('  /** OSM `building` value when it says more than "yes" (university, dormitory…). */');
   L.push('  type?: string;');
+  L.push('  /** The smallest rectangle around the footprint, for the simple drawn map. */');
+  L.push('  block?: string;');
   L.push('  /** Floors (`building:levels`) and height in metres, only where OSM has them. */');
   L.push('  levels?: number;');
   L.push('  height?: number;');
@@ -1102,6 +1366,7 @@ function writeModule({ W, H, lat0, lon0, mLat, mLon, newest, outline, buildings,
     if (b.name) parts.push(`name: ${JSON.stringify(b.name)}`);
     if (b.kind) parts.push(`kind: '${b.kind}'`);
     if (b.type) parts.push(`type: '${b.type}'`);
+    if (b.block && b.block.length >= 3) parts.push(`block: ${JSON.stringify(ringPath(b.block))}`);
     if (b.levels) parts.push(`levels: ${b.levels}`);
     if (b.height) parts.push(`height: ${b.height}`);
     if (b.off) parts.push('off: true');

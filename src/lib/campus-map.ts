@@ -1,27 +1,36 @@
-import { placeAt, places, type Point } from '@/data/campus';
+import { placeAt, places, type PlaceKind, type Point } from '@/data/campus';
+import { AREA } from '@/data/campus-area';
 import { AREAS, BUILDINGS, GEO, OUTLINE, OUTSIDE_ROADS, ROAD_NAMES, type GeoArea } from '@/data/campus-geo';
 import { walkNetwork } from '@/lib/walk';
 
 /** What the map shows: the map point at the centre, and the zoom in screen pixels per metre. */
 export type MapView = { cx: number; cy: number; k: number };
 
+/** `drawn`: the simple map (blocks, zones, thick roads, big labels). `detailed`: every footprint as mapped. */
+export type MapVariant = 'drawn' | 'detailed';
+
 /** Closest zoom: a 30 m hall fills about 180 px. */
 export const K_MAX = 6;
 
-/** Furthest zoom: the whole campus with a little room round it. */
-export const kMin = (w: number, h: number) => Math.min(w / GEO.width, h / GEO.height) * 0.92;
+/** Furthest zoom: the whole campus with a little room round it — or, `wide`, the 5 km neighbourhood. */
+export const kMin = (w: number, h: number, wide = false) =>
+  wide ? Math.min(w / (AREA.bounds.x1 - AREA.bounds.x0), h / (AREA.bounds.y1 - AREA.bounds.y0)) : Math.min(w / GEO.width, h / GEO.height) * 0.92;
 
-export function clampView(v: MapView, w: number, h: number): MapView {
+export function clampView(v: MapView, w: number, h: number, wide = false): MapView {
+  const b = wide ? AREA.bounds : { x0: 0, y0: 0, x1: GEO.width, y1: GEO.height };
   return {
-    k: Math.min(K_MAX, Math.max(kMin(w, h), v.k)),
-    cx: Math.min(GEO.width, Math.max(0, v.cx)),
-    cy: Math.min(GEO.height, Math.max(0, v.cy)),
+    k: Math.min(K_MAX, Math.max(kMin(w, h, wide), v.k)),
+    cx: Math.min(b.x1, Math.max(b.x0, v.cx)),
+    cy: Math.min(b.y1, Math.max(b.y0, v.cy)),
   };
 }
 
+/** The neighbourhood shows once the campus no longer fills the map. */
+export const neighbourhoodShows = (k: number, w: number) => k < w / GEO.width;
+
 /** A view that fits all the points, `pad` screen pixels in from the edges, no closer than `maxK`. */
-export function fitView(points: Point[], w: number, h: number, pad = 44, maxK = 2.4): MapView {
-  if (!points.length) return clampView({ cx: GEO.width / 2, cy: GEO.height / 2, k: 0 }, w, h);
+export function fitView(points: Point[], w: number, h: number, pad = 44, maxK = 2.4, wide = false): MapView {
+  if (!points.length) return clampView({ cx: GEO.width / 2, cy: GEO.height / 2, k: kMin(w, h) }, w, h, wide);
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -33,7 +42,7 @@ export function fitView(points: Point[], w: number, h: number, pad = 44, maxK = 
     y1 = Math.max(y1, p.y);
   }
   const k = Math.min(maxK, (w - 2 * pad) / Math.max(x1 - x0, 40), (h - 2 * pad) / Math.max(y1 - y0, 40));
-  return clampView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k }, w, h);
+  return clampView({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k }, w, h, wide);
 }
 
 /** Map metres → screen pixels inside a box of w × h showing `v`. */
@@ -83,6 +92,57 @@ export const ROAD_STYLE = [
   { metres: 3, minPx: 1.6 },
   { metres: 1.4, minPx: 1 },
 ];
+
+/** The drawn map: main roads stand out, footpaths stay thin. */
+export const DRAWN_ROAD_STYLE = [
+  { metres: 9, minPx: 6.5 },
+  { metres: 6, minPx: 3.8 },
+  { metres: 2.2, minPx: 1.2 },
+  { metres: 3, minPx: 1.5 },
+  { metres: 1.4, minPx: 0.9 },
+];
+
+// ── The simple drawn map ─────────────────────────────────────────────────────
+
+export type Zone = 'academic' | 'hostel' | 'office' | 'food' | 'plain';
+
+const ZONE_OF: Partial<Record<PlaceKind, Zone>> = { academic: 'academic', hostel: 'hostel', office: 'office', food: 'food' };
+
+/** Each zone's blocks joined into paths by size: [large ≥ 600 m², medium ≥ 150 m², small]. */
+export type DrawnLayers = Record<Zone, [string, string, string]>;
+
+/** From this zoom (px per metre) medium and small blocks show; large ones always do. */
+export const BLOCK_ZOOM = [0, 0.35, 0.9];
+
+let drawn: DrawnLayers | undefined;
+
+/**
+ * Buildings as blocks (their smallest enclosing rectangle), coloured by zone: a curated place's own
+ * kind, OSM's "university" buildings, or the zone of the nearest curated place within 70 m.
+ */
+export function drawnLayers(): DrawnLayers {
+  if (drawn) return drawn;
+  const out: DrawnLayers = { academic: ['', '', ''], hostel: ['', '', ''], office: ['', '', ''], food: ['', '', ''], plain: ['', '', ''] };
+  const zoned = places.filter((p) => ZONE_OF[p.kind]);
+  for (const b of BUILDINGS) {
+    if (!b.block) continue;
+    const own = placeAt(b.id);
+    let zone: Zone = b.off ? 'plain' : (own && ZONE_OF[own.kind]) || (b.kind === 'academic' ? 'academic' : 'plain');
+    if (zone === 'plain' && !b.off) {
+      let nearest = 70;
+      for (const p of zoned) {
+        const d = Math.hypot(p.x - b.x, p.y - b.y);
+        if (d < nearest) {
+          nearest = d;
+          zone = ZONE_OF[p.kind] ?? 'plain';
+        }
+      }
+    }
+    out[zone][b.area >= 600 ? 0 : b.area >= 150 ? 1 : 2] += b.block;
+  }
+  drawn = out;
+  return out;
+}
 
 // ── Labels ───────────────────────────────────────────────────────────────────
 
