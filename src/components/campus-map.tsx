@@ -69,7 +69,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   const home: MapView = !ready
     ? { cx: 0, cy: 0, k: 1 }
     : focus
-      ? clampView({ cx: focus.x, cy: focus.y, k: 1.15 }, w, h)
+      ? clampView({ cx: focus.x, cy: focus.y, k: 0.9 }, w, h)
       : pts && pts.length > 1
         ? fitView(pts, w, h)
         : to
@@ -292,7 +292,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
             <GestureDetector gesture={gesture}>
               <Animated.View style={StyleSheet.absoluteFill} collapsable={false} {...a11y}>
                 <Animated.View style={[StyleSheet.absoluteFill, layerStyle]}>
-                  <MapDrawing view={view} w={w} h={h} pad={pad} route={route} from={from} to={to} you={you} />
+                  <MapDrawing view={view} w={w} h={h} pad={pad} route={route} from={from} to={to} you={you} markerAtEnd={showMarker} />
                   {you && (
                     <Animated.View pointerEvents="none" style={[styles.you, youStyle]}>
                       <YouDot color={t.info} ring={t.surfaceSolid} />
@@ -361,10 +361,10 @@ function YouDot({ color, ring }: { color: string; ring: string }) {
   );
 }
 
-type DrawingProps = { view: MapView; w: number; h: number; pad: number; route?: Walk; from?: Place; to?: Place; you?: Point };
+type DrawingProps = { view: MapView; w: number; h: number; pad: number; route?: Walk; from?: Place; to?: Place; you?: Point; markerAtEnd?: boolean };
 
 /** Everything on the map at one zoom: the ground, buildings, paths, the route, markers and labels. */
-function MapDrawing({ view, w, h, pad, route, from, to, you }: DrawingProps) {
+function MapDrawing({ view, w, h, pad, route, from, to, you, markerAtEnd = false }: DrawingProps) {
   const t = useTheme();
   const L = mapLayers();
   const { k } = view;
@@ -383,23 +383,32 @@ function MapDrawing({ view, w, h, pad, route, from, to, you }: DrawingProps) {
   const end = route?.points[route.points.length - 1] ?? (to ? to.door : undefined);
   const screen = (p: Point) => toScreen(p, view, w, h);
   const halo = t.mapLand;
-  const labelAt = (key: string, p: Point, text: string, size: number, colour: string, priority: number, dy = 0, weight: string = fonts.bold) => {
+  /** A label centred `dy` px below `p`; `keepInside` slides it back into the box if it would be cut off. */
+  const labelAt = (key: string, p: Point, text: string, size: number, colour: string, priority: number, dy = 0, weight: string = fonts.bold, keepInside = false) => {
     const s = screen(p);
     const tw = textWidth(text, size);
+    let sx = s.x;
+    let sy = s.y + dy;
+    if (keepInside) {
+      sx = Math.min(w - tw / 2 - 6, Math.max(tw / 2 + 6, sx));
+      sy = Math.min(h - size, Math.max(size, sy));
+    }
+    const x = view.cx + (sx - w / 2) / k;
+    const y = view.cy + (sy + size * 0.35 - h / 2) / k;
     items.push({
       key: `${key}:label`,
       kind: 'label',
-      x: s.x,
-      y: s.y + dy,
+      x: sx,
+      y: sy,
       w: tw,
       h: size * 1.35,
       priority,
       draw: () => (
         <G key={`${key}:label`}>
-          <SvgText x={p.x} y={p.y + px(dy + size * 0.35)} fontSize={px(size)} fontFamily={weight} textAnchor="middle" stroke={halo} strokeWidth={px(3)} strokeLinejoin="round" fill={halo}>
+          <SvgText x={x} y={y} fontSize={px(size)} fontFamily={weight} textAnchor="middle" stroke={halo} strokeWidth={px(3)} strokeLinejoin="round" fill={halo}>
             {text}
           </SvgText>
-          <SvgText x={p.x} y={p.y + px(dy + size * 0.35)} fontSize={px(size)} fontFamily={weight} textAnchor="middle" fill={colour}>
+          <SvgText x={x} y={y} fontSize={px(size)} fontFamily={weight} textAnchor="middle" fill={colour}>
             {text}
           </SvgText>
         </G>
@@ -411,9 +420,10 @@ function MapDrawing({ view, w, h, pad, route, from, to, you }: DrawingProps) {
     const isTo = p.id === to?.id;
     const isFrom = p.id === from?.id;
     if (isTo || isFrom) {
-      // Above the destination pin; below the start.
+      // Above the destination pin (clear of a runner arriving on it); below the start.
       const at = (isTo ? end : start) ?? p.door;
-      labelAt(p.id, at, p.name, 12, isTo ? t.violet : t.primary, isTo ? 1000 : 900, isTo ? -(DESTINATION_SIZE / 2 + 11) : 21, fonts.extrabold);
+      const above = -((markerAtEnd ? MARKER : DESTINATION_SIZE) / 2 + 11);
+      labelAt(p.id, at, p.name, 12, isTo ? t.violet : t.primary, isTo ? 1000 : 900, isTo ? above : 21, fonts.extrabold, true);
       continue;
     }
     const base = p.kind === 'hostel' || p.kind === 'food' ? 60 : p.kind === 'academic' ? 50 : 40;
