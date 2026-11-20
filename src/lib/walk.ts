@@ -98,29 +98,64 @@ function piece(e: Edge, s0: number, s1: number): Point[] {
   return out;
 }
 
-/** Shortest walk between two points on the map (each joins the nearest path in a straight line). */
-export function walkBetween(from: Point, to: Point): Walk {
+type End = Snap & { door: Point };
+
+/** A spot to walk from or to; a building door also says which path it joins. */
+type Spot = Point & { path?: Point };
+
+/** Where a spot meets the network: through its door's chosen path, or else the nearest one. */
+function endFor(spot: Spot): End[] {
+  const s = snap(spot.path ?? spot);
+  if (!s) return [];
+  const across = spot.path ? Math.hypot(spot.x - spot.path.x, spot.y - spot.path.y) : 0;
+  return [{ ...s, d: s.d + across, door: { x: spot.x, y: spot.y } }];
+}
+
+/**
+ * Shortest walk between two places on the map. Each end may have several doors; each joins the
+ * paths in a straight line, and the route uses whichever pair of doors makes the shortest walk.
+ */
+export function walkBetween(fromDoors: Spot | Spot[], toDoors: Spot | Spot[]): Walk {
+  const fromList = Array.isArray(fromDoors) ? fromDoors : [fromDoors];
+  const toList = Array.isArray(toDoors) ? toDoors : [toDoors];
   const straight = (): Walk => {
-    const metres = Math.hypot(to.x - from.x, to.y - from.y) * 1.3;
-    return { points: [from, to], metres, minutes: walkMinutes(metres) };
+    const a = fromList[0];
+    const b = toList[0];
+    const metres = Math.hypot(b.x - a.x, b.y - a.y) * 1.3;
+    return { points: [a, b], metres, minutes: walkMinutes(metres) };
   };
   const { nodes, edges, adj } = walkNetwork();
-  const s = snap(from);
-  const t = snap(to);
-  if (!s || !t) return straight();
-  const e1 = edges[s.edge];
-  const e2 = edges[t.edge];
+  const starts = fromList.flatMap(endFor);
+  const ends = toList.flatMap(endFor);
+  if (!starts.length || !ends.length) return straight();
 
-  // Dijkstra from the start's stretch; a few hundred junctions, so a plain scan beats a heap.
+  // Dijkstra from every start door at once; a few hundred junctions, so a plain scan beats a heap.
   const n = nodes.length;
   const dist = new Float64Array(n).fill(Infinity);
   const prevNode = new Int32Array(n).fill(-1);
   const prevEdge = new Int32Array(n).fill(-1);
+  const viaStart = new Int32Array(n).fill(-1); // which start door a first junction was reached from
   const done = new Uint8Array(n);
-  dist[e1.a] = Math.min(dist[e1.a], s.along);
-  dist[e1.b] = Math.min(dist[e1.b], e1.len - s.along);
-  let best = s.edge === t.edge ? Math.abs(s.along - t.along) : Infinity;
-  let last = -1; // the junction the route leaves for the destination's stretch (-1: straight along one stretch)
+  starts.forEach((s, i) => {
+    const e = edges[s.edge];
+    for (const [node, cost] of [
+      [e.a, s.d + s.along],
+      [e.b, s.d + e.len - s.along],
+    ]) {
+      if (cost < dist[node]) {
+        dist[node] = cost;
+        viaStart[node] = i;
+      }
+    }
+  });
+  // Best so far: { cost, the junction it leaves for the last stretch (-1: one stretch only), which doors }.
+  let best = { cost: Infinity, last: -1, s: 0, t: 0 };
+  starts.forEach((s, si) =>
+    ends.forEach((t, ti) => {
+      const cost = s.edge === t.edge ? s.d + Math.abs(s.along - t.along) + t.d : Infinity;
+      if (cost < best.cost) best = { cost, last: -1, s: si, t: ti };
+    }),
+  );
   for (;;) {
     let u = -1;
     let du = Infinity;
@@ -130,16 +165,13 @@ export function walkBetween(from: Point, to: Point): Walk {
         u = i;
       }
     }
-    if (u < 0 || du >= best) break;
+    if (u < 0 || du >= best.cost) break;
     done[u] = 1;
-    if (u === e2.a && du + t.along < best) {
-      best = du + t.along;
-      last = u;
-    }
-    if (u === e2.b && du + e2.len - t.along < best) {
-      best = du + e2.len - t.along;
-      last = u;
-    }
+    ends.forEach((t, ti) => {
+      const e = edges[t.edge];
+      if (u === e.a && du + t.along + t.d < best.cost) best = { cost: du + t.along + t.d, last: u, s: -1, t: ti };
+      if (u === e.b && du + e.len - t.along + t.d < best.cost) best = { cost: du + e.len - t.along + t.d, last: u, s: -1, t: ti };
+    });
     for (const ei of adj[u]) {
       const e = edges[ei];
       const v = e.a === u ? e.b : e.a;
@@ -150,31 +182,34 @@ export function walkBetween(from: Point, to: Point): Walk {
       }
     }
   }
-  if (!Number.isFinite(best)) return straight();
+  if (!Number.isFinite(best.cost)) return straight();
 
-  const pts: Point[] = [from, s.q];
-  if (last < 0) {
-    pts.push(...piece(e1, s.along, t.along));
+  const t = ends[best.t];
+  const e2 = edges[t.edge];
+  let pts: Point[];
+  if (best.last < 0) {
+    const s = starts[best.s];
+    pts = [s.door, s.q, ...piece(edges[s.edge], s.along, t.along)];
   } else {
     const chain: number[] = [];
-    for (let u = last; u >= 0; u = prevNode[u]) chain.unshift(u);
+    for (let u = best.last; u >= 0; u = prevNode[u]) chain.unshift(u);
     const first = chain[0];
+    const s = starts[viaStart[first]];
+    const e1 = edges[s.edge];
     // Out along the start's stretch to the first junction (towards a or b, whichever was cheaper).
     const toA = first === e1.a && (e1.a !== e1.b || s.along <= e1.len - s.along);
-    pts.push(...piece(e1, s.along, toA ? 0 : e1.len));
+    pts = [s.door, s.q, ...piece(e1, s.along, toA ? 0 : e1.len)];
     for (let i = 1; i < chain.length; i++) {
       const e = edges[prevEdge[chain[i]]];
-      const forward = e.a === chain[i - 1];
-      pts.push(...(forward ? e.pts : [...e.pts].reverse()));
+      pts.push(...(e.a === chain[i - 1] ? e.pts : [...e.pts].reverse()));
     }
-    const fromA = last === e2.a && (e2.a !== e2.b || t.along <= e2.len - t.along);
+    const fromA = best.last === e2.a && (e2.a !== e2.b || t.along <= e2.len - t.along);
     pts.push(...piece(e2, fromA ? 0 : e2.len, t.along));
   }
-  pts.push(t.q, to);
+  pts.push(t.q, t.door);
 
   const points = pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) > 0.5);
-  const metres = s.d + best + t.d;
-  return { points, metres, minutes: walkMinutes(metres) };
+  return { points, metres: best.cost, minutes: walkMinutes(best.cost) };
 }
 
 const cache = new Map<string, Walk>();
@@ -186,7 +221,7 @@ export function walkRoute(fromId: string, toId: string): Walk {
   if (!walk) {
     const a = placeById(fromId);
     const b = placeById(toId);
-    walk = a.id === b.id ? { points: [a.door], metres: 0, minutes: 0 } : walkBetween(a.door, b.door);
+    walk = a.id === b.id ? { points: [a.door], metres: 0, minutes: 0 } : walkBetween(a.doors, b.doors);
     cache.set(key, walk);
   }
   return walk;

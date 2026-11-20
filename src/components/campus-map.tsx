@@ -107,25 +107,25 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   /** Turns the gesture transform into a new view and hands it to React. */
   const settle = () => {
     'worklet';
-    if (sc.value === 1 && tx.value === 0 && ty.value === 0) return;
-    const k = vk.value * sc.value;
-    scheduleOnRN(commit, vx.value - tx.value / k, vy.value - ty.value / k, k);
+    if (sc.get() === 1 && tx.get() === 0 && ty.get() === 0) return;
+    const k = vk.get() * sc.get();
+    scheduleOnRN(commit, vx.get() - tx.get() / k, vy.get() - ty.get() / k, k);
   };
 
   /** Keeps the middle of the screen over the map while moving (the centre stays within the map's extent). */
   const clampMove = (x: number, y: number, s: number) => {
     'worklet';
-    const k = vk.value * s;
-    return [Math.min(vx.value * k, Math.max((vx.value - GEO.width) * k, x)), Math.min(vy.value * k, Math.max((vy.value - GEO.height) * k, y))] as const;
+    const k = vk.get() * s;
+    return [Math.min(vx.get() * k, Math.max((vx.get() - GEO.width) * k, x)), Math.min(vy.get() * k, Math.max((vy.get() - GEO.height) * k, y))] as const;
   };
 
   /** Scale by `factor` around a point (screen pixels from the centre), straight away. */
   const zoomAt = (factor: number, fx: number, fy: number) => {
     'worklet';
-    const s0 = sc.value;
-    const s1 = Math.min(K_MAX / vk.value, Math.max(lo / vk.value, s0 * factor));
+    const s0 = sc.get();
+    const s1 = Math.min(K_MAX / vk.get(), Math.max(lo / vk.get(), s0 * factor));
     const f = s1 / s0;
-    const [x, y] = clampMove(fx - f * (fx - tx.value), fy - f * (fy - ty.value), s1);
+    const [x, y] = clampMove(fx - f * (fx - tx.get()), fy - f * (fy - ty.get()), s1);
     tx.set(x);
     ty.set(y);
     sc.set(s1);
@@ -134,15 +134,15 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   /** The same, eased over 220 ms, then settled. */
   const zoomSmooth = (factor: number, fx: number, fy: number) => {
     'worklet';
-    const s0 = sc.value;
-    const s1 = Math.min(K_MAX / vk.value, Math.max(lo / vk.value, s0 * factor));
+    const s0 = sc.get();
+    const s1 = Math.min(K_MAX / vk.get(), Math.max(lo / vk.get(), s0 * factor));
     if (s1 === s0) return;
     const f = s1 / s0;
-    const x = fx - f * (fx - tx.value);
-    const y = fy - f * (fy - ty.value);
-    const k = vk.value * s1;
-    const cx = vx.value - x / k;
-    const cy = vy.value - y / k;
+    const x = fx - f * (fx - tx.get());
+    const y = fy - f * (fy - ty.get());
+    const k = vk.get() * s1;
+    const cx = vx.get() - x / k;
+    const cy = vy.get() - y / k;
     tx.set(withTiming(x, EASE));
     ty.set(withTiming(y, EASE));
     sc.set(
@@ -161,15 +161,15 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
     },
     onUpdate: (e) => {
       'worklet';
-      const [x, y] = clampMove(tx.value + e.changeX, ty.value + e.changeY, sc.value);
+      const [x, y] = clampMove(tx.get() + e.changeX, ty.get() + e.changeY, sc.get());
       tx.set(x);
       ty.set(y);
     },
     onFinalize: () => {
       'worklet';
-      if (!panning.value) return;
+      if (!panning.get()) return;
       panning.set(false);
-      if (!pinching.value) settle();
+      if (!pinching.get()) settle();
     },
   });
   const pinch = usePinchGesture({
@@ -184,9 +184,9 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
     },
     onFinalize: () => {
       'worklet';
-      if (!pinching.value) return;
+      if (!pinching.get()) return;
       pinching.set(false);
-      if (!panning.value) settle();
+      if (!panning.get()) settle();
     },
   });
   const doubleTap = useTapGesture({
@@ -245,7 +245,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   }, [interactive]);
 
   const layerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: sc.value }],
+    transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: sc.get() }],
   }));
 
   // Overlays (runner, "you're here") ride the layer but keep their size while it scales.
@@ -253,7 +253,7 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
   const total = lens.reduce((a, b) => a + b, 0);
   const markerStyle = useAnimatedStyle(() => {
     if (!pts || !pts.length) return { opacity: 0 };
-    let d = (progress?.value ?? 0) * total;
+    let d = (progress?.get() ?? 0) * total;
     let x = pts[pts.length - 1].x;
     let y = pts[pts.length - 1].y;
     for (let i = 0; i < lens.length; i++) {
@@ -266,13 +266,13 @@ export function CampusMap({ route, from, to, you, progress, marker = '🚶🏾',
       d -= lens[i];
     }
     return {
-      transform: [{ translateX: (x - vx.value) * vk.value + w / 2 - MARKER / 2 }, { translateY: (y - vy.value) * vk.value + h / 2 - MARKER / 2 }, { scale: 1 / sc.value }],
+      transform: [{ translateX: (x - vx.get()) * vk.get() + w / 2 - MARKER / 2 }, { translateY: (y - vy.get()) * vk.get() + h / 2 - MARKER / 2 }, { scale: 1 / sc.get() }],
     };
   });
   const youStyle = useAnimatedStyle(() => {
     if (!you) return { opacity: 0 };
     return {
-      transform: [{ translateX: (you.x - vx.value) * vk.value + w / 2 - DESTINATION_SIZE / 2 }, { translateY: (you.y - vy.value) * vk.value + h / 2 - DESTINATION_SIZE / 2 }, { scale: 1 / sc.value }],
+      transform: [{ translateX: (you.x - vx.get()) * vk.get() + w / 2 - DESTINATION_SIZE / 2 }, { translateY: (you.y - vy.get()) * vk.get() + h / 2 - DESTINATION_SIZE / 2 }, { scale: 1 / sc.get() }],
     };
   });
 

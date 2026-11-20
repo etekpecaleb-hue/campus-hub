@@ -41,8 +41,8 @@ const SIMPLIFY_ROAD = 1.2;
 const JOIN_DEAD_END = 8;
 /** A separate bit of network this close to the main one gets a short link. */
 const JOIN_COMPONENT = 35;
-/** Buildings smaller than this (m²) are sheds and kiosks: kept on the map, never labelled. */
-const MIN_BUILDING = 6;
+/** How far a building's extra doors may reach across open ground to another path, in metres. */
+const OPEN_GROUND = 75;
 
 // ── Arguments ────────────────────────────────────────────────────────────────
 
@@ -675,7 +675,9 @@ function build(osm) {
       if (onCampus(mid) && walkable(way.tags)) {
         flushOutside();
         if (!piece) {
-          piece = { pts: [a], kind, name, way: way.id };
+          const t = way.tags;
+          const ground = !(t.bridge && t.bridge !== 'no') && !(t.tunnel && t.tunnel !== 'no') && (!t.layer || t.layer === '0');
+          piece = { pts: [a], kind, name, way: way.id, ground };
           pieces.push(piece);
         }
         piece.pts.push(b);
@@ -709,12 +711,16 @@ function build(osm) {
   // ── Walking graph
   const graph = makeGraph(pieces);
   const buildingRings = buildingsKept.filter((b) => !b.off).map((b) => b.rings[0]);
-  const linkCrossesBuilding = (a, b) =>
+  /** Whether a straight line a–b runs through a building (other than `skip`, the one it starts from). */
+  const linkCrossesBuilding = (a, b, skip) =>
     buildingRings.some((r) => {
+      if (r === skip) return false;
       if (inside([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [r])) return true;
       for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (crossing(a, b, r[j], r[i]) !== null) return true;
       return false;
     });
+  const crossed = graph.splitCrossings();
+  report.push(`Paths crossing without a junction in OSM, now joined: ${crossed}.`);
   const joined = joinGaps(graph, linkCrossesBuilding);
   // Bits that still don't join the campus network (a public road inside the fence, say) can't be
   // walked to from anywhere, so they're drawn for context but left out of the graph.
@@ -722,26 +728,54 @@ function build(osm) {
   for (const e of cut) if (e.kind !== LINK) outsideRoads[e.kind].push(e.pts);
   report.push(`Walking graph: ${graph.nodes.length} junctions, ${graph.edges.length} stretches; ${joined.deadEnds} dead ends and ${joined.components} separate bits joined; ${joined.left.length} bits left out${joined.left.length ? ` (${joined.left.map((c) => `${c.size} stretch${c.size > 1 ? 'es' : ''} near ${c.at.map(Math.round).join(',')}`).join('; ')})` : ''}.`);
 
-  // Doors: where each on-campus building or area comes closest to the network.
-  const doorFor = (ring) => {
-    let best = null;
+  // Doors: where each on-campus building or area meets the network — its nearest path first, then
+  // up to three more on other sides, so a route can come in from whichever side is shorter. A path
+  // across open ground (up to OPEN_GROUND m, never through another building) counts: students cut
+  // across from the food court to the hostel lane even where nobody mapped a footpath.
+  const doorsFor = (ring, centre, own) => {
+    // For every stretch within reach, the point on the outline that comes closest to it.
+    const perEdge = new Map();
+    let nearest = null;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const len = dist(ring[j], ring[i]);
       const steps = Math.max(1, Math.ceil(len / 2));
       for (let s = 0; s < steps; s++) {
         const p = [ring[j][0] + ((ring[i][0] - ring[j][0]) * s) / steps, ring[j][1] + ((ring[i][1] - ring[j][1]) * s) / steps];
-        const near = graph.nearest(p);
-        if (near && (!best || near.d < best.d)) best = { d: near.d, p };
+        graph.edges.forEach((e, ei) => {
+          let best = null;
+          for (let k = 1; k < e.pts.length; k++) {
+            const r = project(p, e.pts[k - 1], e.pts[k]);
+            if (!best || r.d < best.d) best = r;
+          }
+          if (!nearest || best.d < nearest.d) nearest = { d: best.d, p, q: best.q };
+          if (best.d > OPEN_GROUND) return;
+          const cur = perEdge.get(ei);
+          if (!cur || best.d < cur.d) perEdge.set(ei, { d: best.d, p, q: best.q });
+        });
       }
     }
-    return best;
+    if (!nearest) return [];
+    // The nearest path, then the nearest reachable path on each other side (north, east, south, west).
+    const sideOf = (c) => ((Math.round(Math.atan2(c.q[1] - centre[1], c.q[0] - centre[0]) / (Math.PI / 2)) % 4) + 4) % 4;
+    const doors = [nearest];
+    const sides = new Set([sideOf(nearest)]);
+    for (const c of [...perEdge.values()].sort((a, b) => a.d - b.d)) {
+      const side = sideOf(c);
+      if (sides.has(side)) continue;
+      const close = c.d <= Math.max(nearest.d + 15, 25);
+      if (!close && linkCrossesBuilding(c.p, c.q, own)) continue;
+      if (doors.some((d) => dist(d.p, c.p) < 12 || dist(d.q, c.q) < 12)) continue;
+      doors.push(c);
+      sides.add(side);
+    }
+    return doors;
   };
   for (const f of [...buildingsKept, ...areas]) {
     if (f.off) continue;
-    const best = doorFor(f.raw[0]);
-    if (best) {
-      f.door = [Math.round(best.p[0]), Math.round(best.p[1])];
-      f.walk = best.d;
+    const doors = doorsFor(f.raw[0], [f.x, f.y], f.rings[0]);
+    if (doors.length) {
+      f.doors = doors.map((d) => [d.p, d.q].flat().map(Math.round));
+      f.walk = doors[0].d;
     }
   }
 
@@ -815,7 +849,7 @@ function makeGraph(pieces) {
         const seg = p.pts.slice(start, i + 1).map((q) => [q[0], q[1]]);
         const a = nodeFor(p.pts[start]);
         const b = nodeFor(p.pts[i]);
-        if (a !== b || seg.length > 2) edges.push({ a, b, kind: p.kind, pts: seg, way: p.way });
+        if (a !== b || seg.length > 2) edges.push({ a, b, kind: p.kind, pts: seg, way: p.way, ground: p.ground });
         start = i;
       }
     }
@@ -829,6 +863,59 @@ class Graph {
     this.nodes = nodes;
     this.edges = edges;
     this.keys = keys;
+  }
+
+  /**
+   * Paths drawn across each other without a shared node aren't joined in OSM, though people walk
+   * straight across. Where two ground-level stretches cross, add a junction. Returns how many.
+   */
+  splitCrossings() {
+    const hits = this.edges.map(() => []);
+    let count = 0;
+    for (let i = 0; i < this.edges.length; i++) {
+      const e = this.edges[i];
+      if (!e.ground) continue;
+      for (let j = i + 1; j < this.edges.length; j++) {
+        const f = this.edges[j];
+        if (!f.ground) continue;
+        for (let s = 1; s < e.pts.length; s++) {
+          for (let r = 1; r < f.pts.length; r++) {
+            const t = crossing(e.pts[s - 1], e.pts[s], f.pts[r - 1], f.pts[r]);
+            if (t === null) continue;
+            const u = crossing(f.pts[r - 1], f.pts[r], e.pts[s - 1], e.pts[s]);
+            if (u === null) continue;
+            const p = [e.pts[s - 1][0] + (e.pts[s][0] - e.pts[s - 1][0]) * t, e.pts[s - 1][1] + (e.pts[s][1] - e.pts[s - 1][1]) * t];
+            // Already a junction there (ends meeting) — nothing to add.
+            if ([e.pts[s - 1], e.pts[s], f.pts[r - 1], f.pts[r]].some((q) => dist(q, p) < 0.5)) continue;
+            const node = this.nodes.length;
+            this.nodes.push(p);
+            hits[i].push({ seg: s - 1, t, node, p });
+            hits[j].push({ seg: r - 1, t: u, node, p });
+            count++;
+          }
+        }
+      }
+    }
+    const edges = [];
+    this.edges.forEach((e, i) => {
+      const cuts = hits[i].sort((m, n) => m.seg - n.seg || m.t - n.t);
+      if (!cuts.length) return edges.push(e);
+      let from = e.a;
+      let pts = [e.pts[0]];
+      let seg = 0;
+      for (const c of cuts) {
+        for (; seg < c.seg; seg++) pts.push(e.pts[seg + 1]);
+        pts.push(c.p);
+        edges.push({ ...e, a: from, b: c.node, pts });
+        from = c.node;
+        pts = [c.p];
+      }
+      for (; seg < e.pts.length - 1; seg++) pts.push(e.pts[seg + 1]);
+      edges.push({ ...e, a: from, b: e.b, pts });
+    });
+    this.edges = edges;
+    this.comp = undefined;
+    return count;
   }
 
   /** Drops everything outside the biggest connected bit; returns the stretches it dropped. */
@@ -994,8 +1081,8 @@ function writeModule({ W, H, lat0, lon0, mLat, mLon, newest, outline, buildings,
   L.push('  y: number;');
   L.push('  /** Footprint area in m². */');
   L.push('  area: number;');
-  L.push('  /** Where the building comes closest to a mapped path: walks start and end here. */');
-  L.push('  door?: [number, number];');
+  L.push('  /** Ways in: [x, y, then where that door joins the paths]. The nearest path first, then one on each other side within reach. */');
+  L.push('  doors?: [number, number, number, number][];');
   L.push('  /** The name in OpenStreetMap, if it has one. */');
   L.push('  name?: string;');
   L.push('  kind?: GeoBuildingKind;');
@@ -1011,7 +1098,7 @@ function writeModule({ W, H, lat0, lon0, mLat, mLon, newest, outline, buildings,
   L.push('export const BUILDINGS: GeoBuilding[] = [');
   for (const b of buildings) {
     const parts = [`id: ${JSON.stringify(b.id)}`, `d: ${JSON.stringify(b.rings.map(ringPath).join(''))}`, `x: ${b.x}`, `y: ${b.y}`, `area: ${b.area}`];
-    if (b.door) parts.push(`door: [${b.door.join(', ')}]`);
+    if (b.doors) parts.push(`doors: [${b.doors.map((d) => `[${d.join(', ')}]`).join(', ')}]`);
     if (b.name) parts.push(`name: ${JSON.stringify(b.name)}`);
     if (b.kind) parts.push(`kind: '${b.kind}'`);
     if (b.type) parts.push(`type: '${b.type}'`);
@@ -1029,7 +1116,7 @@ function writeModule({ W, H, lat0, lon0, mLat, mLon, newest, outline, buildings,
   L.push('  d: string;');
   L.push('  x: number;');
   L.push('  y: number;');
-  L.push('  door?: [number, number];');
+  L.push('  doors?: [number, number, number, number][];');
   L.push('  name?: string;');
   L.push('  sport?: string;');
   L.push('  off?: true;');
@@ -1038,7 +1125,7 @@ function writeModule({ W, H, lat0, lon0, mLat, mLon, newest, outline, buildings,
   L.push('export const AREAS: GeoArea[] = [');
   for (const a of areas) {
     const parts = [`id: ${JSON.stringify(a.id)}`, `kind: '${a.kind}'`, `d: ${JSON.stringify(a.rings.map(ringPath).join(''))}`, `x: ${a.x}`, `y: ${a.y}`];
-    if (a.door) parts.push(`door: [${a.door.join(', ')}]`);
+    if (a.doors) parts.push(`doors: [${a.doors.map((d) => `[${d.join(', ')}]`).join(', ')}]`);
     if (a.name) parts.push(`name: ${JSON.stringify(a.name)}`);
     if (a.sport) parts.push(`sport: ${JSON.stringify(a.sport)}`);
     if (a.off) parts.push('off: true');
@@ -1103,7 +1190,7 @@ function writePreview({ W, H, outline, buildings, areas, graph, outsideRoads, ga
   }
   for (const b of buildings) {
     S.push(`<path d="${b.rings.map(ringPath).join('')}" fill="${b.off ? '#d8d2c8' : b.name ? '#d9a77c' : '#d4c4ad'}" stroke="#a8977f" stroke-width="0.6" fill-rule="evenodd"/>`);
-    if (b.door) S.push(`<circle cx="${b.door[0]}" cy="${b.door[1]}" r="1.6" fill="#36c"/>`);
+    for (const d of b.doors ?? []) S.push(`<circle cx="${d[0]}" cy="${d[1]}" r="1.6" fill="#36c"/><line x1="${d[0]}" y1="${d[1]}" x2="${d[2]}" y2="${d[3]}" stroke="#36c" stroke-width="0.8" stroke-dasharray="2 2"/>`);
   }
   for (const b of buildings) if (!b.off && b.area >= 150) S.push(`<text x="${b.x}" y="${b.y}" font-size="${b.name ? 9 : 6}" text-anchor="middle" fill="#333">${b.name ? escapeXml(b.name) : b.id}</text>`);
   for (const g of gates) S.push(`<circle cx="${g.x}" cy="${g.y}" r="6" fill="none" stroke="#c00" stroke-width="2"/><text x="${g.x + 8}" y="${g.y - 6}" font-size="9" fill="#c00">${g.id}</text>`);

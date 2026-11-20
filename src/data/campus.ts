@@ -21,6 +21,9 @@ export type Unconfirmed = 'name' | 'spot' | 'both';
 
 export type Point = { x: number; y: number };
 
+/** A way into a building, and the point on the paths it's chosen to join (maybe across open ground). */
+export type Door = Point & { path: Point };
+
 export type Place = {
   id: string;
   name: string;
@@ -41,6 +44,8 @@ export type Place = {
   y: number;
   /** Where walks to and from it start: the side of the building nearest a path. */
   door: Point;
+  /** Every way in — `door` first, then other sides near a path; routes use whichever is shortest. */
+  doors: Door[];
 };
 
 export const campus = {
@@ -52,7 +57,7 @@ export const campus = {
   utcOffsetMin: 60,
 };
 
-type Curated = Omit<Place, 'x' | 'y' | 'door'>;
+type Curated = Omit<Place, 'x' | 'y' | 'door' | 'doors'>;
 
 const CURATED: Curated[] = [
   // Teaching — names from OpenStreetMap.
@@ -96,19 +101,20 @@ const CURATED: Curated[] = [
   { id: 'gate', name: 'RSU Road gate', emoji: '🚧', kind: 'gate', osm: 'gate-w204115705', confirm: 'name', about: 'The way in from RSU Road.' },
 ];
 
-type Feature = { x: number; y: number; door?: [number, number] };
+type Feature = { x: number; y: number; doors?: [number, number, number, number][] };
 
 const FEATURES = new Map<string, Feature>();
 for (const b of BUILDINGS) FEATURES.set(b.id, b);
 for (const a of AREAS) FEATURES.set(a.id, a);
-for (const g of GATES) FEATURES.set(g.id, { x: g.x, y: g.y, door: [g.x, g.y] });
+for (const g of GATES) FEATURES.set(g.id, { x: g.x, y: g.y, doors: [[g.x, g.y, g.x, g.y]] });
 
 function pin(p: Curated): Place {
   const f = FEATURES.get(p.osm);
   if (!f && __DEV__) console.warn(`campus: "${p.id}" points at ${p.osm}, which isn't on the map any more`);
   const x = f?.x ?? GEO.width / 2;
   const y = f?.y ?? GEO.height / 2;
-  return { ...p, x, y, door: f?.door ? { x: f.door[0], y: f.door[1] } : { x, y } };
+  const doors: Door[] = f?.doors?.length ? f.doors.map(([dx, dy, px, py]) => ({ x: dx, y: dy, path: { x: px, y: py } })) : [{ x, y, path: { x, y } }];
+  return { ...p, x, y, door: { x: doors[0].x, y: doors[0].y }, doors };
 }
 
 export const places: Place[] = CURATED.map(pin);
