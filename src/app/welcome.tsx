@@ -119,7 +119,7 @@ function Hero() {
     <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       {/* Campus photos crossfading behind everything, under a dark wash. */}
       <HeroBackdrop />
-      <Wrap style={[styles.heroInner, isDesktop && { minHeight: 600, justifyContent: 'center' }]}>
+      <Wrap style={[styles.heroInner, isDesktop ? { minHeight: 600, justifyContent: 'center' } : { paddingTop: 24 }]}>
         <Animated.View entering={FadeInUp.duration(500)} style={{ flex: 1, gap: 22, maxWidth: 620 }}>
           <View style={styles.livePill}>
             <View style={[styles.dot, { backgroundColor: palette.volt }]} />
