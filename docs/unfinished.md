@@ -76,7 +76,12 @@ Now opens the phone's share sheet (WhatsApp and the rest); browsers without one 
 
 ## Needs the backend (Phase 2)
 
-- Paying for Hub Plus and Hub Max (`checkout.tsx`, `library/[id].tsx`) — Paystack
+The database for all of this is written and tested (`supabase/`, `npm run db:test`, 4 December 2026):
+orders priced on the server, sealed deliveries, escrow, payouts, tickets, announcements and every
+table's security rules. Still to do: a Supabase project (or ICTC servers), the Paystack server
+function, the ICTC student-records link, then wiring each screen to the database.
+
+- Paying for orders, tickets and dues — Paystack (database side done: `create_payment`, `record_payment`)
 - Instant withdrawals and payout accounts (`business/payouts.tsx`, `runner.tsx`) — Paystack transfers
 - Calls over the network — the screens above are built first, then WebRTC
 - Resending the school email link, the "not at your school yet" waitlist (`onboarding/school.tsx`)
