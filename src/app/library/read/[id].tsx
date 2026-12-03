@@ -66,7 +66,7 @@ export default function ReaderScreen() {
         }}>
         {pages.map((p, i) => (
           <Animated.View key={i} entering={FadeInDown.delay(i * 80).duration(220)} style={[styles.paper, { maxWidth: isDesktop ? 760 : 560 }]}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: fontSize - 2, color: '#E2430A', letterSpacing: 0.3 }}>{p.heading}</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: fontSize - 2, color: '#05632A', letterSpacing: 0.3 }}>{p.heading}</Text>
             {p.lines.map((line, j) =>
               line ? (
                 <Text key={j} style={{ fontFamily: line.startsWith('🔥') || /^\d\./.test(line) ? fonts.semibold : fonts.medium, fontSize, lineHeight: fontSize * 1.6, color: '#241F2B' }}>

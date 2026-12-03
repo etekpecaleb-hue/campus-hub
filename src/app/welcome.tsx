@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
+import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { ByCaChi } from '@/components/brand/cachi';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -69,13 +70,9 @@ function Wrap({ children, style }: { children: ReactNode; style?: StyleProp<View
 }
 
 function Logo({ light }: { light?: boolean }) {
-  const t = useTheme();
   return (
     <View style={styles.inline}>
-      <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
-        <Icon name="planet" size={20} tint="#fff" />
-      </LinearGradient>
-      <Text style={{ fontFamily: fonts.display, fontSize: 21, color: light ? '#fff' : t.text }}>campus hub</Text>
+      <ChapterLogo size={38} title={20} onDark={light} />
     </View>
   );
 }

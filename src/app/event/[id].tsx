@@ -193,7 +193,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
         {host && <Avatar initials={host.initials} photo={host.avatar} size={30} />}
       </View>
       <View style={[styles.bar, { backgroundColor: t.surfaceAlt }]}>
-        <LinearGradient colors={['#FFB547', '#FF5A1F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.barFill, { width: `${Math.min(100, (event.going / event.capacity) * 100)}%` }]} />
+        <LinearGradient colors={['#E8B923', '#067C35']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.barFill, { width: `${Math.min(100, (event.going / event.capacity) * 100)}%` }]} />
       </View>
       <Text variant="small" color={spotsLeft < event.capacity * 0.15 ? 'danger' : 'textMuted'}>
         {compact(event.going)} going · {spotsLeft < event.capacity * 0.15 ? `only ${spotsLeft} spots left` : `${compact(spotsLeft)} spots left`}

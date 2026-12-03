@@ -30,7 +30,7 @@ import { useTheme } from '@/theme/use-theme';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const BAR_COLORS = [palette.ember, '#FFB547', palette.raspberry, '#7C5CFF', '#22B07D'];
+const BAR_COLORS = [palette.ember, '#E8B923', palette.raspberry, '#7C5CFF', '#22B07D'];
 
 export default function DuesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -138,7 +138,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
         </Text>
       </View>
       <View style={[styles.bar, { backgroundColor: t.surfaceAlt }]}>
-        <LinearGradient colors={['#FFB547', '#FF5A1F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.barFill, { width: `${pct}%` }]} />
+        <LinearGradient colors={['#E8B923', '#067C35']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.barFill, { width: `${pct}%` }]} />
       </View>
       <Text variant="small" color="textMuted">
         {paidCount.toLocaleString()} of {dues.members.toLocaleString()} members{receipt ? ', including you' : ''}. Names are never shown — only the count.

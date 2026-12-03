@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#FF5A1F',
+    shadowColor: '#067C35',
     shadowOpacity: 0.45,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     height: 48,
     paddingHorizontal: 20,
     borderRadius: radius.pill,
-    backgroundColor: '#C8F542',
+    backgroundColor: '#F2C230',
     marginTop: 8,
   },
 });

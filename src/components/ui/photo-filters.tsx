@@ -24,8 +24,8 @@ export const PHOTO_FILTERS: PhotoFilter[] = [
     name: 'Golden hour',
     note: 'Warm, like 6pm by the lake',
     layers: [
-      { gradient: ['#FFB547', '#FF5A1F'], blend: 'soft-light', opacity: 0.55 },
-      { color: '#FFB547', blend: 'multiply', opacity: 0.12 },
+      { gradient: ['#E8B923', '#067C35'], blend: 'soft-light', opacity: 0.55 },
+      { color: '#E8B923', blend: 'multiply', opacity: 0.12 },
     ],
   },
   {
@@ -78,14 +78,14 @@ export const PHOTO_FILTERS: PhotoFilter[] = [
     ],
     vignette: 0.35,
   },
-  { id: 'ember', name: 'Ember', note: 'Campus Hub glow', layers: [{ gradient: ['#FFB547', '#FF5A1F', '#E0245E'], blend: 'soft-light', opacity: 0.65 }] },
+  { id: 'ember', name: 'Ember', note: 'Campus Hub glow', layers: [{ gradient: ['#E8B923', '#067C35', '#2E1F73'], blend: 'soft-light', opacity: 0.65 }] },
   {
     id: 'midnight',
     name: 'Midnight',
     note: 'Party-night purple',
     layers: [
       { color: '#2B1055', blend: 'color', opacity: 0.25 },
-      { gradient: ['#7F00FF', '#E0245E'], blend: 'soft-light', opacity: 0.4 },
+      { gradient: ['#192F59', '#2E1F73'], blend: 'soft-light', opacity: 0.4 },
       { color: '#000000', blend: 'soft-light', opacity: 0.2 },
     ],
     vignette: 0.3,

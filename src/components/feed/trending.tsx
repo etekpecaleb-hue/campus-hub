@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#C8F542',
+    backgroundColor: '#F2C230',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,

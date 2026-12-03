@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { ByCaChi } from '@/components/brand/cachi';
 import { CodeInput } from '@/components/onboarding/code-input';
 import { BrandPanel } from '@/components/onboarding/frame';
@@ -269,10 +270,7 @@ export default function LoginScreen() {
       contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: Math.max(insets.bottom, 24), gap: 20 }}
       keyboardShouldPersistTaps="handled">
       <View style={styles.inline}>
-        <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
-          <Icon name="planet" size={18} tint="#fff" />
-        </LinearGradient>
-        <Text style={{ fontFamily: fonts.display, fontSize: 19, color: t.text }}>campus hub</Text>
+        <ChapterLogo size={34} title={19} />
       </View>
       {form}
     </ScrollView>

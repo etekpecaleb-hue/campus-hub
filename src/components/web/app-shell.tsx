@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { THEME_ICON, THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
@@ -16,7 +17,7 @@ import { PulseDot } from '@/components/ui/pulse-dot';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { campus, placeById, spotById } from '@/data/campus';
+import { placeById, spotById } from '@/data/campus';
 import { mySpaces } from '@/data/social';
 import { myCourses } from '@/data/staff';
 import { useAccount } from '@/hooks/use-account';
@@ -30,7 +31,7 @@ import { useProfile } from '@/store/profile';
 import { useGuest, useSession, useStaffMode } from '@/store/session';
 import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { useStaff } from '@/store/staff';
-import { brandGlow, fonts, gradients, radius } from '@/theme/tokens';
+import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 type NavItem = {
@@ -154,17 +155,7 @@ function Sidebar() {
       <ScrollView contentContainerStyle={[styles.sideScroll, !expanded && { alignItems: 'center' }]} showsVerticalScrollIndicator={false}>
         <View style={[styles.brandRow, !expanded && { flexDirection: 'column', gap: 10 }]}>
           <Tap onPress={() => router.navigate(account.home)} scaleTo={0.98} style={styles.brand} accessibilityLabel="Campus Hub home">
-            <LinearGradient colors={[...gradients.ember]} style={styles.logo}>
-              <Icon name="planet" size={22} tint="#fff" />
-            </LinearGradient>
-            {expanded && (
-              <View>
-                <Text style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 22, color: t.text }}>campus hub</Text>
-                <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-                  {campus.name}
-                </Text>
-              </View>
-            )}
+            <ChapterLogo size={44} title={20} iconOnly={!expanded} />
           </Tap>
           {toggle}
         </View>

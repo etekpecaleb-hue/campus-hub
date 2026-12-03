@@ -45,7 +45,7 @@ export function JoinPage({ eyebrow, title, subtitle, photo, aside, children }: P
         </View>
       )}
       <View style={styles.bannerBody}>
-        <Text variant="caption" style={{ color: '#FFB547' }}>
+        <Text variant="caption" style={{ color: '#E8B923' }}>
           {eyebrow}
         </Text>
         <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 40 : 30, lineHeight: isDesktop ? 44 : 34, color: '#fff' }}>{title}</Text>

@@ -100,7 +100,7 @@ export function StatusTicks({ status, color }: { status?: Message['status']; col
   if (!status) return null;
   if (status === 'pending') return <Icon name="time-outline" size={13} tint={color ?? t.textFaint} />;
   if (status === 'sent') return <Icon name="checkmark" size={15} tint={color ?? t.textFaint} />;
-  return <Icon name="checkmark-done" size={15} tint={status === 'read' ? (color ? '#C8F542' : t.primary) : (color ?? t.textFaint)} />;
+  return <Icon name="checkmark-done" size={15} tint={status === 'read' ? (color ? '#F2C230' : t.primary) : (color ?? t.textFaint)} />;
 }
 
 function ChatRow({ chat, selected, archivedTag, onPress, onMenu }: { chat: Chat; selected?: boolean; archivedTag?: boolean; onPress: () => void; onMenu: () => void }) {

@@ -116,7 +116,7 @@ function Featured({ item: { event, timing }, wide }: { item: TimedEvent; wide?: 
       <Stripes color="rgba(255,255,255,0.04)" />
       <View style={styles.featuredTop}>
         <View style={styles.pill}>
-          <Icon name="flame" size={13} tint="#FFB547" />
+          <Icon name="flame" size={13} tint="#E8B923" />
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 0.6, color: '#fff' }}>FEATURED</Text>
         </View>
       </View>

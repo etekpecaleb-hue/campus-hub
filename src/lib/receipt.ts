@@ -20,7 +20,7 @@ export function duesReceiptHtml({ dues, community, receipt, payer, method }: { d
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(receipt.receipt)}</title><style>
 body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0D0C1D;margin:40px}
-.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #FF5A1F;padding-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #067C35;padding-bottom:12px}
 h1{font-size:26px;margin:0}.muted{color:#6B6880}p{line-height:1.5}
 table{width:100%;border-collapse:collapse;margin-top:24px}td{padding:10px 0;border-bottom:1px solid #EEE}td:last-child{text-align:right}
 .total td{font-weight:700;font-size:18px;border-bottom:none}

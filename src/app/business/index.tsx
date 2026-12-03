@@ -84,8 +84,8 @@ export default function BusinessOverview() {
             </View>
             <View style={styles.liveRow}>
               {([
-                ['New', counts.new, '#C8F542'],
-                ['Preparing', counts.preparing, '#FFB547'],
+                ['New', counts.new, '#F2C230'],
+                ['Preparing', counts.preparing, '#E8B923'],
                 ['Ready', counts.ready, '#FF8A5B'],
               ] as const).map(([label, n, color]) => (
                 <Tap key={label} scaleTo={0.97} onPress={() => router.navigate('/business/orders')} style={styles.liveStat}>

@@ -65,7 +65,7 @@ export function ToastHost() {
                 accessibilityRole="button"
                 accessibilityLabel={current.action.label}
                 style={styles.action}>
-                <Text variant="smallStrong" style={{ color: '#C8F542' }}>
+                <Text variant="smallStrong" style={{ color: '#F2C230' }}>
                   {current.action.label}
                 </Text>
               </Tap>

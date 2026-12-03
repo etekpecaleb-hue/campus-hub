@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   hero: { borderRadius: radius.xxl, padding: 22, overflow: 'hidden', minHeight: 260, justifyContent: 'center' },
   glow: { position: 'absolute', borderRadius: 999 },
   heroBooks: { position: 'absolute', right: 48, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: '#C8F542', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: '#F2C230', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.pill, paddingHorizontal: 16, marginTop: 6 },
   searchInput: { flex: 1, height: '100%', fontFamily: fonts.medium, fontSize: 15, outlineWidth: 0 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

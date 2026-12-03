@@ -5,15 +5,16 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { Icon } from '@/components/ui/icon';
 import { Photo } from '@/components/ui/photo';
-import { Stripes } from '@/components/ui/stripes';
+import { GoldEdge, Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { campus } from '@/data/campus';
 import { photos } from '@/data/photos';
 import { useLayout } from '@/hooks/use-layout';
-import { brandGlow, fonts, gradients, inkGlow, palette, radius } from '@/theme/tokens';
+import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const STEPS = 5;
@@ -25,11 +26,9 @@ export function BrandPanel({ compact }: { compact?: boolean }) {
       <View style={[styles.glow, { backgroundColor: palette.ember, width: 520, height: 520, right: -200, top: -200, opacity: 0.45 }]} />
       <View style={[styles.glow, { backgroundColor: palette.raspberry, width: 320, height: 320, left: -120, bottom: -140, opacity: 0.3 }]} />
       <Stripes color="rgba(255,255,255,0.04)" />
+      <GoldEdge />
       <View style={styles.logoRow}>
-        <LinearGradient colors={[...gradients.ember]} style={styles.logo}>
-          <Icon name="planet" size={22} tint="#fff" />
-        </LinearGradient>
-        <Text style={{ fontFamily: fonts.display, fontSize: 22, color: '#fff' }}>campus hub</Text>
+        <ChapterLogo size={44} title={22} onDark />
       </View>
 
       {compact ? (

@@ -67,9 +67,9 @@ export function Glass({ variant = 'chrome', bare, style, children, ...rest }: Gl
 
 /** Where each soft glow sits (fractions of the screen) and how strong it is per theme. Gold turns muddy on dark, so it fades there. */
 const GLOWS = [
-  { color: palette.ember, cx: '8%', cy: '0%', r: '75%', light: 0.22, dark: 0.26 },
-  { color: palette.raspberry, cx: '100%', cy: '38%', r: '55%', light: 0.14, dark: 0.2 },
-  { color: '#FFB547', cx: '25%', cy: '100%', r: '65%', light: 0.18, dark: 0.07 },
+  { color: palette.ember, cx: '8%', cy: '0%', r: '75%', light: 0.15, dark: 0.24 },
+  { color: palette.raspberry, cx: '100%', cy: '38%', r: '55%', light: 0.1, dark: 0.3 },
+  { color: '#E8B923', cx: '25%', cy: '100%', r: '65%', light: 0.14, dark: 0.06 },
 ] as const;
 
 /**

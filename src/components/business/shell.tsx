@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  bizPill: { alignSelf: 'flex-start', backgroundColor: '#C8F542', borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 1, marginTop: 3 },
+  bizPill: { alignSelf: 'flex-start', backgroundColor: '#F2C230', borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 1, marginTop: 3 },
   collapse: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
   navItem: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 46, paddingHorizontal: 14, borderRadius: radius.lg },
   navRail: { justifyContent: 'center', paddingHorizontal: 0, width: 52, alignSelf: 'center' },
