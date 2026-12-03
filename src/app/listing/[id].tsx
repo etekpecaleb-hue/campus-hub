@@ -27,7 +27,6 @@ import { listingLink } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { useListing, useListings } from '@/store/listings';
 import type { PaymentMethod } from '@/store/orders';
-import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -58,7 +57,6 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
-  const plan = useSettings((s) => s.plan);
   const saved = useListings((s) => !!s.saved[l.id]);
   const reservation = useListings((s) => s.reserved[l.id]);
   const all = useListings((s) => s.items);
@@ -75,7 +73,7 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
 
   const seller = sellerOf(l.sellerId);
   const mine = l.sellerId === 'me';
-  const q = buyerFee(l.price, plan);
+  const q = buyerFee(l.price);
   const more = all.filter((x) => x.id !== l.id && !x.sold && x.category === l.category).slice(0, 4);
   const others = more.length ? more : all.filter((x) => x.id !== l.id && !x.sold).slice(0, 4);
 
@@ -270,8 +268,8 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
             <Text variant="bodyStrong">{naira(l.price)}</Text>
           </View>
           <View style={styles.between}>
-            <Text color="textMuted">Service fee{q.feeWaived ? ` · ${PLAN_LABEL[plan]}` : ''}</Text>
-            <Text variant="bodyStrong">{q.feeWaived ? 'Free' : naira(q.fee)}</Text>
+            <Text color="textMuted">Service fee</Text>
+            <Text variant="bodyStrong">{naira(q.fee)}</Text>
           </View>
           <Divider />
           <View style={styles.between}>

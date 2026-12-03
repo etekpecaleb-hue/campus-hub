@@ -1,5 +1,4 @@
 import { CONTACT_EMAIL, LegalPage, LegalSection, P } from '@/components/web/legal-page';
-import { MAX_FREE_DELIVERIES } from '@/lib/pricing';
 
 export default function TermsScreen() {
   return (
@@ -18,8 +17,7 @@ export default function TermsScreen() {
       <LegalSection title="Orders and payments">
         <P bullet>Prices include the service fee shown at checkout, before you pay.</P>
         <P bullet>Each order comes from one store and travels in one sealed bag with one runner.</P>
-        <P bullet>Payments are processed by Paystack. Hub Plus and Hub Max renew monthly or by semester until you cancel; cancelling stops the next renewal.</P>
-        <P bullet>Hub Max includes up to {MAX_FREE_DELIVERIES} free deliveries a month.</P>
+        <P bullet>Payments are processed by Paystack. There are no student subscriptions: the library, study tools and Data Saver come with the university agreement.</P>
       </LegalSection>
 
       <LegalSection title="Deliveries and refunds">

@@ -47,7 +47,7 @@ function routeFor(target: LinkTarget): Href | null {
       return `/event/${target.id}`;
     case 'post': {
       const isClip = !!clipById(target.id) || useFeed.getState().myClips.some((c) => c.id === target.id);
-      return isClip ? { pathname: '/clips', params: { start: target.id } } : '/feed';
+      return isClip ? { pathname: '/trends', params: { start: target.id } } : '/feed';
     }
     case 'profile':
       return `/chat/${useChats.getState().openDm(target.id)}`;
@@ -119,7 +119,7 @@ function useLinkPreview(url: string): Preview | null {
     }
     case 'post': {
       const clip = clipById(target.id) ?? myClips.find((c) => c.id === target.id);
-      if (clip) return { tag: `Clip · ${personName(clip.authorId)}`, title: snippet(clip.caption, 70), subtitle: `${compact(clip.views)} views`, photo: clip.poster, emoji: '🎬', cta: 'Watch in Clips' };
+      if (clip) return { tag: `Trends · ${personName(clip.authorId)}`, title: snippet(clip.caption, 70), subtitle: `${compact(clip.views)} views`, photo: clip.poster, emoji: '🎬', cta: 'Watch in Trends' };
       const post = posts.find((p) => p.id === target.id) ?? myPosts.find((p) => p.id === target.id);
       return post ? { tag: `Post · ${personName(post.authorId)}`, title: snippet(post.text, 70), photo: post.media?.photos[0], emoji: '📝', cta: 'Open the feed' } : null;
     }

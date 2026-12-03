@@ -15,8 +15,8 @@ type Lock = { icon: IconName; title: string; body: string; studentsOnly: boolean
 
 const LOCKS: { match: (path: string) => boolean; lock: Lock }[] = [
   {
-    match: (p) => p.startsWith('/feed') || p.startsWith('/clips'),
-    lock: { icon: 'flame', title: 'The campus feed is for students', body: 'Posts, stories and Clips come from verified RSU students and official accounts. Join to see them and post your own.', studentsOnly: true },
+    match: (p) => p.startsWith('/feed') || p.startsWith('/trends'),
+    lock: { icon: 'flame', title: 'The campus feed is for students', body: 'Posts, stories and Trends come from verified RSU students and official accounts. Join to see them and post your own.', studentsOnly: true },
   },
   {
     match: (p) => p.startsWith('/chat') || p.startsWith('/community') || p.startsWith('/hub'),
@@ -39,7 +39,7 @@ const LOCKS: { match: (path: string) => boolean; lock: Lock }[] = [
     lock: { icon: 'ticket', title: 'Tickets need an account', body: 'Your tickets live in your account, which is also how you’re refunded if an event is cancelled.', studentsOnly: false },
   },
   {
-    match: (p) => p.startsWith('/notifications') || p.startsWith('/search'),
+    match: (p) => p.startsWith('/notifications') || p.startsWith('/search') || p.startsWith('/announcements'),
     lock: { icon: 'person-circle', title: 'That needs an account', body: 'Search and alerts cover chats, people and posts, which are only for verified students.', studentsOnly: true },
   },
 ];

@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 
-import { FREE_DOWNLOADS_PER_MONTH, type DocType } from '@/data/library';
-import { useSettings } from '@/store/settings';
+import type { DocType } from '@/data/library';
 
 /** Something you shared — a file or scanned pages — waiting for your class rep or department to check it. */
 export type Upload = {
@@ -23,7 +22,7 @@ type LibraryState = {
   /** Reading progress 0–1 per document. */
   progress: Record<string, number>;
   downloadsThisMonth: number;
-  /** Returns false when the Free plan's monthly quota is used up. */
+  /** Saves a document for offline reading (no limit: library access comes with the university agreement). */
   download: (docId: string) => boolean;
   remove: (docId: string) => void;
   /** Undo for remove: puts a download back without counting it against the month. */
@@ -45,8 +44,6 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   download: (docId) => {
     const { downloaded, downloadsThisMonth } = get();
     if (downloaded[docId]) return true;
-    const plan = useSettings.getState().plan;
-    if (plan === 'free' && downloadsThisMonth >= FREE_DOWNLOADS_PER_MONTH) return false;
     set({ downloaded: { ...downloaded, [docId]: true }, downloadsThisMonth: downloadsThisMonth + 1 });
     return true;
   },

@@ -16,7 +16,6 @@ import { Divider, Header, Screen } from '@/components/ui/layout';
 import { Segmented } from '@/components/ui/segmented';
 import { Stepper } from '@/components/ui/stepper';
 import { Tap } from '@/components/ui/tap';
-import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { placeById, spotById } from '@/data/campus';
 import { isEdible } from '@/data/runners';
@@ -27,13 +26,12 @@ import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
-import { MAX_FREE_DELIVERIES, PLUS_DELIVERY_DISCOUNT, quote } from '@/lib/pricing';
+import { quote } from '@/lib/pricing';
 import { walkLabel, walkRoute } from '@/lib/walk';
 import { useCart, useCartDetails, useCarts } from '@/store/cart';
 import { useOps } from '@/store/ops';
 import { useOrders, type PaymentMethod, type RunnerChoice } from '@/store/orders';
 import { usePayments } from '@/store/payments';
-import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -49,12 +47,9 @@ export default function CheckoutScreen() {
   const decrement = useCart((s) => s.decrement);
   const clear = useCart((s) => s.clear);
   const place = useOrders((s) => s.place);
-  const studentPlan = useSettings((s) => s.plan);
-  // Lecturers and staff (staff portal) order to their office and pay the standard fees: student plans don't apply.
+  // Lecturers and staff (staff portal) order to their office; everyone pays the same fees.
   const account = useAccount();
   const staff = account.role === 'staff';
-  const plan = staff ? ('free' as const) : studentPlan;
-  const maxUsed = useSettings((s) => s.maxDeliveriesUsed);
   const statusOf = useOpenNow();
   const live = vendor ? statusOf(vendor) : undefined;
 
@@ -107,10 +102,7 @@ export default function CheckoutScreen() {
     );
   }
 
-  const maxFreeLeft = staff ? 0 : Math.max(0, MAX_FREE_DELIVERIES - maxUsed);
-  const q = quote(vendor, subtotal, fulfillment, plan, maxFreeLeft);
-  const plusQuote = quote(vendor, subtotal, fulfillment, 'plus');
-  const plusSaving = q.total - plusQuote.total;
+  const q = quote(vendor, subtotal, fulfillment);
   const slots = live?.open ? ['ASAP', smartSlot, '2:30 PM', '4:00 PM'] : [`When they open · ${live?.opensAt}`, smartSlot, '6:00 PM'];
 
   const pay = () => {
@@ -126,7 +118,6 @@ export default function CheckoutScreen() {
         quote: q,
         runnerChoice: fulfillment === 'delivery' ? runnerChoice : undefined,
       });
-      if (q.maxFreeDelivery) useSettings.getState().spendMaxDelivery();
       setStage('success');
       setTimeout(() => {
         clear(vendor.id);
@@ -317,29 +308,6 @@ export default function CheckoutScreen() {
     </Section>
   );
 
-  const upsell =
-    plan === 'free' && plusSaving > 0 && !staff ? (
-      <Tap
-        scaleTo={0.98}
-        onPress={() => {
-          useSettings.getState().setPlan('plus');
-          toast('Hub Plus activated (prototype)', '⚡');
-        }}
-        style={[styles.upsell, { backgroundColor: t.inverse }]}>
-        <View style={[styles.payIcon, { backgroundColor: t.accent }]}>
-          <Icon name="flash" size={20} tint={t.onAccent} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" style={{ color: t.onInverse }}>
-            Save {naira(plusSaving)} on this order
-          </Text>
-          <Text variant="small" style={{ color: t.onInverse, opacity: 0.7 }}>
-            Hub Plus · ₦800/month · tap to try it
-          </Text>
-        </View>
-        <Icon name="chevron-forward" size={18} tint={t.onInverse} />
-      </Tap>
-    ) : null;
 
   const summary = (
     <Card style={{ gap: 10 }}>
@@ -349,28 +317,10 @@ export default function CheckoutScreen() {
           label="Delivery"
           value={q.delivery === 0 ? 'Free' : naira(q.delivery)}
           struck={q.delivery < q.deliveryBase ? naira(q.deliveryBase) : undefined}
-          hint={
-            q.promoFreeDelivery
-              ? 'Vendor promo'
-              : q.maxFreeDelivery
-                ? `Max · free ${maxUsed + 1} of ${MAX_FREE_DELIVERIES}`
-                : q.delivery < q.deliveryBase
-                  ? PLAN_LABEL[plan]
-                  : undefined
-          }
+          hint={q.promoFreeDelivery ? 'Vendor promo' : undefined}
         />
       )}
-      {fulfillment === 'delivery' && plan === 'max' && !q.promoFreeDelivery && !q.maxFreeDelivery && (
-        <Text variant="small" color="textMuted">
-          You’ve used all {MAX_FREE_DELIVERIES} free deliveries this month, so you get {naira(PLUS_DELIVERY_DISCOUNT)} off instead. They reset on the 1st.
-        </Text>
-      )}
-      <SummaryRow
-        label="Service fee"
-        value={q.serviceWaived ? 'Free' : naira(q.service)}
-        struck={q.serviceWaived ? naira(q.service) : undefined}
-        hint={q.serviceWaived ? PLAN_LABEL[plan] : undefined}
-      />
+      <SummaryRow label="Service fee" value={naira(q.service)} />
       <Divider />
       <View style={styles.summaryRow}>
         <Text variant="h3">Total</Text>
@@ -443,7 +393,6 @@ export default function CheckoutScreen() {
               </View>
               {cartSwitcher}
               {itemsCard}
-              {upsell}
               {summary}
               {payButton}
               {escrow}
@@ -465,7 +414,6 @@ export default function CheckoutScreen() {
         {whenSection}
         {noteSection}
         {paySection}
-        {upsell}
         {summary}
         {escrow}
       </ScrollView>
@@ -535,7 +483,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   payIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  upsell: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.xl },
   summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 12 },

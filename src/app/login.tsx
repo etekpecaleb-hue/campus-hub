@@ -52,6 +52,20 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     detail: 'Lecturers and university staff: order to your office, post to your classes',
     join: { label: 'New staff member? Request a staff account', href: '/join/staff' },
   },
+  ictc: {
+    label: 'ICTC',
+    icon: 'hardware-chip',
+    title: 'ICTC portal',
+    detail: 'The university’s IT centre: announcements to students and the Campus Hub setup',
+    join: { label: 'ICTC accounts are set up with Campus Hub — back to the website', href: '/welcome' },
+  },
+  sug: {
+    label: 'SUG',
+    icon: 'people',
+    title: 'Students’ Union portal',
+    detail: 'Undergraduate and postgraduate SUG: announcements and union events',
+    join: { label: 'Union accounts are approved by the ICTC — back to the website', href: '/welcome' },
+  },
   ops: {
     label: 'Team',
     icon: 'shield-half',
@@ -60,7 +74,7 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     join: { label: 'Team accounts are created by an admin — back to the website', href: '/welcome' },
   },
 };
-const ORDER: Portal[] = ['student', 'staff', 'vendor', 'runner'];
+const ORDER: Portal[] = ['student', 'staff', 'vendor', 'runner', 'ictc', 'sug'];
 /** Prototype: any six digits work except this one, which shows the wrong-code state. */
 const WRONG_CODE = '000000';
 const DEMO_CODE = '246810';

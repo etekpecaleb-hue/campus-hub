@@ -12,7 +12,7 @@ import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 /**
- * Your photo, top-left on every phone tab: it opens your profile, orders, tickets, plans and settings
+ * Your photo, top-left on every phone tab: it opens your profile, orders, tickets and settings
  * (Library took the profile's place in the tab bar). With `hint`, it says so once.
  */
 export function ProfileButton({ size = 40, hint }: { size?: number; hint?: boolean }) {
@@ -39,7 +39,7 @@ export function ProfileButton({ size = 40, hint }: { size?: number; hint?: boole
               Your profile is here now
             </Text>
             <Text variant="small" style={{ color: t.onInverse, opacity: 0.75, fontSize: 12 }}>
-              Orders, tickets, plans and settings. Library took its spot in the tabs.
+              Orders, tickets and settings. Library took its spot in the tabs.
             </Text>
           </Tap>
           <Tap onPress={seeHint} accessibilityLabel="Dismiss" hitSlop={8}>

@@ -22,11 +22,10 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { Page } from '@/components/web/page';
-import { DOC_TYPES, docs, FREE_DOWNLOADS_PER_MONTH, myCourses, upcomingExams, type DocType } from '@/data/library';
+import { DOC_TYPES, docs, myCourses, upcomingExams, type DocType } from '@/data/library';
 import { useLayout } from '@/hooks/use-layout';
 import { compact } from '@/lib/format';
 import { useLibrary } from '@/store/library';
-import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -243,9 +242,6 @@ export default function LibraryScreen() {
 function Hero({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
   const t = useTheme();
   const { isDesktop } = useLayout();
-  const plan = useSettings((s) => s.plan);
-  const used = useLibrary((s) => s.downloadsThisMonth);
-  const left = Math.max(0, FREE_DOWNLOADS_PER_MONTH - used);
   return (
     <Animated.View entering={FadeInDown.duration(400)}>
       <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, isDesktop && { padding: 32 }]}>
@@ -283,7 +279,7 @@ function Hero({ query, setQuery }: { query: string; setQuery: (q: string) => voi
             />
           </View>
           <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
-            {plan === 'free' ? `📥 ${left} of ${FREE_DOWNLOADS_PER_MONTH} free downloads left this month · Hub Plus = unlimited` : '📥 Unlimited downloads on your plan'}
+            📥 Unlimited downloads, included by the university
           </Text>
         </View>
       </LinearGradient>

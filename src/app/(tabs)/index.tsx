@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
+import { LatestNotice } from '@/components/announcements/latest-notice';
 import { ActiveOrderBanner } from '@/components/active-order-banner';
 import { CampusBanner } from '@/components/campus-banner';
 import { GuestHome } from '@/components/guest/guest-home';
@@ -137,6 +138,8 @@ function HomeMobile() {
           </View>
         )}
 
+        <LatestNotice style={{ paddingHorizontal: 20 }} />
+
         <Animated.View entering={FadeInDown.delay(120).duration(500)} style={{ paddingHorizontal: 20 }}>
           <SmartPreorderCard />
         </Animated.View>
@@ -218,7 +221,6 @@ function HomeDesktop() {
   const { isWide } = useLayout();
   const rail = useRail('home');
   const active = useActiveOrder();
-  const plan = useSettings((s) => s.plan);
   const firstName = useProfile((s) => s.firstName);
   const hostel = placeById(useProfile((s) => s.hostelPlaceId));
   const statusOf = useOpenNow();
@@ -284,7 +286,7 @@ function HomeDesktop() {
     </View>
   );
 
-  const railCards = [<SpacesCard key="spaces" />, <LibraryCard key="library" />, <EventsCard key="events" />, <GuideCard key="guide" />, ...(plan === 'free' ? [<PlusCard key="plus" />] : [])];
+  const railCards = [<LatestNotice key="notice" />, <SpacesCard key="spaces" />, <LibraryCard key="library" />, <EventsCard key="events" />, <GuideCard key="guide" />];
 
   return (
     <Page>
@@ -678,23 +680,6 @@ function EventsStrip() {
         ))}
       </ScrollView>
     </View>
-  );
-}
-
-function PlusCard() {
-  return (
-    <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.railCard, { borderColor: 'transparent' }]}>
-      <View style={[styles.glow, { backgroundColor: palette.ember, width: 200, height: 200, right: -70, top: -90, opacity: 0.45 }]} />
-      <Stripes color="rgba(255,255,255,0.045)" />
-      <Badge label="Hub Plus" tone="accent" icon="flash" />
-      <Text variant="h3" style={{ color: '#fff' }}>
-        Plus pays for itself
-      </Text>
-      <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)' }}>
-        Order 3× a week and you save about ₦1,200 a month in fees — for ₦800.
-      </Text>
-      <Button title="See plans" variant="accent" size="sm" iconRight="arrow-forward" onPress={() => router.push('/plans')} />
-    </LinearGradient>
   );
 }
 

@@ -2,9 +2,10 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 /** `ops` is Campus Hub's own team (the ops console); it isn't listed on the public website. */
-export type Portal = 'student' | 'vendor' | 'runner' | 'staff' | 'ops';
+/** `ictc` and `sug` are the university's own portals (IT centre, students' unions). */
+export type Portal = 'student' | 'vendor' | 'runner' | 'staff' | 'ictc' | 'sug' | 'ops';
 
-export const PORTAL_HOME = { student: '/', vendor: '/business', runner: '/runner', staff: '/staff', ops: '/ops' } as const;
+export const PORTAL_HOME = { student: '/', vendor: '/business', runner: '/runner', staff: '/staff', ictc: '/ictc', sug: '/sug', ops: '/ops' } as const;
 
 /** Who is shopping in the shared app (Market, checkout, orders): a student, or a lecturer or staff member. */
 export type Buyer = 'student' | 'staff';
@@ -30,7 +31,7 @@ const KEY = 'campus-hub-session';
  * across refreshes (localStorage). Phones skip the website, so the student app starts signed in.
  */
 function load(): Saved {
-  const fallback: Saved = { student: Platform.OS !== 'web', vendor: false, runner: false, staff: false, ops: false, as: 'student', guest: false };
+  const fallback: Saved = { student: Platform.OS !== 'web', vendor: false, runner: false, staff: false, ictc: false, sug: false, ops: false, as: 'student', guest: false };
   if (Platform.OS !== 'web') return fallback;
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
@@ -40,10 +41,10 @@ function load(): Saved {
   }
 }
 
-function save({ student, vendor, runner, staff, ops, as, guest }: Saved) {
+function save({ student, vendor, runner, staff, ictc, sug, ops, as, guest }: Saved) {
   if (Platform.OS !== 'web') return;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ student, vendor, runner, staff, ops, as, guest }));
+    window.localStorage.setItem(KEY, JSON.stringify({ student, vendor, runner, staff, ictc, sug, ops, as, guest }));
   } catch {
     // Private mode or storage disabled: the session just won't survive a refresh.
   }

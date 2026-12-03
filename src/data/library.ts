@@ -217,9 +217,6 @@ export const docs: LibraryDoc[] = [
 
 export const docById = (id: string) => docs.find((d) => d.id === id);
 
-/** Free plan download quota per month (Plus & Max are unlimited). */
-export const FREE_DOWNLOADS_PER_MONTH = 5;
-
 /** Mock page content for the reader. */
 export function readerPages(doc: LibraryDoc): { heading: string; lines: string[] }[] {
   if (doc.type === 'Past questions') {

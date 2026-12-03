@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/use-theme';
 
 const UNLOCKS: { icon: IconName; text: string }[] = [
   { icon: 'chatbubbles-outline', text: 'Your class, department and hostel chats, joined for you' },
-  { icon: 'flame-outline', text: 'The campus feed, stories and Clips' },
+  { icon: 'flame-outline', text: 'The campus feed, stories and Trends' },
   { icon: 'bicycle-outline', text: 'Delivery to your hostel or faculty, paid only when it arrives' },
   { icon: 'library-outline', text: 'Past questions and notes for your courses, even offline' },
 ];

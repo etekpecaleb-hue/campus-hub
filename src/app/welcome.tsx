@@ -613,7 +613,7 @@ function Networks() {
   const { isDesktop } = useLayout();
   const items: { icon: IconName; title: string; body: string }[] = [
     { icon: 'cellular', title: 'Works on 3G', body: 'Light pages and compressed photos' },
-    { icon: 'leaf', title: 'Data Saver, free', body: 'For everyone, on every plan' },
+    { icon: 'leaf', title: 'Data Saver, free', body: 'For every student, always' },
     { icon: 'cloud-offline', title: 'Offline tickets', body: 'Open at the gate with no data' },
     { icon: 'keypad', title: 'Pay by USSD', body: 'No internet needed to pay' },
     { icon: 'time', title: 'Network time', body: 'Right even when your phone isn’t' },
@@ -641,7 +641,7 @@ function Networks() {
 }
 
 const QUESTIONS: { q: string; a: string }[] = [
-  { q: 'Is Campus Hub free for students?', a: 'Yes. Ordering, chats, communities, events and the library are free. Hub Plus and Max are optional plans that remove fees.' },
+  { q: 'Is Campus Hub free for students?', a: 'Yes. Ordering, chats, communities, events and the library are free, with no subscriptions. You only pay a small service fee on orders and tickets.' },
   {
     q: 'How do I know nobody opened my food?',
     a: 'Every delivery leaves the kitchen in a bag closed with a numbered, tamper-evident seal. Your runner scans it at pickup and you scan it at the door. If it’s torn or the number doesn’t match, don’t accept it: you’re refunded in full and the runner is paused while we check their trip. Food and drinks only go with Trusted runners — verified students with a track record.',

@@ -5,7 +5,6 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { GuestMe } from '@/components/guest/guest-me';
-import { PlanCard } from '@/components/plans/plan-card';
 import { EditProfileSheet } from '@/components/profile/edit-profile-sheet';
 import { PaymentMethodsSheet } from '@/components/profile/payment-methods-sheet';
 import { PrivacySheet } from '@/components/profile/privacy-sheet';
@@ -23,11 +22,9 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import { Grid } from '@/components/web/grid';
 import { Page } from '@/components/web/page';
 import { placeById } from '@/data/campus';
 import { photos } from '@/data/photos';
-import { PLANS } from '@/data/plans';
 import { me } from '@/data/user';
 import { useLayout } from '@/hooks/use-layout';
 import { describeDrift, formatUtcOffset, SOURCE_LABEL, syncClock, useClock } from '@/lib/clock';
@@ -53,7 +50,6 @@ function MeScreen() {
   const body = (
     <>
       <ProfileHeader />
-      <PlanSection />
       <SettingsSection />
     </>
   );
@@ -145,28 +141,6 @@ function Stat({ value, label, highlight, onPress }: { value: string; label: stri
         {label}
       </Text>
     </Tap>
-  );
-}
-
-function PlanSection() {
-  const plan = useSettings((s) => s.plan);
-  return (
-    <View style={{ gap: 14 }}>
-      <View style={styles.between}>
-        <View style={{ flex: 1 }}>
-          <Text variant="h2">Your plan</Text>
-          <Text variant="small" color="textMuted">
-            Switch anytime — prices in naira, billed monthly or by semester.
-          </Text>
-        </View>
-        <Button title="Compare plans" size="sm" variant="secondary" iconRight="arrow-forward" onPress={() => router.push('/plans')} />
-      </View>
-      <Grid minItemWidth={260} maxColumns={3} gap={16}>
-        {PLANS.map((p) => (
-          <PlanCard key={p.key} plan={p} billing="monthly" current={p.key === plan} onChoose={() => router.push({ pathname: '/plans', params: { choose: p.key } })} />
-        ))}
-      </Grid>
-    </View>
   );
 }
 

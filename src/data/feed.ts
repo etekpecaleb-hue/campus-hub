@@ -49,7 +49,7 @@ export type Post = {
     more?: number;
     /** The camera filter the author picked. */
     filter?: FilterId;
-    /** Videos open in Clips at this clip. */
+    /** Videos open in Trends at this clip. */
     clipId?: string;
   };
   poll?: { question?: string; options: { label: string; votes: number }[]; endsIn: string };

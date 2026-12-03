@@ -460,11 +460,11 @@ function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: 
           <>
             <LinearGradient colors={['transparent', 'rgba(13,12,29,0.65)']} style={StyleSheet.absoluteFill} />
             <View style={styles.playWrap}>
-              {/* Videos play in Clips, full screen. */}
+              {/* Videos play in Trends, full screen. */}
               <Tap
-                onPress={() => router.push({ pathname: '/clips', params: media.clipId ? { start: media.clipId } : {} })}
+                onPress={() => router.push({ pathname: '/trends', params: media.clipId ? { start: media.clipId } : {} })}
                 accessibilityRole="button"
-                accessibilityLabel="Play in Clips"
+                accessibilityLabel="Play in Trends"
                 style={styles.play}>
                 <Icon name="play" size={30} tint="#fff" />
               </Tap>

@@ -179,7 +179,7 @@ export default function FeedScreen() {
                 <Text variant="display">Campus feed</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Chip label="Clips" icon="film-outline" onPress={() => router.push('/clips')} />
+                <Chip label="Trends" icon="film-outline" onPress={() => router.push('/trends')} />
                 <Chip label="Saved" icon={savedOnly ? 'bookmark' : 'bookmark-outline'} selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
                 <Badge label="Live" tone="accent" icon="radio" />
               </View>
@@ -207,12 +207,12 @@ export default function FeedScreen() {
     <Screen>
       <View style={styles.mobileHead}>
         <ProfileButton />
-        {/* Posts | Clips: the short-video feed opens full screen. */}
+        {/* Posts | Trends: the short-video feed opens full screen. */}
         <View style={styles.switch}>
           <Text variant="h2">Posts</Text>
-          <Tap onPress={() => router.push('/clips')} accessibilityRole="button" accessibilityLabel="Clips" hitSlop={8}>
+          <Tap onPress={() => router.push('/trends')} accessibilityRole="button" accessibilityLabel="Trends" hitSlop={8}>
             <Text variant="h2" color="textFaint">
-              Clips
+              Trends
             </Text>
           </Tap>
         </View>

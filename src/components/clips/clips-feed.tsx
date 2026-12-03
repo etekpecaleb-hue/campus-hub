@@ -56,7 +56,7 @@ const SIDE_W = 380;
 const backToFeed = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
 
 /**
- * Clips: short campus videos, one per screen, laid out like TikTok — slim tabs on top, the actions
+ * Trends: short campus videos, one per screen, laid out like TikTok — slim tabs on top, the actions
  * in a column, who and what in the corner. Swipe up for the next; only the clip on screen plays
  * (its neighbours load ahead). Comments never cover the video: they sit beside it on wide screens,
  * and on phones the video shrinks into the space above them. Data Saver stops autoplay.
@@ -159,7 +159,7 @@ export function ClipsFeed({ start }: { start?: string }) {
               <View style={[styles.empty, { height: pageH }]}>
                 <Text style={{ fontSize: 40 }}>🎬</Text>
                 <Text variant="title" style={{ color: '#fff' }}>
-                  No clips here yet
+                  No videos here yet
                 </Text>
                 <Text variant="small" style={{ color: 'rgba(255,255,255,0.7)' }}>
                   Be the first — tap + to post one.
@@ -327,7 +327,7 @@ function ClipPage({
     ...(clip.authorId === 'me'
       ? []
       : [
-          { icon: 'eye-off-outline' as IconName, label: 'Not interested', detail: 'You’ll see fewer clips like this', onPress: () => hide(clip.id, 'not-interested') },
+          { icon: 'eye-off-outline' as IconName, label: 'Not interested', detail: 'You’ll see fewer videos like this', onPress: () => hide(clip.id, 'not-interested') },
           { icon: 'flag-outline' as IconName, label: 'Report', danger: true, onPress: () => setTimeout(() => setSheet('report'), 250) },
         ]),
   ];

@@ -3,7 +3,6 @@ import type { CampusEvent } from '@/data/events';
 import { useClock, zonedDate } from '@/lib/clock';
 import { fmtTime } from '@/lib/hours';
 import { buyerFee, type BuyerFee } from '@/lib/pricing';
-import type { Plan } from '@/store/settings';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -93,6 +92,6 @@ export const MAX_TICKETS_PER_ORDER = 4;
  * Same buyer fee as the marketplace (and the same Plus/Max waivers). Free tickets are always free.
  * Organisers pay the 6% commission out of their payout, never the student.
  */
-export function quoteTickets(price: number, qty: number, plan: Plan): BuyerFee {
-  return buyerFee(price * qty, plan);
+export function quoteTickets(price: number, qty: number): BuyerFee {
+  return buyerFee(price * qty);
 }

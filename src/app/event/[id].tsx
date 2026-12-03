@@ -35,7 +35,6 @@ import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
 import { usePayments } from '@/store/payments';
 import { useGuest } from '@/store/session';
-import { PLAN_LABEL, useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -61,7 +60,6 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
-  const plan = useSettings((s) => s.plan);
   const guest = useGuest();
   const tickets = useEvents((s) => s.tickets);
   const interested = useEvents((s) => !!s.interested[event.id]);
@@ -78,7 +76,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
   const mine = tickets.filter((tk) => tk.eventId === event.id);
   const tier = event.tiers.find((x) => x.id === tierId) ?? event.tiers[0];
   const maxQty = Math.min(MAX_TICKETS_PER_ORDER, tier.left ?? MAX_TICKETS_PER_ORDER);
-  const q = quoteTickets(tier.price, qty, plan);
+  const q = quoteTickets(tier.price, qty);
   const host = people[event.hostId];
   const community = event.communityId ? communityById(event.communityId) : undefined;
   const spotsLeft = event.capacity - event.going;
@@ -281,7 +279,7 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
           <PaymentPicker value={payment} onChange={setPayment} />
           <Card style={{ gap: 8 }}>
             <Row label={`${qty} × ${tier.name}`} value={naira(q.subtotal)} />
-            <Row label="Booking fee" value={q.feeWaived ? 'Free' : naira(q.fee)} hint={q.feeWaived ? PLAN_LABEL[plan] : undefined} struck={q.feeWaived ? naira(q.fee) : undefined} />
+            <Row label="Booking fee" value={naira(q.fee)} />
             <Divider />
             <View style={styles.between}>
               <Text variant="h3">Total</Text>

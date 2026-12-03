@@ -17,12 +17,11 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Page } from '@/components/web/page';
-import { docById, docs, FREE_DOWNLOADS_PER_MONTH, readerPages } from '@/data/library';
+import { docById, docs, readerPages } from '@/data/library';
 import { useLayout } from '@/hooks/use-layout';
 import { compact } from '@/lib/format';
 import { useChats } from '@/store/chats';
 import { useLibrary } from '@/store/library';
-import { useSettings } from '@/store/settings';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -51,11 +50,8 @@ export default function DocScreen() {
 
   const onDownload = () => {
     if (downloaded) return toast('Already on your phone — read it anytime, no data needed', '✅');
-    const ok = download(doc.id);
-    toast(
-      ok ? `Downloaded ${doc.sizeMB} MB — available offline` : `You’ve used your ${FREE_DOWNLOADS_PER_MONTH} free downloads this month. Hub Plus = unlimited.`,
-      ok ? '📥' : '⚡',
-    );
+    download(doc.id);
+    toast(`Downloaded ${doc.sizeMB} MB — available offline`, '📥');
   };
 
   const info = (
@@ -216,12 +212,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** AI study help is a Hub Max perk — locked preview on other plans. */
+/** AI study help: open to every verified student under the university agreement. */
 function StudyAssistant({ title }: { title: string }) {
-  const plan = useSettings((s) => s.plan);
-  const setPlan = useSettings((s) => s.setPlan);
   const [mode, setMode] = useState<'summary' | 'quiz' | null>(null);
-  const unlocked = plan === 'max';
 
   return (
     <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.ai}>
@@ -229,17 +222,16 @@ function StudyAssistant({ title }: { title: string }) {
       <Stripes color="rgba(255,255,255,0.045)" />
       <View style={styles.inline}>
         <Badge label="AI study assistant" tone="accent" icon="sparkles" />
-        {!unlocked && <Badge label="Hub Max" tone="inverse" icon="lock-closed" />}
       </View>
       <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: '#fff' }}>Study smarter with this file</Text>
       <Text variant="small" style={{ color: 'rgba(255,255,255,0.8)' }}>
         Summaries, practice quizzes and step-by-step explanations based on “{title}”.
       </Text>
       <View style={[styles.inline, { flexWrap: 'wrap' }]}>
-        <Chip label="Summarise" icon="list" selected={mode === 'summary'} onPress={() => (unlocked ? setMode('summary') : toast('AI study help comes with Hub Max', '✨'))} />
-        <Chip label="Quiz me" icon="help-circle" selected={mode === 'quiz'} onPress={() => (unlocked ? setMode('quiz') : toast('AI study help comes with Hub Max', '✨'))} />
+        <Chip label="Summarise" icon="list" selected={mode === 'summary'} onPress={() => setMode('summary')} />
+        <Chip label="Quiz me" icon="help-circle" selected={mode === 'quiz'} onPress={() => setMode('quiz')} />
       </View>
-      {unlocked && mode === 'summary' && (
+      {mode === 'summary' && (
         <Animated.View entering={FadeIn} style={styles.aiOut}>
           {['CPU scheduling sums appear every year — practise FCFS, SJF and Round Robin.', 'Learn the 4 deadlock conditions by heart; Banker’s algorithm is usually 10+ marks.', 'Paging + TLB questions favour short definitions with a diagram.'].map((l) => (
             <Text key={l} variant="small" style={{ color: '#fff' }}>
@@ -248,7 +240,7 @@ function StudyAssistant({ title }: { title: string }) {
           ))}
         </Animated.View>
       )}
-      {unlocked && mode === 'quiz' && (
+      {mode === 'quiz' && (
         <Animated.View entering={FadeIn} style={styles.aiOut}>
           <Text variant="smallStrong" style={{ color: '#fff' }}>
             Q1. Which scheduling algorithm can cause starvation?
@@ -261,18 +253,6 @@ function StudyAssistant({ title }: { title: string }) {
             </Tap>
           ))}
         </Animated.View>
-      )}
-      {!unlocked && (
-        <Button
-          title="Try Hub Max"
-          variant="accent"
-          size="sm"
-          iconRight="arrow-forward"
-          onPress={() => {
-            setPlan('max');
-            toast('Hub Max activated (prototype)', '👑');
-          }}
-        />
       )}
     </LinearGradient>
   );

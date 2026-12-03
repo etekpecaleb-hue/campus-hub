@@ -20,16 +20,17 @@ import { Text } from '@/components/ui/text';
 import { placeById, spotById } from '@/data/campus';
 import { mySpaces } from '@/data/social';
 import { myCourses } from '@/data/staff';
+import { useUnreadAnnouncements } from '@/hooks/use-announcements';
 import { useAccount } from '@/hooks/use-account';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
 import { useCarts } from '@/store/cart';
 import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
-import { useActiveOrder, useOrders } from '@/store/orders';
+import { useActiveOrder } from '@/store/orders';
 import { useProfile } from '@/store/profile';
 import { useGuest, useSession, useStaffMode } from '@/store/session';
-import { PLAN_LABEL, useSettings } from '@/store/settings';
+import { useSettings } from '@/store/settings';
 import { useStaff } from '@/store/staff';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -83,7 +84,7 @@ const GUEST_NAV: NavItem[] = [NAV[0], NAV[2], NAV[5], GUIDE_NAV];
 const GUEST_LOCKED_NAV: NavItem[] = [NAV[1], NAV[3], NAV[4]];
 
 /** Routes that render without the student sidebar and top bar. */
-const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/guide'];
+const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/ictc', '/sug', '/guide'];
 
 const EXPANDED_W = 264;
 const RAIL_W = 84;
@@ -123,8 +124,7 @@ function Sidebar() {
   const { sidebarExpanded: expanded } = useLayout();
   const pathname = usePathname();
   const active = useActiveOrder();
-  const plan = useSettings((s) => s.plan);
-  const saved = useOrders((s) => s.orders.reduce((n, o) => n + o.quote.savings, 0));
+  const notices = useUnreadAnnouncements();
   const account = useAccount();
   const staff = account.role === 'staff';
   const studentToo = useSession((s) => s.student);
@@ -287,25 +287,16 @@ function Sidebar() {
                 </Tap>
               )}
             </View>
-          ) : plan === 'free' ? (
-            <Tap scaleTo={0.98} hoverLift onPress={() => router.navigate('/plans')} style={[styles.planCard, { backgroundColor: t.inverse }]}>
+          ) : (
+            <Tap scaleTo={0.98} hoverLift onPress={() => router.navigate('/announcements')} style={[styles.planCard, { backgroundColor: t.primarySoft }]}>
               <View style={styles.inline}>
-                <Icon name="flash" size={16} tint={t.accent} />
-                <Text variant="smallStrong" style={{ color: t.onInverse }}>
-                  Go Hub Plus
-                </Text>
+                <Icon name="megaphone" size={16} tint={t.primary} />
+                <Text variant="smallStrong">From your school</Text>
               </View>
-              <Text variant="small" style={{ color: t.onInverse, opacity: 0.7, fontSize: 12 }}>
-                No service fees from ₦3k and ₦100 off every delivery. ₦800/month.
+              <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
+                {notices > 0 ? `${notices} new announcement${notices === 1 ? '' : 's'}` : 'Announcements from the university and SUG'}
               </Text>
             </Tap>
-          ) : (
-            <View style={[styles.planCard, { backgroundColor: t.successSoft }]}>
-              <Text variant="smallStrong">You’re on {PLAN_LABEL[plan]} {plan === 'max' ? '👑' : '⚡'}</Text>
-              <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-                Saved {naira(saved)} so far
-              </Text>
-            </View>
           ))}
         <View style={[styles.inline, { gap: 10 }, !expanded && { flexDirection: 'column' }]}>
           <Tap onPress={() => router.navigate(staff ? '/staff' : '/me')} scaleTo={0.98} style={[styles.inline, { flex: expanded ? 1 : undefined }]} accessibilityLabel={guest ? 'Join Campus Hub' : 'Your profile'}>
