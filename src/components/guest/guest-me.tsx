@@ -14,7 +14,7 @@ import { useSession } from '@/store/session';
 import { useTheme } from '@/theme/use-theme';
 
 const WAYS: { icon: IconName; title: string; detail: string; href: Href }[] = [
-  { icon: 'school', title: 'Join as a student', detail: 'Your school email, or matric number and ID card', href: '/onboarding' },
+  { icon: 'school', title: 'Sign up as a student', detail: 'Your school email, or matric number and ID card', href: '/onboarding' },
   { icon: 'briefcase', title: 'Lecturer or staff', detail: 'Order to your office and reach your classes', href: '/join/staff' },
   { icon: 'storefront', title: 'Sell on campus', detail: 'Food spots, printers, stores and services', href: '/join/vendor' },
   { icon: 'bicycle', title: 'Deliver and earn', detail: 'Campus Runners are verified students, paid by Campus Hub', href: '/join/runner' },

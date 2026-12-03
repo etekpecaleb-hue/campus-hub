@@ -77,7 +77,7 @@ export function GuestLock({ lock }: { lock: Lock }) {
             </View>
           )}
           <View style={{ gap: 10, alignSelf: 'stretch' }}>
-            <Button title="Join as a student" variant="brand" size="lg" full iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
+            <Button title="Sign up" variant="brand" size="lg" full iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
             <Button title="Log in" variant="secondary" size="lg" full onPress={() => router.push('/login')} />
           </View>
           <Tap onPress={() => router.push('/join/staff')}>

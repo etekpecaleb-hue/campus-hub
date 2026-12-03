@@ -56,7 +56,7 @@ export function GuestHome() {
         Find your way around, see what’s on and where to eat. Chats, the campus feed and past questions open when you join as a verified student.
       </Text>
       <View style={[styles.inline, { flexWrap: 'wrap', gap: 10 }]}>
-        <Button title="Join as a student" variant="brand" iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
+        <Button title="Sign up" variant="brand" iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
         <Button title="Log in" variant="secondary" onPress={() => router.push('/login')} />
       </View>
     </View>
@@ -130,7 +130,7 @@ export function GuestHome() {
           Only verified RSU students get in — it keeps scammers and outsiders out.
         </Text>
       </View>
-      <Button title="Join as a student" variant="brand" full onPress={() => router.push('/onboarding')} />
+      <Button title="Sign up" variant="brand" full onPress={() => router.push('/onboarding')} />
       <View style={[styles.inline, { flexWrap: 'wrap', gap: 16 }]}>
         {OTHER_WAYS.map((w) => (
           <Tap key={w.label} onPress={() => router.push(w.href)} accessibilityRole="link">

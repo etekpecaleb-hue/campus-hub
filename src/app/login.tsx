@@ -29,7 +29,7 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     icon: 'school',
     title: 'Student portal',
     detail: 'Order food, chat, events, tickets and the library',
-    join: { label: 'New here? Join as a student', href: '/onboarding' },
+    join: { label: 'New here? Sign up', href: '/onboarding' },
   },
   vendor: {
     label: 'Vendor',

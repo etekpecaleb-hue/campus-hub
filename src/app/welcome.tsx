@@ -137,7 +137,7 @@ function Hero() {
             held safely until the order is in your hands.
           </Text>
           <View style={[styles.inline, { flexWrap: 'wrap', gap: 12 }]}>
-            <Button title="Join as a student" variant="brand" size="lg" iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
+            <Button title="Sign up" variant="brand" size="lg" iconRight="arrow-forward" onPress={() => router.push('/onboarding')} />
             <Button title="Log in" variant="secondary" size="lg" onPress={() => router.push({ pathname: '/login', params: { portal: 'student' } })} />
           </View>
           <View style={[styles.inline, { flexWrap: 'wrap', gap: 18 }]}>
@@ -268,7 +268,7 @@ const DOORS: { key: string; portal: Portal; portalName: string; title: string; p
     badge: 'Free',
     icon: 'school',
     points: ['Order food, printing & laundry — track it live', 'Your class, department and hostel groups, already joined', 'Event tickets, dues, past questions and a student market'],
-    cta: 'Join as a student',
+    cta: 'Sign up',
     href: '/onboarding',
   },
   {
@@ -641,7 +641,7 @@ function FinalCta() {
           <Text style={{ fontFamily: fonts.medium, fontSize: 17, color: 'rgba(255,255,255,0.9)' }}>Sign up in two minutes with your phone number and student email.</Text>
         </View>
         <View style={[styles.inline, { flexWrap: 'wrap', gap: 10 }]}>
-          <Button title="Join as a student" variant="inverse" size="lg" onPress={() => router.push('/onboarding')} />
+          <Button title="Sign up" variant="inverse" size="lg" onPress={() => router.push('/onboarding')} />
           <Button title="Log in" variant="secondary" size="lg" onPress={() => router.push('/login')} />
         </View>
       </LinearGradient>

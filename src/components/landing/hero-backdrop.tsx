@@ -80,10 +80,10 @@ export function HeroBackdrop() {
   return (
     <>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {SLIDES.map((s, i) => (i === active || i === prev ? <Layer key={s.src} uri={uri(s.src, width, saver)} visible={i === active} /> : null))}
+        {SLIDES.map((s, i) => (i === active || i === prev ? <Layer key={s.src} uri={uri(s.src, width, saver)} visible={i === active} whole={!isDesktop} /> : null))}
         {/* Darker on the text side (left on desktop, everywhere on phones), so the copy always reads. */}
         <LinearGradient
-          colors={isDesktop ? ['rgba(11,20,48,0.9)', 'rgba(25,47,89,0.5)', 'rgba(42,31,94,0.1)'] : ['rgba(11,20,48,0.82)', 'rgba(25,47,89,0.7)', 'rgba(42,31,94,0.6)']}
+          colors={isDesktop ? ['rgba(11,20,48,0.9)', 'rgba(25,47,89,0.5)', 'rgba(42,31,94,0.1)'] : ['rgba(11,20,48,0.8)', 'rgba(25,47,89,0.55)', 'rgba(42,31,94,0.72)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: isDesktop ? 0.3 : 1 }}
           style={StyleSheet.absoluteFill}
@@ -112,7 +112,11 @@ export function HeroBackdrop() {
   );
 }
 
-function Layer({ uri: source, visible }: { uri: string; visible: boolean }) {
+/**
+ * `whole` (phones): the hero is tall and narrow there, so filling it would crop a wide photo to a
+ * sliver. Instead the whole photo shows at full width, over a blurred copy of itself that fills the rest.
+ */
+function Layer({ uri: source, visible, whole }: { uri: string; visible: boolean; whole?: boolean }) {
   const opacity = useSharedValue(0);
   useEffect(() => {
     opacity.set(withTiming(visible ? 1 : 0, { duration: FADE_MS }));
@@ -120,7 +124,8 @@ function Layer({ uri: source, visible }: { uri: string; visible: boolean }) {
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>
-      <Image source={{ uri: source }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+      <Image source={{ uri: source }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={whole ? 24 : 0} transition={0} />
+      {whole && <Image source={{ uri: source }} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="center" transition={0} />}
     </Animated.View>
   );
 }
