@@ -22,7 +22,7 @@ const commons = (path: string, width: number) => `https://upload.wikimedia.org/w
 
 /**
  * The welcome hero's backdrop: real photos of Rivers State University (Wikimedia Commons,
- * CC BY-SA 4.0, credited on screen) alternating with students and a lecture (Unsplash licence).
+ * CC BY-SA 4.0, credited on screen) alternating with students, a lecture, food and events (Unsplash licence).
  * Swap in the university's own photography once the ICTC shares it.
  */
 const SLIDES: Slide[] = [
@@ -32,18 +32,21 @@ const SLIDES: Slide[] = [
     credit: { by: 'Emmanuel Abere', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Rivers_State_University_Social_Science_Building.jpg' },
   },
   { src: 'photo-1655720348590-c739c860beed', label: 'Students between classes' },
+  { src: 'photo-1665332195309-9d75071138f0', label: 'Food to your hostel' },
   {
     src: 'commons:3/3b/Faculty_of_Sciences%2C_Rivers_State_University.jpg',
     label: 'Faculty of Sciences, RSU',
     credit: { by: 'Michaelgodstimeake', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Faculty_of_Sciences,_Rivers_State_University.jpg' },
   },
   { src: 'photo-1736066330610-c102cab4e942', label: 'In the lecture hall' },
+  { src: 'photo-1560172859-9db9c0b99820', label: 'Campus events' },
   {
     src: 'commons:a/a7/Rivers_state_university%2C_Port_Harcourt.jpg',
     label: 'Rivers State University, Port Harcourt',
     credit: { by: 'Umasoyee', license: 'CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Rivers_state_university,_Port_Harcourt.jpg' },
   },
   { src: 'photo-1584012961506-b6fc4c9f3105', label: 'Students together on campus' },
+  { src: 'photo-1758525860449-fa3602fceb31', label: 'Studying together' },
 ];
 
 const HOLD_MS = 6000;
@@ -80,7 +83,7 @@ export function HeroBackdrop() {
         {SLIDES.map((s, i) => (i === active || i === prev ? <Layer key={s.src} uri={uri(s.src, width, saver)} visible={i === active} /> : null))}
         {/* Darker on the text side (left on desktop, everywhere on phones), so the copy always reads. */}
         <LinearGradient
-          colors={isDesktop ? ['rgba(11,20,48,0.88)', 'rgba(25,47,89,0.55)', 'rgba(42,31,94,0.25)'] : ['rgba(11,20,48,0.82)', 'rgba(25,47,89,0.7)', 'rgba(42,31,94,0.6)']}
+          colors={isDesktop ? ['rgba(11,20,48,0.9)', 'rgba(25,47,89,0.5)', 'rgba(42,31,94,0.1)'] : ['rgba(11,20,48,0.82)', 'rgba(25,47,89,0.7)', 'rgba(42,31,94,0.6)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: isDesktop ? 0.3 : 1 }}
           style={StyleSheet.absoluteFill}

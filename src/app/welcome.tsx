@@ -119,11 +119,7 @@ function Hero() {
     <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       {/* Campus photos crossfading behind everything, under a dark wash. */}
       <HeroBackdrop />
-      {/* Smaller glows on phones so the headline keeps its contrast. */}
-      <View pointerEvents="none" style={[styles.glow, { backgroundColor: palette.ember, opacity: 0.22 }, isDesktop ? { width: 620, height: 620, right: -220, top: -260 } : { width: 300, height: 300, right: -150, top: -150 }]} />
-      <View pointerEvents="none" style={[styles.glow, { backgroundColor: palette.raspberry, opacity: 0.2 }, isDesktop ? { width: 420, height: 420, left: -180, bottom: -220 } : { width: 260, height: 260, left: -140, bottom: -120 }]} />
-      <Stripes color="rgba(255,255,255,0.035)" />
-      <Wrap style={[styles.heroInner, isDesktop && { flexDirection: 'row', alignItems: 'center' }]}>
+      <Wrap style={[styles.heroInner, isDesktop && { minHeight: 600, justifyContent: 'center' }]}>
         <Animated.View entering={FadeInUp.duration(500)} style={{ flex: 1, gap: 22, maxWidth: 620 }}>
           <View style={styles.livePill}>
             <View style={[styles.dot, { backgroundColor: palette.volt }]} />
@@ -166,65 +162,11 @@ function Hero() {
             </Text>
           </View>
         </Animated.View>
-        <HeroVisual compact={!isDesktop} />
       </Wrap>
     </LinearGradient>
   );
 }
 
-/** Real photos with floating cards from the product: tracking, a ticket, a chat and a payout. */
-function HeroVisual({ compact }: { compact: boolean }) {
-  const t = useTheme();
-  const w = compact ? 340 : 500;
-  const s = compact ? 0.68 : 1;
-  return (
-    <View style={{ width: w, height: compact ? 330 : 500, alignSelf: 'center', pointerEvents: 'none' }}>
-      <Photo id={photos.jollof} requestWidth={520} requestHeight={620} width={260 * s} height={320 * s} radius={28} style={[styles.shadow, { position: 'absolute', left: 120 * s, top: 40 * s, transform: [{ rotate: '4deg' }] }]} />
-      <Photo id={photos.dance} requestWidth={360} requestHeight={440} width={170 * s} height={210 * s} radius={24} style={[styles.shadow, { position: 'absolute', left: 0, top: 210 * s, transform: [{ rotate: '-7deg' }] }]} />
-      <Photo id={photos.studying} requestWidth={320} requestHeight={320} width={150 * s} height={150 * s} radius={24} style={[styles.shadow, { position: 'absolute', right: 0, top: 300 * s, transform: [{ rotate: '6deg' }] }]} />
-
-      <Animated.View entering={FadeInDown.delay(250).duration(220)} style={[styles.float, styles.shadow, { backgroundColor: t.surface, left: compact ? 0 : -10, top: 10 * s, width: 230 * s + 20 }]}>
-        <View style={styles.inline}>
-          <View style={[styles.floatIcon, { backgroundColor: t.successSoft }]}>
-            <Icon name="bicycle" size={16} color="success" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text variant="smallStrong">Runner on the way</Text>
-            <Text variant="small" color="textMuted" style={{ fontSize: 11 }}>
-              Emeka · 6 min to Hostel A
-            </Text>
-          </View>
-        </View>
-        <View style={[styles.track, { backgroundColor: t.surfaceAlt }]}>
-          <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: '72%', height: '100%', borderRadius: 3 }} />
-        </View>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(400).duration(220)} style={[styles.float, styles.shadow, { backgroundColor: t.surface, right: compact ? 0 : -6, top: 150 * s }]}>
-        <View style={styles.inline}>
-          <View style={[styles.floatIcon, { backgroundColor: t.primarySoft }]}>
-            <Icon name="ticket" size={16} color="primary" />
-          </View>
-          <View>
-            <Text variant="smallStrong">NACOSS Dinner</Text>
-            <Text variant="small" color="textMuted" style={{ fontSize: 11 }}>
-              2 × VIP · opens offline
-            </Text>
-          </View>
-        </View>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(550).duration(220)} style={[styles.float, styles.shadow, { backgroundColor: palette.volt, left: compact ? 20 : 40, bottom: compact ? 4 : 18 }]}>
-        <View style={styles.inline}>
-          <Icon name="lock-open" size={16} tint="#0D0C1D" />
-          <Text variant="smallStrong" style={{ color: '#0D0C1D' }}>
-            Seal scanned · vendor & runner paid
-          </Text>
-        </View>
-      </Animated.View>
-    </View>
-  );
-}
 
 const PORTAL_CARDS: { portal: Portal; title: string; detail: string; icon: IconName; join: { label: string; href: Href } }[] = [
   { portal: 'student', title: 'Student portal', detail: 'Orders, chats, events, tickets & the library', icon: 'school', join: { label: 'New? Join free', href: '/onboarding' } },
