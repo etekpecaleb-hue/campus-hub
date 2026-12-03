@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
+import { HeroBackdrop } from '@/components/landing/hero-backdrop';
 import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { ByCaChi } from '@/components/brand/cachi';
 import { Avatar } from '@/components/ui/avatar';
@@ -116,9 +117,11 @@ function Hero() {
   const crowd = ['amaka', 'chidi', 'zainab', 'seyi', 'kemi'].map((id) => people[id]);
   return (
     <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      {/* Campus photos crossfading behind everything, under a dark wash. */}
+      <HeroBackdrop />
       {/* Smaller glows on phones so the headline keeps its contrast. */}
-      <View style={[styles.glow, { backgroundColor: palette.ember, opacity: 0.4 }, isDesktop ? { width: 620, height: 620, right: -220, top: -260 } : { width: 300, height: 300, right: -150, top: -150 }]} />
-      <View style={[styles.glow, { backgroundColor: palette.raspberry, opacity: 0.28 }, isDesktop ? { width: 420, height: 420, left: -180, bottom: -220 } : { width: 260, height: 260, left: -140, bottom: -120 }]} />
+      <View pointerEvents="none" style={[styles.glow, { backgroundColor: palette.ember, opacity: 0.22 }, isDesktop ? { width: 620, height: 620, right: -220, top: -260 } : { width: 300, height: 300, right: -150, top: -150 }]} />
+      <View pointerEvents="none" style={[styles.glow, { backgroundColor: palette.raspberry, opacity: 0.2 }, isDesktop ? { width: 420, height: 420, left: -180, bottom: -220 } : { width: 260, height: 260, left: -140, bottom: -120 }]} />
       <Stripes color="rgba(255,255,255,0.035)" />
       <Wrap style={[styles.heroInner, isDesktop && { flexDirection: 'row', alignItems: 'center' }]}>
         <Animated.View entering={FadeInUp.duration(500)} style={{ flex: 1, gap: 22, maxWidth: 620 }}>
