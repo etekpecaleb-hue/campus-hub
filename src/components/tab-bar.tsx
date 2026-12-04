@@ -8,6 +8,7 @@ import { Glass } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
+import { useUnreadAnnouncements } from '@/hooks/use-announcements';
 import { useLayout } from '@/hooks/use-layout';
 import { useUnreadChats } from '@/store/chats';
 import { useGuest } from '@/store/session';
@@ -26,10 +27,16 @@ type PillTabBarProps = BottomTabBarProps & {
 export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, badges = {}, hidden, labels }: PillTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { isDesktop } = useLayout();
+  const { isDesktop, width } = useLayout();
 
   // The desktop website navigates with a sidebar instead.
   if (isDesktop) return null;
+
+  // Seven tabs fit a 375px phone only with tighter pills; on narrower phones (360px Androids) the
+  // selected tab keeps its gradient pill but drops the word.
+  const shown = state.routes.filter((r) => !hidden?.has(r.name)).length;
+  const compact = shown >= 6;
+  const iconOnly = compact && width < 390;
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 14) }]}>
@@ -55,13 +62,13 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
               aria-selected={focused}
               accessibilityLabel={label}
               style={styles.item}>
-              <Animated.View layout={LinearTransition.duration(220)} style={styles.pill}>
+              <Animated.View layout={LinearTransition.duration(220)} style={[styles.pill, compact && { paddingHorizontal: focused && iconOnly ? 16 : 10, gap: 4 }]}>
                 {focused && (
                   <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
                 )}
                 <Icon name={focused ? on : off} size={21} tint={focused ? '#fff' : t.textMuted} />
-                {focused && (
-                  <Animated.Text entering={FadeIn.duration(220)} numberOfLines={1} style={[styles.label, { color: '#fff' }]}>
+                {focused && !iconOnly && (
+                  <Animated.Text entering={FadeIn.duration(220)} numberOfLines={1} style={[styles.label, compact && { fontSize: 12 }, { color: '#fff' }]}>
                     {label}
                   </Animated.Text>
                 )}
@@ -83,8 +90,10 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, 
 
 const STUDENT_ICONS: Record<string, [IconName, IconName]> = {
   index: ['home', 'home-outline'],
+  announcements: ['megaphone', 'megaphone-outline'],
   feed: ['flame', 'flame-outline'],
   market: ['storefront', 'storefront-outline'],
+  map: ['map', 'map-outline'],
   library: ['library', 'library-outline'],
   chats: ['chatbubbles', 'chatbubbles-outline'],
   me: ['person-circle', 'person-circle-outline'],
@@ -97,16 +106,18 @@ const STUDENT_HIDDEN = new Set(['hub', 'me']);
 const GUEST_ICONS: Record<string, [IconName, IconName]> = {
   index: ['compass', 'compass-outline'],
   market: ['storefront', 'storefront-outline'],
+  map: ['map', 'map-outline'],
   me: ['person-add', 'person-add-outline'],
 };
-const GUEST_HIDDEN = new Set(['feed', 'library', 'chats', 'hub']);
+const GUEST_HIDDEN = new Set(['announcements', 'feed', 'library', 'chats', 'hub']);
 const GUEST_LABELS = { index: 'Explore', me: 'Join' };
 
 export function HubTabBar(props: BottomTabBarProps) {
   const unreadChats = useUnreadChats();
+  const notices = useUnreadAnnouncements();
   const guest = useGuest();
   if (guest) return <PillTabBar {...props} icons={GUEST_ICONS} hidden={GUEST_HIDDEN} labels={GUEST_LABELS} />;
-  return <PillTabBar {...props} icons={STUDENT_ICONS} hidden={STUDENT_HIDDEN} badges={{ chats: unreadChats }} />;
+  return <PillTabBar {...props} icons={STUDENT_ICONS} hidden={STUDENT_HIDDEN} badges={{ chats: unreadChats, announcements: notices }} />;
 }
 
 const styles = StyleSheet.create({

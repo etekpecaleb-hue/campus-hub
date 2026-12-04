@@ -28,6 +28,7 @@ Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for
 - **Who is buying:** lecturers and staff (staff portal) shop the same Market, checkout and orders as students. `session.as` says which account the shared app is showing; read it through `useAccount()` (hooks/use-account) for the name, role line and delivery spots (`officeSpots` for staff, `dropSpots` for students; look any spot up with `spotById`). Don't assume the buyer is the student in shared screens: staff pay the same fees and have no student timetable.
 
 - **Announcements:** the ICTC portal sends for the university (or ICTC), the SUG portal for the undergraduate or postgraduate union (its programme is locked). Each has an `Audience` (programme + whole school / levels / faculties / departments); students only see matches via `isForStudent` (lib/announcements) through `useMyAnnouncements()`. Faculty/department lists and reach numbers in `data/announcements` and `lib/announcements` are SAMPLES until the ICTC connects student records.
+- **Student tabs:** Home, Notices (`/announcements`), Feed, Market, Map (`/map`, `components/map/map-tab`), Library, Chats. The phone bar tightens with 6+ tabs and shows only the selected icon under 390px wide; the desktop sidebar lists Announcements and Campus map too. Guests get Map but not Notices.
 - **Trends** is the short-video feed (route `/trends`; code still calls the items clips: `data/clips`, `components/clips`).
 
 ## Building UI

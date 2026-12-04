@@ -42,46 +42,50 @@ type NavItem = {
   match: (path: string) => boolean;
 };
 
-const NAV: NavItem[] = [
-  { label: 'Home', href: '/', icon: ['home', 'home-outline'], match: (p) => p === '/' },
-  { label: 'Feed', href: '/feed', icon: ['flame', 'flame-outline'], match: (p) => p.startsWith('/feed') },
-  {
-    label: 'Market',
-    href: '/market',
-    icon: ['storefront', 'storefront-outline'],
-    match: (p) => p.startsWith('/market') || p.startsWith('/vendor') || p.startsWith('/checkout'),
-  },
-  {
-    label: 'Chats',
-    href: '/chats',
-    icon: ['chatbubbles', 'chatbubbles-outline'],
-    match: (p) => p.startsWith('/chat') || p.startsWith('/community') || p.startsWith('/hub'),
-  },
-  { label: 'Library', href: '/library', icon: ['library', 'library-outline'], match: (p) => p.startsWith('/library') },
-  {
-    label: 'Events',
-    href: '/events',
-    icon: ['calendar', 'calendar-outline'],
-    match: (p) => p.startsWith('/event') || p.startsWith('/ticket') || p.startsWith('/dues'),
-  },
-  { label: 'Orders', href: '/orders', icon: ['receipt', 'receipt-outline'], match: (p) => p.startsWith('/order') },
-  { label: 'Profile', href: '/me', icon: ['person-circle', 'person-circle-outline'], match: (p) => p.startsWith('/me') },
-];
+const HOME: NavItem = { label: 'Home', href: '/', icon: ['home', 'home-outline'], match: (p) => p === '/' };
+const ANNOUNCEMENTS: NavItem = { label: 'Announcements', href: '/announcements', icon: ['megaphone', 'megaphone-outline'], match: (p) => p.startsWith('/announcements') };
+const FEED: NavItem = { label: 'Feed', href: '/feed', icon: ['flame', 'flame-outline'], match: (p) => p.startsWith('/feed') };
+const MARKET: NavItem = {
+  label: 'Market',
+  href: '/market',
+  icon: ['storefront', 'storefront-outline'],
+  match: (p) => p.startsWith('/market') || p.startsWith('/vendor') || p.startsWith('/checkout'),
+};
+const MAP: NavItem = { label: 'Campus map', href: '/map', icon: ['map', 'map-outline'], match: (p) => p.startsWith('/map') };
+const CHATS: NavItem = {
+  label: 'Chats',
+  href: '/chats',
+  icon: ['chatbubbles', 'chatbubbles-outline'],
+  match: (p) => p.startsWith('/chat') || p.startsWith('/community') || p.startsWith('/hub'),
+};
+const LIBRARY: NavItem = { label: 'Library', href: '/library', icon: ['library', 'library-outline'], match: (p) => p.startsWith('/library') };
+const EVENTS: NavItem = {
+  label: 'Events',
+  href: '/events',
+  icon: ['calendar', 'calendar-outline'],
+  match: (p) => p.startsWith('/event') || p.startsWith('/ticket') || p.startsWith('/dues'),
+};
+const ORDERS: NavItem = { label: 'Orders', href: '/orders', icon: ['receipt', 'receipt-outline'], match: (p) => p.startsWith('/order') };
+const PROFILE: NavItem = { label: 'Profile', href: '/me', icon: ['person-circle', 'person-circle-outline'], match: (p) => p.startsWith('/me') };
 
-/** Lecturers and staff (staff portal): their home, and the shared Market, orders and events. */
+const NAV: NavItem[] = [HOME, ANNOUNCEMENTS, FEED, MARKET, MAP, CHATS, LIBRARY, EVENTS, ORDERS, PROFILE];
+
+/** Lecturers and staff (staff portal): their home, school notices, and the shared Market, map, orders and events. */
 const STAFF_NAV: NavItem[] = [
   { label: 'Staff home', href: '/staff', icon: ['briefcase', 'briefcase-outline'], match: (p) => p.startsWith('/staff') },
-  NAV[2],
-  NAV[6],
-  NAV[5],
+  ANNOUNCEMENTS,
+  MARKET,
+  MAP,
+  ORDERS,
+  EVENTS,
 ];
 
 /** The Campus Guide: open to everyone. */
 const GUIDE_NAV: NavItem = { label: 'Campus guide', href: '/guide', icon: ['compass', 'compass-outline'], match: (p) => p.startsWith('/guide') };
 
 /** Guests (no account): what's open to everyone, then the student spaces that joining opens. */
-const GUEST_NAV: NavItem[] = [NAV[0], NAV[2], NAV[5], GUIDE_NAV];
-const GUEST_LOCKED_NAV: NavItem[] = [NAV[1], NAV[3], NAV[4]];
+const GUEST_NAV: NavItem[] = [HOME, MARKET, MAP, EVENTS, GUIDE_NAV];
+const GUEST_LOCKED_NAV: NavItem[] = [ANNOUNCEMENTS, FEED, CHATS, LIBRARY];
 
 /** Routes that render without the student sidebar and top bar. */
 const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/ictc', '/sug', '/guide'];
@@ -164,7 +168,7 @@ function Sidebar() {
           {nav.map((item) => {
             const on = item.match(pathname);
             const live = item.label === 'Orders' && !!active;
-            const badge = item.label === 'Chats' ? unreadChats : 0;
+            const badge = item.label === 'Chats' ? unreadChats : item === ANNOUNCEMENTS ? notices : 0;
             return (
               <Tap
                 key={item.label}
