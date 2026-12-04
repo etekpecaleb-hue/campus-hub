@@ -29,6 +29,8 @@ type Props<K extends string> = {
   person: { name: string; role: string; initials: string };
   /** Optional control in the top bar (e.g. the union switch). */
   topRight?: ReactNode;
+  /** A short honesty label in the top bar, e.g. "Sample data until records are connected". */
+  note?: string;
   children: ReactNode;
 };
 
@@ -37,7 +39,7 @@ type Props<K extends string> = {
  * a navy sidebar with the chapter crest and sections on desktop, a header with section chips on
  * phones. The CaChi byline sits at the foot of the sidebar.
  */
-export function OfficeConsole<K extends string>({ portal, office, sections, section, go, person, topRight, children }: Props<K>) {
+export function OfficeConsole<K extends string>({ portal, office, sections, section, go, person, topRight, note, children }: Props<K>) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
@@ -66,6 +68,14 @@ export function OfficeConsole<K extends string>({ portal, office, sections, sect
             </Tap>
           </View>
           {topRight}
+          {!!note && (
+            <View style={[styles.flag, { backgroundColor: t.warningSoft, alignSelf: 'flex-start' }]}>
+              <Icon name="flask-outline" size={13} color="warning" />
+              <Text variant="smallStrong" color="warning" style={{ fontSize: 11 }}>
+                {note}
+              </Text>
+            </View>
+          )}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {sections.map((s) => (
               <Chip key={s.key} label={s.badge ? `${s.label} ${s.badge}` : s.label} icon={section === s.key ? s.icon[0] : s.icon[1]} selected={section === s.key} onPress={() => go(s.key)} />
@@ -140,6 +150,14 @@ export function OfficeConsole<K extends string>({ portal, office, sections, sect
             {label}
           </Text>
           {topRight}
+          {!!note && (
+            <View style={[styles.flag, { backgroundColor: t.warningSoft }]}>
+              <Icon name="flask-outline" size={13} color="warning" />
+              <Text variant="smallStrong" color="warning" style={{ fontSize: 12 }}>
+                {note}
+              </Text>
+            </View>
+          )}
           <View style={[styles.flag, { backgroundColor: t.successSoft }]}>
             <View style={[styles.dot, { backgroundColor: t.success }]} />
             <Text variant="smallStrong" color="success" style={{ fontSize: 12 }}>

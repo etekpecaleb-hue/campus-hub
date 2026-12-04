@@ -33,7 +33,7 @@ const PROGRAMMES: { key: Programme; label: string }[] = [
  * or departments. `senders` are the names this office may send as; `programme` locks the audience
  * (each students' union only reaches its own students).
  */
-export function Composer({ senders, programme: locked }: { senders: Sender[]; programme?: Programme }) {
+export function Composer({ senders, programme: locked, onSent }: { senders: Sender[]; programme?: Programme; onSent?: (title: string, from: Sender) => void }) {
   const send = useAnnouncements((s) => s.send);
   const [from, setFrom] = useState<Sender>(senders[0]);
   const [title, setTitle] = useState('');
@@ -56,6 +56,7 @@ export function Composer({ senders, programme: locked }: { senders: Sender[]; pr
 
   const submit = () => {
     send({ from, title: title.trim(), body: body.trim(), audience, urgent });
+    onSent?.(title.trim(), from);
     toast(`Sent to ${audienceLabel(audience).toLowerCase()}`, '📣');
     setTitle('');
     setBody('');
