@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemeButton } from '@/components/theme-menu';
 import { BarChart } from '@/components/business/ui';
 import { CampusMap } from '@/components/campus-map';
 import { CodeInput } from '@/components/onboarding/code-input';
@@ -100,6 +101,7 @@ function RunnerHome() {
           </View>
         </View>
         {isDesktop && onlineSwitch}
+        <ThemeButton />
         {isDesktop ? (
           <Button title="Log out" icon="log-out-outline" size="sm" variant="ghost" onPress={logOut} />
         ) : (

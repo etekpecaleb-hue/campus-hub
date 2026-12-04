@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemeButton } from '@/components/theme-menu';
 import { CaChiMark } from '@/components/brand/cachi';
 import { Payouts } from '@/components/ops/money';
 import { Incidents, LiveOrders } from '@/components/ops/orders';
@@ -138,6 +139,7 @@ export function OpsConsole() {
             </Text>
           </View>
           <PauseFlag />
+          <ThemeButton />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {SECTIONS.map((s) => (
@@ -221,6 +223,7 @@ function Sidebar({ section, go, counts }: { section: Section; go: (s: Section) =
             </Text>
           </View>
         </View>
+        <ThemeButton variant="sidebar" />
         <Tap
           onPress={() => {
             signOut('ops');

@@ -1,4 +1,18 @@
+import { Platform } from 'react-native';
 import { create } from 'zustand';
+
+const THEME_KEY = 'campus-hub-theme';
+
+/** The appearance choice is remembered on this device (web), so every portal opens the way you left it. */
+function savedTheme(): ThemePref {
+  if (Platform.OS !== 'web') return 'system';
+  try {
+    const v = window.localStorage.getItem(THEME_KEY);
+    return v === 'light' || v === 'dark' ? v : 'system';
+  } catch {
+    return 'system';
+  }
+}
 
 export type ThemePref = 'system' | 'light' | 'dark';
 /** Desktop navigation sidebar: follow the window width, or the student's own choice. */
@@ -28,11 +42,20 @@ export const useSettings = create<SettingsState>((set) => ({
   seeProfileHint: () => set({ profileHintSeen: true }),
   toggleFavouriteRunner: (id) =>
     set((s) => ({ favouriteRunners: s.favouriteRunners.includes(id) ? s.favouriteRunners.filter((r) => r !== id) : [...s.favouriteRunners, id] })),
-  themePref: 'system',
+  themePref: savedTheme(),
   dataSaver: false,
   sidebar: 'auto',
   collapsedRails: {},
-  setThemePref: (themePref) => set({ themePref }),
+  setThemePref: (themePref) => {
+    set({ themePref });
+    if (Platform.OS === 'web') {
+      try {
+        window.localStorage.setItem(THEME_KEY, themePref);
+      } catch {
+        // Private mode: the choice just lasts for this visit.
+      }
+    }
+  },
   toggleDataSaver: () => set((s) => ({ dataSaver: !s.dataSaver })),
   setSidebar: (sidebar) => set({ sidebar }),
   toggleRail: (key) => set((s) => ({ collapsedRails: { ...s.collapsedRails, [key]: !s.collapsedRails[key] } })),

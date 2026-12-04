@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -10,7 +10,7 @@ import { useLayout } from '@/hooks/use-layout';
 
 /** A real photo of Rivers State University. CC BY-SA photos must be credited on screen. */
 type PhotoSlide = { kind: 'photo'; path: string; label: string; by: string; href: string };
-/** A Campus Hub screen, shown in a phone. */
+/** A Campus Hub screen (a wide desktop screenshot), filling the slide like the photos. */
 type FeatureSlide = { kind: 'feature'; shot: number; label: string };
 type Slide = PhotoSlide | FeatureSlide;
 
@@ -63,15 +63,14 @@ const photoUri = (path: string, w: 1280 | 1920) => `https://upload.wikimedia.org
  * The welcome hero's carousel: RSU campus photos alternating with Campus Hub screens, a new slide
  * every 3 seconds with an eased crossfade (no movement or zoom; it holds still for reduced motion).
  *
- * Desktop: photos fill the hero behind the copy; screens stand in a phone on the right.
+ * Desktop: photos and screens fill the hero behind the copy.
  * Phones: a band at the top in the photos' own shape (4:3), so nothing is cropped hard or blurred,
  * with the copy underneath.
  */
 export function HeroBackdrop() {
-  const { width, isDesktop } = useLayout();
+  const { isDesktop } = useLayout();
   const reduced = useReducedMotion();
-  // Desktop windows too narrow for a phone beside the copy show the photos only.
-  const slides = useMemo(() => (isDesktop && width < 1100 ? SLIDES.filter((s) => s.kind === 'photo') : SLIDES), [isDesktop, width]);
+  const slides = SLIDES;
   const size = isDesktop ? 1920 : 1280;
   const [{ active, prev }, setPair] = useState({ active: 0, prev: -1 });
   const n = slides.length;
@@ -94,7 +93,7 @@ export function HeroBackdrop() {
 
   const layers = slides.map((s, i) =>
     // The current slide, the one fading out, and the next one (mounted early so it's loaded).
-    i === current || i === prev || i === next ? <Layer key={i} slide={s} size={size} visible={i === current} phone={isDesktop ? 'side' : 'center'} /> : null,
+    i === current || i === prev || i === next ? <Layer key={i} slide={s} size={size} visible={i === current} /> : null,
   );
 
   const footer = (
@@ -131,7 +130,7 @@ export function HeroBackdrop() {
     <>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {layers}
-        {/* Dark behind the copy on the left, clear on the right where the photo and the phone show. */}
+        {/* Dark behind the copy on the left, clear on the right where the photo or screen shows. */}
         <LinearGradient colors={['rgba(11,20,48,0.9)', 'rgba(25,47,89,0.5)', 'rgba(42,31,94,0.08)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.3 }} style={StyleSheet.absoluteFill} />
       </View>
       {footer}
@@ -139,7 +138,7 @@ export function HeroBackdrop() {
   );
 }
 
-function Layer({ slide, size, visible, phone }: { slide: Slide; size: 1280 | 1920; visible: boolean; phone: 'side' | 'center' }) {
+function Layer({ slide, size, visible }: { slide: Slide; size: 1280 | 1920; visible: boolean }) {
   const opacity = useSharedValue(0);
   useEffect(() => {
     opacity.set(withTiming(visible ? 1 : 0, { duration: FADE_MS, easing: Easing.inOut(Easing.cubic) }));
@@ -151,11 +150,7 @@ function Layer({ slide, size, visible, phone }: { slide: Slide; size: 1280 | 192
       {slide.kind === 'photo' ? (
         <Image source={{ uri: photoUri(slide.path, size) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} cachePolicy="memory-disk" />
       ) : (
-        <LinearGradient colors={['#0B1430', '#192F59', '#2A1F5E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, phone === 'side' ? styles.sideStage : styles.centerStage]}>
-          <View style={[styles.phone, phone === 'side' ? { height: '84%' } : { height: '88%' }]}>
-            <Image source={slide.shot} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={0} />
-          </View>
-        </LinearGradient>
+        <Image source={slide.shot} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={0} />
       )}
     </Animated.View>
   );
@@ -167,18 +162,4 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
   dotOn: { width: 18, backgroundColor: '#E8B923' },
   credit: { color: 'rgba(255,255,255,0.75)', fontSize: 11 },
-  sideStage: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: '9%' },
-  centerStage: { alignItems: 'center', justifyContent: 'center' },
-  phone: {
-    aspectRatio: 390 / 844,
-    borderRadius: 28,
-    borderWidth: 6,
-    borderColor: '#0A0E1A',
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 16 },
-  },
 });

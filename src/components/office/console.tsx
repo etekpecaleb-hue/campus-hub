@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemeButton } from '@/components/theme-menu';
 import { ByCaChi } from '@/components/brand/cachi';
 import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { Chip } from '@/components/ui/chip';
@@ -63,6 +64,7 @@ export function OfficeConsole<K extends string>({ portal, office, sections, sect
                 {office}
               </Text>
             </View>
+            <ThemeButton style={{ width: 34, height: 34, borderRadius: 17 }} />
             <Tap onPress={logOut} hitSlop={10} accessibilityRole="button" accessibilityLabel="Log out">
               <Icon name="log-out-outline" size={20} color="textMuted" />
             </Tap>
@@ -135,6 +137,7 @@ export function OfficeConsole<K extends string>({ portal, office, sections, sect
               </Text>
             </View>
           </View>
+          <ThemeButton variant="sidebar" />
           <Tap onPress={logOut} accessibilityRole="button" style={styles.inline}>
             <Icon name="log-out-outline" size={16} tint="rgba(255,255,255,0.75)" />
             <Text variant="smallStrong" style={{ color: 'rgba(255,255,255,0.75)' }}>

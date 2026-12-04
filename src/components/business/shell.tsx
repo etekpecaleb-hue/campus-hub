@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemeButton } from '@/components/theme-menu';
 import { Avatar } from '@/components/ui/avatar';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Photo } from '@/components/ui/photo';
@@ -215,6 +216,7 @@ function BusinessSidebar() {
             </Text>
           )}
         </Tap>
+        {expanded && <ThemeButton variant="sidebar" style={styles.switchLink} />}
         <Tap scaleTo={0.98} onPress={logOutVendor} style={styles.switchLink} accessibilityLabel="Log out of the vendor portal">
           <Icon name="log-out-outline" size={16} tint="rgba(255,255,255,0.75)" />
           {expanded && (
@@ -255,6 +257,7 @@ function BusinessTopBar() {
         </Text>
       </Tap>
       <StoreSwitch />
+      <ThemeButton style={[styles.iconBtn, { backgroundColor: t.surface, borderColor: t.border }]} />
       <Tap onPress={() => setBellOpen(true)} style={[styles.iconBtn, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLabel={freshOrders ? `Notifications, ${freshOrders} new orders` : 'Notifications'}>
         <Icon name="notifications-outline" size={19} />
         {freshOrders > 0 && (
@@ -289,6 +292,7 @@ function MobileHeader() {
         </Text>
       </View>
       <StoreSwitch compact />
+      <ThemeButton style={[styles.iconBtn, { backgroundColor: t.surfaceAlt, borderColor: 'transparent' }]} />
       <Tap onPress={logOutVendor} accessibilityLabel="Log out of the vendor portal" style={[styles.iconBtn, { backgroundColor: t.surfaceAlt, borderColor: 'transparent' }]}>
         <Icon name="log-out-outline" size={18} />
       </Tap>
