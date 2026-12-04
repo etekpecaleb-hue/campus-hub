@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { BarChart, BizPage, KpiTile, Panel, ShareBars } from '@/components/business/ui';
+import { BarChart, BizPage, KpiGrid, KpiTile, Panel, ShareBars } from '@/components/business/ui';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -61,12 +61,12 @@ export default function BusinessOverview() {
         />
       </View>
 
-      <Grid minItemWidth={200} maxColumns={4} gap={14}>
+      <KpiGrid minItemWidth={200}>
         <KpiTile label="Sales today" value={naira(salesToday)} delta={`${Math.round(((salesToday - avgSales) / avgSales) * 100)}% vs your daily average`} icon="cash-outline" />
         <KpiTile label="Orders today" value={`${ordersToday}`} delta={`${ordersToday - avgOrders >= 0 ? '+' : ''}${ordersToday - avgOrders} vs your daily average`} icon="receipt-outline" />
         <KpiTile label="Avg. prep time" value="14 min" delta="2 min faster this week" icon="timer-outline" />
         <KpiTile label="Rating" value="4.8 ★" delta="1.2k reviews · top 3 on campus" icon="star-outline" />
-      </Grid>
+      </KpiGrid>
 
       <Grid minItemWidth={380} maxColumns={2} gap={16}>
         <Animated.View entering={FadeInDown.duration(220)}>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { BarChart, BizPage, KpiTile, Panel, ShareBars } from '@/components/business/ui';
+import { BarChart, BizPage, KpiGrid, KpiTile, Panel, ShareBars } from '@/components/business/ui';
 import type { Section } from '@/components/ops/console';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -11,7 +11,6 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { Toggle } from '@/components/ui/toggle';
-import { Grid } from '@/components/web/grid';
 import { PageHeader } from '@/components/web/page';
 import { COMMISSION_RATE } from '@/data/business';
 import { ordersByHall, ordersByHour, today } from '@/data/ops';
@@ -48,14 +47,14 @@ export function Overview({ go, counts }: { go: (s: Section) => void; counts: Par
     <BizPage>
       {isDesktop && <PageHeader eyebrow="Rivers State University" title="Today on campus" subtitle={`${live.length} orders on the move · ${late.length} running late`} />}
       <PauseCard compact />
-      <Grid minItemWidth={190} gap={14}>
+      <KpiGrid>
         <KpiTile label="Orders today" value={String(today.orders + live.length)} delta="12% up on last Thursday" icon="receipt" />
         <KpiTile label="Sales today" value={naira(today.gmv)} delta="9% up" icon="cash" />
         <KpiTile label="Campus Hub revenue" value={naira(revenue)} delta="fees, commission and ads" icon="stats-chart" />
         <KpiTile label="On time" value={`${Math.round(today.onTime * 100)}%`} delta={`average ${today.avgMins} min`} icon="time" good={today.onTime >= 0.9} />
         <KpiTile label="Runners online" value={String(today.runnersOnline)} icon="bicycle" />
         <KpiTile label="New students" value={String(today.newStudents)} delta="verified today" icon="person-add" />
-      </Grid>
+      </KpiGrid>
 
       <Panel title="Needs attention">
         {attention.map((a) => (

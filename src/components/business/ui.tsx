@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { Children, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
@@ -42,8 +42,34 @@ export function Panel({ title, action, children, style }: { title?: string; acti
   );
 }
 
+/**
+ * KPI tiles in tidy rows: on desktop as many columns as fit, reduced to a count that divides the
+ * tiles evenly (6 tiles → 3 × 2, never 5 + 1); on phones two columns, the last tile spanning both
+ * when the count is odd.
+ */
+export function KpiGrid({ children, minItemWidth = 190, gap = 14 }: { children: ReactNode; minItemWidth?: number; gap?: number }) {
+  const { isDesktop } = useLayout();
+  const [width, setWidth] = useState(0);
+  const items = Children.toArray(children);
+  const n = items.length;
+  let cols = isDesktop ? Math.max(1, Math.min(n, Math.floor((width + gap) / (minItemWidth + gap)))) : Math.min(2, n);
+  while (isDesktop && cols > 2 && n % cols !== 0) cols--;
+  const item = width > 0 ? Math.floor((width - 1 - gap * (cols - 1)) / cols) : 0;
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+      {width > 0 &&
+        items.map((child, i) => (
+          <View key={i} style={{ width: !isDesktop && n % 2 === 1 && i === n - 1 ? width - 1 : item }}>
+            {child}
+          </View>
+        ))}
+    </View>
+  );
+}
+
 export function KpiTile({ label, value, delta, icon, good = true }: { label: string; value: string; delta?: string; icon: IconName; good?: boolean }) {
   const t = useTheme();
+  const { isDesktop } = useLayout();
   return (
     <View style={[styles.kpi, { backgroundColor: t.surface, borderColor: t.border }]}>
       <View style={styles.kpiHead}>
@@ -54,11 +80,13 @@ export function KpiTile({ label, value, delta, icon, good = true }: { label: str
           {label}
         </Text>
       </View>
-      <Text style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 32, color: t.text }}>{value}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.display, fontSize: isDesktop ? 28 : 23, lineHeight: isDesktop ? 32 : 27, color: t.text }}>
+        {value}
+      </Text>
       {delta && (
         <View style={styles.inline}>
           <Icon name={good ? 'trending-up' : 'trending-down'} size={14} color={good ? 'success' : 'danger'} />
-          <Text variant="small" color={good ? 'success' : 'danger'} style={{ fontSize: 12 }}>
+          <Text variant="small" color={good ? 'success' : 'danger'} numberOfLines={isDesktop ? undefined : 2} style={{ fontSize: 12, flexShrink: 1 }}>
             {delta}
           </Text>
         </View>
