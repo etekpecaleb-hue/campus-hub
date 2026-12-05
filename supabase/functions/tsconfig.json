@@ -1,5 +1,5 @@
 {
-  // Type-checks the edge functions and their tests here in Node (npm run functions:check).
+  // Type-checks the edge functions (and the records/auth tests beside them) in Node (npm run functions:check).
   // Supabase runs them on Deno; _shared/deno-env.d.ts stands in for the few Deno APIs they use.
   "compilerOptions": {
     "target": "ES2022",
@@ -15,5 +15,7 @@
       "npm:@supabase/supabase-js@2": ["../../node_modules/@supabase/supabase-js"]
     }
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  // The payment tests use loosely typed test doubles and run on their own (npm run payments:test).
+  "exclude": ["tests/**"]
 }

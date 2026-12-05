@@ -4,9 +4,9 @@
 
 export async function hqChecks({ exec, one, rows, as, fails, ok, U }) {
   const H = {
-    hq: '00000000-0000-0000-0000-000000000020',     // CaChi HQ admin (role on RSU, counts everywhere)
-    ops: '00000000-0000-0000-0000-000000000021',    // Campus Hub team at RSU
-    chidi: '00000000-0000-0000-0000-000000000022',  // student at SAMPLE A
+    hq: '00000000-0000-0000-0000-000000000040',     // CaChi HQ admin (role on RSU, counts everywhere)
+    ops: '00000000-0000-0000-0000-000000000041',    // Campus Hub team at RSU
+    chidi: '00000000-0000-0000-0000-000000000042',  // student at SAMPLE A
   };
   await exec(`insert into campuses (id, name, short_name, city, status) values ('sample-a', 'Sample University A', 'SAMPLE A', 'Port Harcourt', 'pilot')`);
   for (const [name, id] of Object.entries(H)) {
