@@ -58,9 +58,12 @@ const TEXT_RULES: [RegExp, string][] = [
   [/\b(code|otp|pin|passcode|handover|pickup|seal|token)\b([^\w\n]{0,4}(?:no\.?|number|#)?[^\w\n]{0,3})(?=[\w-]*\d)(?=[\w-]{4})[\w-]+/gi, `$1$2${FILTERED}`],
   // Long runs of mixed letters and digits: refresh tokens, API keys.
   [/\b(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{40,}\b/gi, '[token]'],
-  // Phone, bank account, card, BVN and NIN numbers: 10 to 19 digits, spaced or not. (No lookbehind:
-  // Safari before 16.4 can't parse one, and this file is in every web bundle.)
-  [/(^|[^\w+-])\+?\(?\d(?:[\s().-]{0,2}\d){9,18}(?![\w-])/g, '$1[number]'],
+  // IP addresses.
+  [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[ip]'],
+  // Phone, bank account, card, BVN and NIN numbers: 10 to 19 digits, with or without spaces, dashes or
+  // brackets (not dots, so version numbers like Chrome/146.0.7680.153 survive). No lookbehind: Safari
+  // before 16.4 can't parse one, and this file is in every web bundle.
+  [/(^|[^\w+-])\+?\(?\d(?:[\s()-]{0,2}\d){9,18}(?![\w-])/g, '$1[number]'],
 ];
 
 export function scrubText(text: string): string {

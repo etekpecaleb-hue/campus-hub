@@ -24,10 +24,11 @@ describe('scrubText', () => {
     }
   });
 
-  test('blanks bank account, card and BVN numbers', () => {
+  test('blanks bank account, card and BVN numbers, and IP addresses', () => {
     assert.equal(scrubText('account 0123456789 at GTB'), 'account [number] at GTB');
     assert.equal(scrubText('card 4084 0840 8408 4081'), 'card [number]');
     assert.equal(scrubText('BVN: 22212345678'), 'BVN: [number]');
+    assert.equal(scrubText('from 10.0.0.12 via 192.168.1.1'), 'from [ip] via [ip]');
   });
 
   test('blanks emails', () => {
@@ -80,6 +81,7 @@ describe('scrubText', () => {
       '/order/CH-5307?vendor=iya-basira',
       'expo-router@58.0.27',
       'Pickup 2 orders',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.7680.153 Safari/537.36',
     ]) {
       assert.equal(scrubText(text), text);
     }
