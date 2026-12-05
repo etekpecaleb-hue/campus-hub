@@ -25,7 +25,9 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `functions/` | The Paystack edge functions (Deno): start and check charges, the webhook, refunds and payouts. See [Payments](#payments-paystack) |
 | `migrations/…05200001_hq_role.sql` | The `hq` role for CaChi HQ, the company console above every campus |
 | `migrations/…05200002_hq_console.sql` | Campus lifecycle (draft, pilot, live, paused), feature flags per campus, versioned platform settings (fees, commission, runner shares), console access and suspensions, and an append-only audit log of every HQ change. Only HQ writes them |
+| `migrations/20261206100001_catalogue.sql` | The Market's departments and shelves, the storefront fields the app shows, which store columns members may change, products kept in their own store's sections, opening hours enforced for ASAP orders, tickets sold per tier. See [Catalogue data](#catalogue-data) |
 | `seed.sql` | The RSU campus, its student email domain and its delivery spots |
+| `seeds/` | Generated from `src/data` by `npm run seed:build`: `campus.sql` (departments, shelves, drop spots; safe everywhere) and `sample-catalogue.sql` (the sample stores and events; staging and tests only) |
 | `tests/` | Runs everything on an in-memory Postgres and checks the rules (`npm run db:test`) |
 
 ## Rules the database enforces
@@ -44,6 +46,8 @@ These match `CLAUDE.md`; the phone can't get around them.
   the rest. A store's own free-delivery promo comes out of the store's share.
 - **A broken seal refunds every naira** (`refuse_delivery`), pays nobody, and files a report.
 - **Food and drinks need a Trusted runner** or above.
+- **Opening hours hold.** An ASAP order outside the store's hours is refused (`store_closed`); pre-orders
+  aren't. Store members change only their storefront (not the store's name, rating or verification).
 - **Pickup codes** are readable only by the buyer, and never go into notifications.
 - **Phone numbers** live in `profile_private`, readable only by the person themself and the team.
 - **Announcements** reach only their audience (programme, levels, faculties, departments). The ICTC
@@ -102,6 +106,49 @@ splash screen waits), tokens refresh by themselves, and a sign-in whose role was
 | sug | role `sug_ug` or `sug_pg` |
 | ops | role `ops` |
 
+## Catalogue data
+
+Stores, products, menus, opening hours and events come from the database in live mode. Mock mode keeps
+showing the sample data in `src/data`, exactly as the prototype did.
+
+**Seeds.** `npm run seed:build` turns the sample data into:
+
+| File | What | Run it on |
+| --- | --- | --- |
+| `seeds/campus.sql` | The Market's departments and shelves, and the delivery spots | Every project, production included (after `seed.sql`) |
+| `seeds/sample-catalogue.sql` | The sample stores, products, hours, events and ticket tiers | Staging, demos and tests only. Never production: real stores join through the vendor portal |
+| `src/lib/catalogue/ids.generated.ts` | The sample rows' database ids, for the app | (generated) |
+
+The ids are the UUID v5 of `rsu/<kind>/<sample id>` in a fixed namespace, so they are the same on every
+project and every run. The app keeps the sample ids (`iya-basira`, `ib-jollof`) for those rows, and
+`src/lib/catalogue/ids` maps them to and from the database's (`dbVendorId`, `appProductId`, …). A row created
+live (a new store or product) uses its uuid in the app as well. Running `sample-catalogue.sql` again never
+overwrites an edit: it only puts back deleted sample rows and moves each sample event to its next weekly date.
+`npm test` fails when the generated files fall behind `src/data`.
+
+**Who can change what** (row-level security). Everyone reads the catalogue. Owners and managers edit the
+storefront: the "taking orders" switch, busy mode, hours and sections. Owners, managers and kitchen staff edit
+products: prices, discounts, stock, sold out, new items. Any member moves orders on and confirms pickups. The
+vendor dashboard shows a change at once; if the database refuses it, the change is put back with a message.
+
+**In the app** (`src/lib/catalogue`, read through `hooks/use-catalogue`, `useMarketProducts` and `useStoreMenu`):
+
+- Live, the catalogue loads at launch and refreshes every minute and whenever the app comes back to the front.
+- Orders and tickets go live together with payments (`EXPO_PUBLIC_PAYMENTS=paystack`). Checkout sends
+  `place_order` the database ids and opens the server's order. The orders list and order screen read the
+  buyer's orders (student or staff account) every 20 seconds, and the student confirms or refuses at the door
+  with `confirm_delivery` / `refuse_delivery`. The vendor dashboard reads its store's orders every 15 seconds and
+  moves them on with `vendor_update_order` (`placed → accepted → preparing → ready`; a delivery is sealed when
+  it's ready) and `collect_pickup`. Tickets come from `reserve_tickets`.
+- Not live yet: the runner app (taking a job, scanning the seal at pickup, arriving), so a live delivery waits at
+  "ready" until a runner calls `runner_accept` and `runner_pickup`; choosing a runner from live offers; order
+  notes; product photo uploads (a photo added in the dashboard stays on that device); sending a ticket to a
+  friend; live updates instead of polling. Staff with a personal office spot (`office-cs` in the sample data)
+  need it added as a drop spot before they can order to it.
+
+`npm run db:test` checks the seed and these rules with test users `…0050` to `…0055`; `npm test` checks the id
+mapping and that seeded rows map back to the sample data.
+
 ## Going live (later, once agreed with the ICTC)
 
 Everything below is configuration: no code changes. Do it on a **staging** project first.
@@ -114,7 +161,8 @@ Everything below is configuration: no code changes. Do it on a **staging** proje
    npx supabase link --project-ref <project-ref>
    npx supabase db push
    ```
-   then run `seed.sql` in the SQL editor. **Confirm the student email domain** it sets
+   then run `seed.sql` and `seeds/campus.sql` in the SQL editor (on staging, also `seeds/sample-catalogue.sql`;
+   never on production). **Confirm the student email domain** it sets
    (`student.rsu.edu.ng`) with the ICTC, and keep `src/data/campus.ts` → `studentEmailDomain` the same.
 3. Storage buckets: `avatars`, `posts`, `clips`, `listings` (public); `library` and
    `records-imports` (private).
@@ -400,10 +448,9 @@ The functions are ready; two pieces of the app aren't yet:
 - **A real sign-in.** Payments need the user's Supabase access token. The sign-in code registers how to get
   it once: `setPaymentsAuth(() => session.access_token)` from `@/lib/payments` (and `setPaymentsAuth(null)`
   on sign-out).
-- **The catalogue in the database.** `place_order` and `reserve_tickets` take database ids. The in-app sample
-  data uses readable ids (`iya-basira`, ticket tier `t1`), so live checkout works once stores, products and
-  events are served from Supabase (step 6 of Going live). The vendor payouts screen likewise needs the
-  signed-in store's database id (marked `TODO(live)` in `app/business/payouts.tsx`).
+- **The catalogue in the database.** Built: run `seeds/campus.sql` (and `seeds/sample-catalogue.sql` on
+  staging), see [Catalogue data](#catalogue-data). Checkout and tickets send the database's ids, and the vendor
+  payouts screen uses the signed-in store's id.
 
 Until then, dues and student-market payments say they aren't available online in live mode, rather than
 pretending to charge.
