@@ -57,7 +57,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "icons": "node scripts/build-icons.mjs",
-    "db:test": "node supabase/tests/run.mjs"
+    "db:test": "node supabase/tests/run.mjs",
+    "payments:test": "node --test \"supabase/functions/tests/*.test.ts\""
   },
   "private": true
 }

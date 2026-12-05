@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Campus Hub payment edge functions (Deno). Marks these files as ES modules so the Node tests run them as-is."
+}

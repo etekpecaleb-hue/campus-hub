@@ -1,0 +1,33 @@
+{
+  "event": "charge.success",
+  "data": {
+    "id": 4099260516,
+    "domain": "test",
+    "status": "success",
+    "reference": "CH-ORD-MIZ1K2-0A1B2C3D4E5F",
+    "amount": 510000,
+    "message": null,
+    "gateway_response": "Successful",
+    "paid_at": "2026-12-05T10:15:03.000Z",
+    "created_at": "2026-12-05T10:14:21.000Z",
+    "channel": "card",
+    "currency": "NGN",
+    "ip_address": "102.89.0.1",
+    "metadata": { "purpose": "order", "purpose_id": "6f1c1d64-6a8b-4c33-9a43-5a2c1f0e9b10", "payment_id": "0d3e4b4a-9f2c-4f5e-8a1b-7c6d5e4f3a2b" },
+    "fees": 7650,
+    "customer": { "id": 84312, "first_name": "Ada", "last_name": "Test", "email": "ada@example.com", "customer_code": "CUS_xnxdt6s1zg1f4nx", "phone": "+2348000000001" },
+    "authorization": {
+      "authorization_code": "AUTH_8dfhjjdt",
+      "bin": "408408",
+      "last4": "4081",
+      "exp_month": "12",
+      "exp_year": "2030",
+      "card_type": "visa",
+      "bank": "TEST BANK",
+      "country_code": "NG",
+      "brand": "visa",
+      "reusable": true,
+      "signature": "SIG_uSYN4fv1adlAuoij8QXh"
+    }
+  }
+}

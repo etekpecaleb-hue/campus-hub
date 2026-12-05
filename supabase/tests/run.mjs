@@ -217,5 +217,8 @@ ok('members read the channel', (await as(U.ada, () => rows(`select * from messag
 ok('non-members cannot read it', (await as(U.bayo, () => rows(`select * from messages`))).length === 0);
 ok('nobody can send as someone else', await as(U.ada, () => fails(() => exec(`insert into messages (chat_id, sender_id, body) values ('50000000-0000-0000-0000-000000000001', '${U.lecturer}', 'fake')`))));
 
+// ── Paystack gateway (tests/payments.mjs) ────────────────────────────────────────────────────
+await (await import('./payments.mjs')).default({ exec, one, rows, as, fails, ok, U, V, lines });
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
