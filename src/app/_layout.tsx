@@ -15,11 +15,13 @@ import { CallHost } from '@/components/call/call-host';
 import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
 import { describeDrift, useClockSync } from '@/lib/clock';
+import { initMonitoring } from '@/lib/monitoring';
 import { installWebStyles } from '@/lib/web-styles';
 import { useSession } from '@/store/session';
 import { themes } from '@/theme/tokens';
 import { useScheme } from '@/theme/use-theme';
 
+initMonitoring(); // Sentry, only when EXPO_PUBLIC_SENTRY_DSN is set
 SplashScreen.preventAutoHideAsync();
 installWebStyles();
 
