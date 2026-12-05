@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DirectionsSheet } from '@/components/events/directions-sheet';
 import { FriendsGoing } from '@/components/events/event-card';
 import { shareLink } from '@/components/share-sheet';
-import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
+import { PaymentOverlay, PaymentPicker, stageFor, type PayStage } from '@/components/pay/payment';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { MAX_TICKETS_PER_ORDER, quoteTickets, type EventTiming } from '@/lib/events';
 import { compact, naira } from '@/lib/format';
 import { fmtTime } from '@/lib/hours';
+import { payments, reserveServerTickets } from '@/lib/payments';
 import { eventLink } from '@/lib/share';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
@@ -81,23 +82,31 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
   const community = event.communityId ? communityById(event.communityId) : undefined;
   const spotsLeft = event.capacity - event.going;
 
-  const get = () => {
+  const get = async () => {
     setStage('processing');
-    setTimeout(
-      () => {
-        const ticketId = buy({
-          eventId: event.id,
-          tierId: tier.id,
-          qty,
-          holder: `${me.firstName} ${me.lastName}`,
-          total: q.total,
-          payment: q.total > 0 ? payment : undefined,
-        });
-        setStage('success');
-        setTimeout(() => router.replace({ pathname: '/ticket/[id]', params: { id: ticketId, fresh: '1' } }), 1200);
-      },
-      q.total > 0 ? 1600 : 700,
-    );
+    // Mock: today's simulated confirmation. Paystack: the server books and prices the tickets first.
+    const result = await payments.pay({
+      amount: q.total,
+      method: payment,
+      simulateMs: q.total > 0 ? 1600 : 700,
+      onStep: (step) => setStage(stageFor(step)),
+      target: () => reserveServerTickets(tier.id, qty),
+    });
+    if (!result.ok) {
+      setStage('idle');
+      toast(result.message, result.cancelled ? '↩️' : '⚠️');
+      return;
+    }
+    const ticketId = buy({
+      eventId: event.id,
+      tierId: tier.id,
+      qty,
+      holder: `${me.firstName} ${me.lastName}`,
+      total: q.total,
+      payment: q.total > 0 ? payment : undefined,
+    });
+    setStage('success');
+    setTimeout(() => router.replace({ pathname: '/ticket/[id]', params: { id: ticketId, fresh: '1' } }), 1200);
   };
 
   // Guests can look at every event; tickets live in an account (it's also how refunds reach you).

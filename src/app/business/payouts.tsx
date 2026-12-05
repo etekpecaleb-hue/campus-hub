@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BizPage, Panel } from '@/components/business/ui';
+import { PayoutAccountSheet } from '@/components/pay/payout-account-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { InviteStaffSheet } from '@/components/business/vendor-sheets';
 import { Badge } from '@/components/ui/badge';
@@ -14,9 +15,11 @@ import { Stripes } from '@/components/ui/stripes';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
-import { adResults, bank, COMMISSION_RATE, payouts, staff, weekSales } from '@/data/business';
+import { adResults, bank, BUSINESS_VENDOR_ID, COMMISSION_RATE, payouts, staff, weekSales } from '@/data/business';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
+import { isLivePayments, messageOf, PaymentError } from '@/lib/payments';
+import { withdraw, type SavedAccount } from '@/lib/payments/payouts';
 import { useBusiness } from '@/store/business';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -28,6 +31,34 @@ export default function BusinessPayouts() {
   const { isDesktop } = useLayout();
   const orders = useBusiness((s) => s.orders);
   const adPlan = useBusiness((s) => s.adPlan);
+  // Live payments: the account saved through Paystack this session, and the bank sheet.
+  const [account, setAccount] = useState<SavedAccount | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  // TODO(live): the signed-in store's database id once the vendor portal signs in for real.
+  const party = { partyType: 'vendor' as const, partyId: BUSINESS_VENDOR_ID };
+
+  const withdrawNow = async () => {
+    if (!isLivePayments) {
+      toast('Instant withdrawal requested — usually lands in minutes', '⚡');
+      return;
+    }
+    setWithdrawing(true);
+    try {
+      const res = await withdraw(party);
+      toast(
+        res.status === 'requested'
+          ? `${naira(res.amountKobo / 100)} goes out once your new account’s 24-hour wait ends`
+          : `${naira(res.amountKobo / 100)} is on its way to your bank — usually minutes`,
+        '⚡',
+      );
+    } catch (e) {
+      if (e instanceof PaymentError && e.code === 'add_a_verified_payout_account_first') setChanging(true);
+      toast(messageOf(e), '⚠️');
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   const completed = orders.filter((o) => o.status === 'completed').reduce((n, o) => n + o.total, 0);
   const held = orders.filter((o) => o.status === 'preparing' || o.status === 'ready' || o.status === 'with_runner' || o.status === 'new').reduce((n, o) => n + o.total, 0);
@@ -48,9 +79,9 @@ export default function BusinessPayouts() {
             <Badge label="Available today" tone="accent" icon="wallet" />
             <Text style={{ fontFamily: fonts.display, fontSize: 38, lineHeight: 42, color: '#fff' }}>{naira(available)}</Text>
             <Text variant="small" style={{ color: 'rgba(255,255,255,0.8)' }}>
-              Paid out tomorrow at 9:00 AM to {bank.name} {bank.account}.
+              Paid out tomorrow at 9:00 AM to {account ? `${account.bankName} •••• ${account.last4}` : `${bank.name} ${bank.account}`}.
             </Text>
-            <Button title="Withdraw now" variant="accent" size="sm" icon="flash" onPress={() => toast('Instant withdrawal requested — usually lands in minutes', '⚡')} />
+            <Button title="Withdraw now" variant="accent" size="sm" icon="flash" loading={withdrawing} onPress={withdrawNow} />
           </LinearGradient>
         </Animated.View>
         <Panel title="Held until handover">
@@ -65,15 +96,19 @@ export default function BusinessPayouts() {
               <Icon name="business" size={20} color="primary" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">
-                {bank.name} {bank.account}
-              </Text>
+              <Text variant="bodyStrong">{account ? `${account.bankName} •••• ${account.last4}` : `${bank.name} ${bank.account}`}</Text>
               <Text variant="small" color="textMuted">
-                {bank.holder}
+                {account ? account.accountName : bank.holder}
               </Text>
             </View>
           </View>
-          <Button title="Change account" size="sm" variant="secondary" onPress={() => toast('Changing payout accounts needs your PIN and a BVN check', '🔐')} />
+          <Button
+            title="Change account"
+            size="sm"
+            variant="secondary"
+            onPress={() => (isLivePayments ? setChanging(true) : toast('Changing payout accounts needs your PIN and a BVN check', '🔐'))}
+          />
+          {changing && <PayoutAccountSheet party={party} onClose={() => setChanging(false)} onSaved={setAccount} />}
         </Panel>
       </Grid>
 

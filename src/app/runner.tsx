@@ -9,6 +9,7 @@ import { ThemeButton } from '@/components/theme-menu';
 import { BarChart } from '@/components/business/ui';
 import { CampusMap } from '@/components/campus-map';
 import { CodeInput } from '@/components/onboarding/code-input';
+import { PayoutAccountSheet } from '@/components/pay/payout-account-sheet';
 import { RunnerBadge } from '@/components/runners/runner-ui';
 import { ScanSheet } from '@/components/scan/scan-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
@@ -30,6 +31,8 @@ import { rider } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
+import { isLivePayments, messageOf, PaymentError } from '@/lib/payments';
+import { withdraw as liveWithdraw } from '@/lib/payments/payouts';
 import { RUNNER_NO_SHOW_FEE } from '@/lib/pricing';
 import { walkLabel, walkRoute } from '@/lib/walk';
 import { myPay, runnerProfile, runnerTier, useRunner, type RunnerJob } from '@/store/runner';
@@ -520,6 +523,8 @@ function Wallet({ compact }: { compact?: boolean }) {
   const wallet = useRunner((s) => s.wallet);
   const history = useRunner((s) => s.history);
   const withdraw = useRunner((s) => s.withdraw);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [addingBank, setAddingBank] = useState(false);
   const earned = history.filter((h) => h.kind !== 'withdrawal');
   const today = earned.reduce((n, h) => n + h.amount, 0);
   const drops = earned.filter((h) => h.kind === 'drop').length;
@@ -547,11 +552,33 @@ function Wallet({ compact }: { compact?: boolean }) {
         variant="accent"
         full
         disabled={wallet <= 0}
-        onPress={() => {
-          const amount = withdraw();
-          toast(`${naira(amount)} sent to your bank — usually arrives in minutes`, '🏦');
+        loading={withdrawing}
+        onPress={async () => {
+          if (!isLivePayments) {
+            const amount = withdraw();
+            toast(`${naira(amount)} sent to your bank — usually arrives in minutes`, '🏦');
+            return;
+          }
+          // Live: Campus Hub sends what the server says is available, as a Paystack transfer.
+          setWithdrawing(true);
+          try {
+            const res = await liveWithdraw({ partyType: 'runner' });
+            withdraw();
+            toast(
+              res.status === 'requested'
+                ? `${naira(res.amountKobo / 100)} goes out once your new account’s 24-hour wait ends`
+                : `${naira(res.amountKobo / 100)} sent to your bank — usually arrives in minutes`,
+              '🏦',
+            );
+          } catch (e) {
+            if (e instanceof PaymentError && e.code === 'add_a_verified_payout_account_first') setAddingBank(true);
+            toast(messageOf(e), '⚠️');
+          } finally {
+            setWithdrawing(false);
+          }
         }}
       />
+      {addingBank && <PayoutAccountSheet party={{ partyType: 'runner' }} onClose={() => setAddingBank(false)} />}
       {!compact && (
         <View style={{ backgroundColor: t.surface, borderRadius: radius.lg, padding: 12 }}>
           <Text variant="smallStrong" style={{ marginBottom: 6 }}>

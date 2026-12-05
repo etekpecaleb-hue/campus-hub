@@ -7,6 +7,7 @@ import { Divider } from '@/components/ui/layout';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { naira } from '@/lib/format';
+import type { PayStep } from '@/lib/payments';
 import type { PaymentMethod } from '@/store/orders';
 import { usePayments } from '@/store/payments';
 import { radius } from '@/theme/tokens';
@@ -55,7 +56,11 @@ export function PaymentPicker({ value, onChange }: { value: PaymentMethod; onCha
   );
 }
 
-export type PayStage = 'idle' | 'processing' | 'success';
+/** `authorizing` only happens with real payments: the Paystack window is open over the app. */
+export type PayStage = 'idle' | 'processing' | 'authorizing' | 'success';
+
+/** The overlay stage for a step reported by `payments.pay` (lib/payments). */
+export const stageFor = (step: PayStep): PayStage => (step === 'authorizing' ? 'authorizing' : 'processing');
 
 /** Full-screen "Confirming payment…" → big tick overlay. Renders nothing while idle. */
 export function PaymentOverlay({ stage, amount, method, done }: { stage: PayStage; amount: number; method: PaymentMethod; done: string }) {
@@ -70,6 +75,18 @@ export function PaymentOverlay({ stage, amount, method, done }: { stage: PayStag
             <Text variant="h3">Confirming payment…</Text>
             <Text variant="small" color="textMuted" center>
               {naira(amount)} · {paymentTitle(method)}
+            </Text>
+          </>
+        ) : stage === 'authorizing' ? (
+          <>
+            <View style={[styles.lock, { backgroundColor: t.trustSoft }]}>
+              <Icon name="lock-closed" size={26} color="trust" />
+            </View>
+            <Text variant="h3" center>
+              Finish paying with Paystack
+            </Text>
+            <Text variant="small" color="textMuted" center>
+              {naira(amount)} · {paymentTitle(method)}. Your money is held by Campus Hub until your order is complete.
             </Text>
           </>
         ) : (
@@ -96,4 +113,5 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 32, zIndex: 50 },
   payCard: { width: '100%', maxWidth: 320, borderRadius: radius.xxl, padding: 28, alignItems: 'center', gap: 12 },
   check: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
+  lock: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });

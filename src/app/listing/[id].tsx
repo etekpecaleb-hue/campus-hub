@@ -22,6 +22,7 @@ import { Grid } from '@/components/web/grid';
 import type { Listing } from '@/data/listings';
 import { useLayout } from '@/hooks/use-layout';
 import { compact, naira, timeAgo } from '@/lib/format';
+import { notOnlineYet, payments } from '@/lib/payments';
 import { buyerFee } from '@/lib/pricing';
 import { listingLink } from '@/lib/share';
 import { useChats } from '@/store/chats';
@@ -83,16 +84,20 @@ function ListingDetail({ listing: l }: { listing: Listing }) {
     router.push(`/chat/${chatId}`);
   };
 
-  const pay = () => {
+  const pay = async () => {
     setStage('processing');
+    const result = await payments.pay({ amount: q.total, method: payment, simulateMs: 1600, target: notOnlineYet('for market listings') });
+    if (!result.ok) {
+      setStage('idle');
+      toast(result.message, '⚠️');
+      return;
+    }
+    reserve(l.id, q.total, payment);
+    setStage('success');
     setTimeout(() => {
-      reserve(l.id, q.total, payment);
-      setStage('success');
-      setTimeout(() => {
-        setStage('idle');
-        setBuying(false);
-      }, 1300);
-    }, 1600);
+      setStage('idle');
+      setBuying(false);
+    }, 1300);
   };
 
   const gallery = (
