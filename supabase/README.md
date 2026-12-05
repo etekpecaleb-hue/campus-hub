@@ -25,6 +25,8 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `functions/` | The Paystack edge functions (Deno): start and check charges, the webhook, refunds and payouts. See [Payments](#payments-paystack) |
 | `migrations/…05200001_hq_role.sql` | The `hq` role for CaChi HQ, the company console above every campus |
 | `migrations/…05200002_hq_console.sql` | Campus lifecycle (draft, pilot, live, paused), feature flags per campus, versioned platform settings (fees, commission, runner shares), console access and suspensions, and an append-only audit log of every HQ change. Only HQ writes them |
+| `migrations/20261206300001_notifications.sql` | Notifications: phones registered for pushes (per portal), the delivery queue that triggers fill (order steps, tickets and events, announcements to their audience), alert settings per category, and the inbox actions. See [Notifications](#notifications) |
+| `functions/notify-dispatch/` | Sends the queue through Expo Push every minute, with a Termii SMS fallback for critical order steps. See [Notifications](#notifications) |
 | `seed.sql` | The RSU campus, its student email domain and its delivery spots |
 | `tests/` | Runs everything on an in-memory Postgres and checks the rules (`npm run db:test`) |
 
@@ -119,6 +121,7 @@ Everything below is configuration: no code changes. Do it on a **staging** proje
 3. Storage buckets: `avatars`, `posts`, `clips`, `listings` (public); `library` and
    `records-imports` (private).
 4. Payments (Paystack): deploy the payment functions and connect Paystack, see [Payments](#payments-paystack).
+5. Notifications: deploy `notify-dispatch`, schedule it and set up Expo push, see [Notifications](#notifications).
 
 ### 2. Point the app at it
 
@@ -452,3 +455,124 @@ they give up escrow — which is the product.
   current protection.
 - Partial refunds (every refund is the full charge) and refunds after release (support handles those by hand).
 - Paystack for dues and the student market (`create_payment` supports orders and tickets only).
+
+## Notifications
+
+Built and tested, switched off. Mock mode keeps the prototype's inbox exactly as it is. In live mode the
+inbox is the database, and pushes start once `notify-dispatch` is deployed and scheduled. No Expo, Firebase,
+Apple or Termii setup has been done for it yet (see [What to set up](#what-to-set-up)).
+
+### How it works
+
+1. **Inbox first.** Every notification is a row in `notifications`, the in-app inbox. A trigger queues one
+   push for each new row (`notification_outbox`), so anything that calls `notify()` or `notify_user()` also
+   reaches the phone. Alert settings only silence pushes: everything still lands in the inbox.
+2. **What creates them.** The order actions already tell the store about a paid order and the buyer about
+   each step; triggers add a runner taking the delivery, a new job for the runners online and a bag refused
+   at the door. Tickets: booked, passed on and refunded; a new time or venue reaches every holder, and a
+   reminder goes out 2 hours before. Announcements reach exactly their audience (the rule students read them
+   by; a test checks the two agree), in batches, so a whole-school notice doesn't hold up the sender.
+3. **Phones.** The app registers the phone for each portal signed in (`register_push_device`), once the
+   person allows notifications. Students are asked at a sensible moment (after ordering, or in the inbox),
+   never at first launch; a deliberate sign-in to the store or runner app asks at once. Signing out of a
+   portal forgets the phone for it. Tapping a push opens its screen in the right account and marks it read.
+   The web gets the inbox only.
+4. **Sending.** Supabase Cron calls `notify-dispatch` every minute. It claims queued pushes (two runs never
+   take the same one), sends them to the Expo Push API 100 at a time, and records which phones have each
+   one, so a retry only goes to the phones that didn't. Failures back off (a minute, doubling, at most an
+   hour; 6 tries). Receipts are read after 15 minutes, and a phone Expo no longer knows is forgotten.
+5. **Priorities.** *Critical* is an order step the buyer must act on now: the runner is on the way, or a
+   pickup order is ready. It ignores quiet hours and, if the push reaches none of their phones, goes by SMS
+   through Termii (at most 5 texts a day each). *Urgent* (urgent announcements, new runner jobs, an event
+   changed less than a day before) ignores quiet hours. Everything else follows the person's settings, and
+   quiet hours (off by default; 11 PM to 6 AM on the campus clock) deliver it without a sound.
+6. **Stale pushes aren't sent.** A runner job is dropped after 30 minutes, an order step after 3 hours, an
+   event alert after 12, a chat after a day, anything else after 3 days; so is a push already read in the app.
+7. **Never a code.** Pickup codes, ticket codes and seal numbers never go into a notification, a push or a
+   text: they show on lock screens. `prepare_notification` removes them from every notification about an
+   order or a ticket, and the function's payload builders hide anything that still looks like one. A test
+   fails if any builder lets one through.
+
+| Function | Called by | Auth |
+| --- | --- | --- |
+| `notify-dispatch` | Supabase Cron, every minute | `x-worker-secret` header (deploy with `--no-verify-jwt`) |
+
+In the app, `src/lib/notify/` holds the calls (`api.ts`, made as each portal's own account; `lib/backend`
+hands it the token through `setNotifyAuth`), the sync that keeps the inbox current and the phone registered
+(`sync.ts`), and expo-notifications (`push.native.ts`, loaded only in live mode; `push.ts` is the web's
+stand-in). `components/notify/push-prompt.tsx` is the in-app ask before the system prompt.
+
+### Tests
+
+```powershell
+npm run db:test
+npm test
+npm run functions:check
+```
+
+`db:test` runs `tests/notify-checks.mjs`: phones and who can see them, every order step (and that no pickup
+code, seal number or ticket code reaches a notification), announcements reaching exactly their audience,
+tickets and reminders, settings, and the queue (claiming, retries, the SMS limit, receipts, housekeeping).
+`npm test` runs `notify-dispatch` against fake Expo and Termii servers (rate limits, outages, dead phones, the
+SMS fallback, the worker secret), the leak test over every payload builder, and the app's calls and inbox.
+
+### Secrets
+
+| Secret | What it's for |
+| --- | --- |
+| `NOTIFY_WORKER_SECRET` | the `x-worker-secret` Supabase Cron sends to `notify-dispatch`; without it the function answers 503 |
+| `EXPO_ACCESS_TOKEN` | optional; required once *Enhanced push security* is on for the Expo project |
+| `NOTIFY_SMS_FALLBACK` | `false` turns the SMS fallback off |
+| `TERMII_API_KEY`, `TERMII_SENDER_ID` (`TERMII_CHANNEL`, `TERMII_BASE_URL`) | the same Termii settings as the sign-in codes ([step 3](#3-phone-sign-in-with-termii-delivering-the-codes)); without them, no texts |
+
+### Deploying (later, with the user's go-ahead)
+
+```powershell
+npx supabase functions deploy notify-dispatch --no-verify-jwt
+```
+
+Then schedule it every minute, with the secret in Vault (as for `paystack-worker`):
+
+```sql
+select vault.create_secret('<NOTIFY_WORKER_SECRET>', 'notify_worker_secret');
+select cron.schedule('notify-dispatch', '* * * * *', $$
+  select net.http_post(
+    url := 'https://<project-ref>.supabase.co/functions/v1/notify-dispatch',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-worker-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'notify_worker_secret')),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 55000)
+$$);
+```
+
+A run stops taking new work after 40 seconds, so runs rarely overlap; when they do, they never send the
+same push twice.
+
+### What to set up
+
+None of this has been created. Each item needs the user's own account:
+
+1. **App ids and an EAS project.** `app.json` has no Android package or iOS bundle identifier yet; choose
+   them (they can't change after release). `npx eas-cli@latest init` then links the app to an Expo project
+   and writes `extra.eas.projectId`, which the push token needs. Without it the app skips push
+   registration and shows only the inbox.
+2. **Android: Firebase Cloud Messaging.** A Firebase project with the Android app, its `google-services.json`
+   (`android.googleServicesFile` in `app.json`), and an FCM V1 service-account key uploaded to EAS
+   (`npx eas-cli@latest credentials` → Android → FCM V1).
+3. **iOS: an APNs key.** Needs a paid Apple Developer account. `npx eas-cli@latest credentials` → iOS creates
+   or uploads the push key.
+4. **A development build** to try pushes: Expo Go on Android can't receive them, and the web shows the inbox
+   only.
+5. **Optional: an Expo access token**, with *Enhanced push security* turned on, as `EXPO_ACCESS_TOKEN`.
+6. **Termii for the SMS fallback:** the sign-in codes' account and approved sender ID. Every text costs money;
+   there are at most 5 a day per person, only for critical order steps and only when a push reached none
+   of their phones. `NOTIFY_SMS_FALLBACK=false` keeps texts off.
+7. **The Android notification icon:** a 96×96 white-on-transparent PNG of the small CaChi mark, set as the
+   `expo-notifications` plugin's `icon` (with `color` CaChi blue). Android draws this icon from its shape
+   alone, so the full-colour app icon would show as a plain square.
+
+### Not built yet
+
+- Chat alerts: the chat backend should call `notify_user(…)` with category `chats` for a new message (the
+  setting and the Android channel exist already).
+- A new portal also needs `is_notify_portal()` updated, in a new migration (a unit test fails until it is).
