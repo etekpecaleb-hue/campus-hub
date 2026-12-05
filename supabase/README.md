@@ -25,6 +25,9 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `functions/` | The Paystack edge functions (Deno): start and check charges, the webhook, refunds and payouts. See [Payments](#payments-paystack) |
 | `migrations/…05200001_hq_role.sql` | The `hq` role for CaChi HQ, the company console above every campus |
 | `migrations/…05200002_hq_console.sql` | Campus lifecycle (draft, pilot, live, paused), feature flags per campus, versioned platform settings (fees, commission, runner shares), console access and suspensions, and an append-only audit log of every HQ change. Only HQ writes them |
+| `migrations/20261206200001_media_storage.sql` | Storage buckets and who may upload or read each file: profile and product photos (public), feed, market, library and ID-card files (private). See [Media and storage](#media-and-storage) |
+| `migrations/20261206200002_clip_uploads.sql` | Trends uploads through a video provider (Mux or Cloudflare Stream): each upload from address to published clip |
+| `functions/video-upload-url/`, `functions/video-webhook/` | One-time upload addresses for Trends videos, and the provider's events that publish them |
 | `seed.sql` | The RSU campus, its student email domain and its delivery spots |
 | `tests/` | Runs everything on an in-memory Postgres and checks the rules (`npm run db:test`) |
 
@@ -71,7 +74,8 @@ npm test
 ```
 
 Unit tests for sign-in (mock and live, against a fake Supabase client), the records contract, the
-webhook signatures and both server functions. `npm run functions:check` type-checks the functions.
+webhook signatures, the media service (uploads, signed links, Trends videos) and the server functions.
+`npm run functions:check` type-checks the functions.
 
 ## How sign-in works
 
@@ -116,8 +120,9 @@ Everything below is configuration: no code changes. Do it on a **staging** proje
    ```
    then run `seed.sql` in the SQL editor. **Confirm the student email domain** it sets
    (`student.rsu.edu.ng`) with the ICTC, and keep `src/data/campus.ts` → `studentEmailDomain` the same.
-3. Storage buckets: `avatars`, `posts`, `clips`, `listings` (public); `library` and
-   `records-imports` (private).
+3. Storage buckets come with the migrations (`avatars` and `products` public; `posts`, `listings`,
+   `library`, `id-cards` and `records-imports` private). Decide on image transformations and the
+   video provider: see [Media and storage](#media-and-storage).
 4. Payments (Paystack): deploy the payment functions and connect Paystack, see [Payments](#payments-paystack).
 
 ### 2. Point the app at it
@@ -452,3 +457,136 @@ they give up escrow — which is the product.
   current protection.
 - Partial refunds (every refund is the full charge) and refunds after release (support handles those by hand).
 - Paystack for dues and the student market (`create_payment` supports orders and tickets only).
+
+## Media and storage
+
+Photos, documents and ID cards go to Supabase Storage; Trends videos go to a video provider. Built and
+tested, live only: in mock mode nothing is uploaded and a picked photo stays on the phone, as in the prototype.
+
+### Buckets
+
+Created by `migrations/20261206200001_media_storage.sql`; the app's copy of the limits is `src/lib/media/rules.ts`.
+
+| Bucket | Holds | Served | Limit | Types | Who uploads | Who reads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `avatars` | Profile photos | Public CDN | 2 MB | JPEG, PNG, WebP | The person, into their own folder | Anyone with the link |
+| `products` | Store product photos | Public CDN | 5 MB | JPEG, PNG, WebP | The store's owner and managers, into the store's folder | Anyone with the link (guests browse the Market) |
+| `posts` | Feed photos | Signed links, 1 hour | 5 MB | JPEG, PNG, WebP | Anyone signed in, into their own folder | Signed-in people on the same campus |
+| `listings` | Student-market photos | Signed links, 1 hour | 5 MB | JPEG, PNG, WebP | Anyone signed in, into their own folder | Signed-in people on the same campus |
+| `library` | Notes, past questions | Signed links, 10 minutes | 25 MB | PDF, Word, PowerPoint, images | Verified students and staff, into their own folder | The uploader; staff and the campus team while it's in review; the campus once it's live |
+| `id-cards` | ID photos from matric sign-ups | Signed links, 5 minutes | 5 MB | JPEG, PNG, WebP | The student, into their own folder (before they're verified: that's what it's for) | The student; the ICTC and the campus team, for cards attached to a claim on their campus. Not CaChi HQ |
+| `records-imports` | The ICTC's nightly CSV | Server only | 20 MB | CSV | The server (service role) | The server |
+
+- **Paths** are `<campus>/<owner>/<random id>.<ext>`; the owner is the user, or the store for product
+  photos. The rules read the campus and owner from the path, so nobody writes into someone else's folder
+  or another campus. Suspended accounts can't upload.
+- **What's stored in the tables** is the media ref, `<bucket>/<path>` (`profiles.avatar_url`,
+  `posts.media`, `listings.photos`, `products.photos`). `library_docs.file_path` and
+  `student_claims.id_card_path` keep the path inside their own bucket. A trigger refuses a claim or a
+  library document that points at someone else's file, or at a file that isn't there.
+- **Nothing is replaced in place** in `library` or `id-cards`: a new version is a new upload (and a new
+  review). Owners can't remove a library file once it's live, or an ID card while its claim is in review.
+- **Deleting** goes through the Storage API (Supabase refuses direct SQL deletes on its storage tables).
+  The app removes a replaced profile photo or ID card itself.
+
+### On the phone
+
+- Photos are shrunk before they're sent (longest side 512 px for profile photos, 1,600 px for the rest,
+  1,080 px for feed and market photos with Data Saver on) and saved as JPEG, which also drops the
+  location data phones hide in photos. ID cards are never shrunk further: the ICTC must read them.
+  Documents are sent as picked.
+- Uploads show progress, retry three times when the connection drops, and use random names that are
+  never reused, so photos can be cached for a year.
+- Photos are fetched at the size they're shown (twice that for sharp screens; the size itself and lower
+  quality with Data Saver), like the sample photos. Signed links are kept until five minutes before they
+  expire, and the picture is cached under a stable key, so a renewed link doesn't download it again.
+- `expo-image-manipulator` is new in this build: phone builds need rebuilding before live uploads work
+  there. Mock mode and the web are unaffected.
+
+### Image transformations (decide before going live)
+
+Sizing photos on the fly uses Supabase's image transformations: **Pro plan and up**, $5 per 1,000
+origin images a month with 100 included (list prices, December 2026). On the Free plan set
+`EXPO_PUBLIC_MEDIA_TRANSFORMS=off` in the app's settings: photos are then fetched as uploaded, already
+shrunk on the phone (a few hundred KB each). A self-hosted Supabase needs its imgproxy service for them.
+
+### Trends videos: Mux or Cloudflare Stream (decide)
+
+Videos never pass through our servers or Supabase Storage:
+
+1. The app asks `video-upload-url` for an address. The database checks the person may post
+   (`video_upload_start`: verified student or staff, not suspended, campus not paused, 10 uploads an hour).
+2. The function asks the provider for a one-time direct-upload address with the server's secret key;
+   the phone sends the file straight there.
+3. The provider prepares the video. `video-webhook` hears about it (signed events), asks the provider for
+   the MP4 addresses and publishes the clip (`video_upload_ready`, once however often it's called). The
+   author's app also checks the status for a few minutes and says when the clip is live for everyone.
+
+The app plays MP4s (a light one for Data Saver and a sharper one): expo-video plays MP4 on phones and in
+every browser, while HLS streams would need a player library on the web.
+
+Turn it on with `VIDEO_PROVIDER` and the provider's keys in the functions' secrets, and
+`EXPO_PUBLIC_VIDEO=stream` in the app. Until then a recorded clip plays from the phone that made it.
+
+| | Mux (recommended) | Cloudflare Stream |
+| --- | --- | --- |
+| Pricing model | Pay per minute. Basic quality: encoding free; storage $0.0024 per minute a month up to 720p, $0.003 at 1080p (most phone videos); delivery $0.0008 per minute (720p) after 100,000 free minutes a month. The 720p MP4 costs $0.008 per minute to prepare and $0.0006 per minute a month to keep; the estimate below counts the 360p one at the same price | Prepaid: $5 per 1,000 minutes stored a month, $1 per 1,000 minutes delivered. Encoding free; MP4 downloads count as delivery |
+| Free to try | Free plan: 10 videos, enough to test. Adding a card gives a $20 monthly credit | No free tier |
+| Data Saver | Two MP4s: 360p (about 1 MB for 15 seconds) and 720p | One MP4 per video: Data Saver gets the same file |
+| Events | Signed, retried for 24 hours; set up per environment | Signed, one webhook per account; no event when the MP4 is ready (the webhook waits up to 20 seconds, then the author's status check publishes it) |
+| Limits set by Campus Hub | Clips over `VIDEO_MAX_SECONDS` are refused after upload (and deleted at Mux) | `VIDEO_MAX_SECONDS` is set on each upload address; up to 200 MB per upload |
+
+A rough month, from the list prices above (December 2026; check the pricing pages before deciding):
+students upload 1,000 minutes (about 2,000 clips of 30 seconds) and watch 25,000 minutes.
+
+- **Mux:** up to about $16 to prepare the MP4s, $4.20 to keep that month's videos at 1080p with their MP4s
+  (growing by about $4.20 for each month's worth kept), delivery free while under 100,000 minutes. **About
+  $20 in the first month**, about $65 a month after a year.
+- **Cloudflare Stream:** $5 storage (growing by $5 for each month's worth kept) and $25 delivery. **About
+  $30 in the first month**, about $85 a month after a year.
+
+Mux is cheaper at campus scale because of its free delivery minutes, gives Data Saver a real light file,
+and has a free plan to try it with. Cloudflare's prepaid bill is simpler to predict.
+
+**What to sign up for (the user's decision; nothing has been created):**
+
+- **Mux:** an account at mux.com and an environment (one for staging, one for production). An access
+  token with Mux Video read and write (Settings → Access tokens; the secret is shown once). A webhook in
+  that environment pointing at `https://<project>.supabase.co/functions/v1/video-webhook`, whose signing
+  secret goes in `MUX_WEBHOOK_SECRET`. A card on file before production (the free plan stops at 10 videos).
+- **Cloudflare Stream:** a Cloudflare account with Stream storage bought, the account id, an API token
+  with Stream Edit, and the customer code from the Stream page. The webhook is set with
+  `PUT https://api.cloudflare.com/client/v4/accounts/<account id>/stream/webhook` and
+  `{"notificationUrl": "https://<project>.supabase.co/functions/v1/video-webhook"}`; the answer's
+  `secret` goes in `CLOUDFLARE_STREAM_WEBHOOK_SECRET`.
+
+**Secrets** (in `supabase/functions/.env`, never in the app; see `supabase/functions/.env.example`):
+
+| Secret | |
+| --- | --- |
+| `VIDEO_PROVIDER` | `mux` or `cloudflare`. Unset: `video-upload-url` answers `video_not_configured` |
+| `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | The access token |
+| `MUX_WEBHOOK_SECRET` | The webhook signing secret (two, comma-separated, while rotating) |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_TOKEN`, `CLOUDFLARE_STREAM_CUSTOMER_CODE` | The account, the API token and the customer code |
+| `CLOUDFLARE_STREAM_WEBHOOK_SECRET` | The webhook secret |
+| `VIDEO_MAX_SECONDS` | Longest clip accepted (default 60; the app records up to 30) |
+| `VIDEO_ALLOWED_ORIGINS` | Web origins that may upload from a browser, comma-separated (empty: any) |
+| `VIDEO_WEBHOOK_WAIT_SECONDS` | Cloudflare only: how long the webhook waits for the MP4 (default 20) |
+
+Deploying, later and with the user's go-ahead:
+
+```powershell
+npx supabase secrets set --env-file supabase/functions/.env
+npx supabase functions deploy video-upload-url
+npx supabase functions deploy video-webhook --no-verify-jwt
+```
+
+### Not built yet
+
+- Scanned notes don't become a PDF yet: the scanner counts pages, and scans aren't uploaded in live mode.
+- Videos attached to feed posts stay on the phone; only Trends clips go to the video provider.
+- The rows for posts, listings and products are the catalogue's job: media uploads the files and hands
+  back refs for them.
+- Cleaning up files nobody points at (a listing photo uploaded for a listing never created), and a
+  scheduled status check for video uploads left processing.
+- Automatic checks on uploaded images; reports and moderation work as for other content.
