@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
-import { vendorById, type MenuItem, type Vendor } from '@/data/vendors';
+import type { MenuItem, Vendor } from '@/data/vendors';
 import { liveMenu } from '@/lib/store-menu';
+import { useCatalogue } from '@/store/catalogue';
 
 /**
  * One cart per store. An order is one store, one runner and one sealed bag, so a student can fill
@@ -75,8 +76,10 @@ function resolve(vendor: Vendor | undefined, lines: Lines | undefined) {
 export function useCartDetails(vendorId?: string) {
   const carts = useCart((s) => s.carts);
   const activeId = useCart((s) => s.activeId);
+  // The catalogue's stores (mock: the sample data; live: loaded from the database).
+  const vendors = useCatalogue((s) => s.vendors);
   const id = vendorId ?? activeId;
-  return resolve(id ? vendorById(id) : undefined, id ? carts[id] : undefined);
+  return resolve(id ? vendors.find((v) => v.id === id) : undefined, id ? carts[id] : undefined);
 }
 
 export type StoreCart = ReturnType<typeof resolve> & { vendor: Vendor };
@@ -85,8 +88,9 @@ export type StoreCart = ReturnType<typeof resolve> & { vendor: Vendor };
 export function useCarts() {
   const carts = useCart((s) => s.carts);
   const activeId = useCart((s) => s.activeId);
+  const vendors = useCatalogue((s) => s.vendors);
   const list = Object.keys(carts)
-    .map((id) => resolve(vendorById(id), carts[id]))
+    .map((id) => resolve(vendors.find((v) => v.id === id), carts[id]))
     .filter((c): c is StoreCart => !!c.vendor && c.count > 0)
     .sort((a, b) => Number(b.vendor.id === activeId) - Number(a.vendor.id === activeId));
   return { list, count: list.reduce((n, c) => n + c.count, 0) };

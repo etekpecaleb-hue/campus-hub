@@ -14,6 +14,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { PAGE_MAX_WIDTH } from '@/components/web/page';
 import { trending } from '@/data/feed';
+import { useCatalogueEvents, useVendors } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { compact } from '@/lib/format';
@@ -49,7 +50,9 @@ export default function SearchScreen() {
     return () => clearTimeout(id);
   }, []);
 
-  const results = useMemo(() => searchAll(query, listings, myPosts), [query, listings, myPosts]);
+  const vendors = useVendors();
+  const events = useCatalogueEvents();
+  const results = useMemo(() => searchAll(query, listings, myPosts, { vendors, events }), [query, listings, myPosts, vendors, events]);
   const total = SEARCH_KINDS.reduce((n, k) => n + results[k.key].length, 0);
   const active = query.trim().length >= 2;
 

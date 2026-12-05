@@ -14,6 +14,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { CallHost } from '@/components/call/call-host';
 import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
+import { useCatalogueSync } from '@/hooks/use-catalogue';
+import { useLiveOrdersSync } from '@/hooks/use-live-orders';
 import { describeDrift, useClockSync } from '@/lib/clock';
 import { installWebStyles } from '@/lib/web-styles';
 import { useSession } from '@/store/session';
@@ -42,6 +44,10 @@ export default function RootLayout() {
       toast(`Your device clock is ${describeDrift(clock.offsetMs)} — Campus Hub is using network time`, '🕰️');
     }
   });
+
+  // Live mode: the catalogue, and the buyer's orders and tickets, from the database (no-ops in mock mode).
+  useCatalogueSync();
+  useLiveOrdersSync();
 
   // Live mode checks stored sign-ins with the server at launch (a few hundred ms); mock is ready at once.
   const ready = useSession((s) => s.ready);

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 
-import { eventById } from '@/data/events';
+import { isLive } from '@/lib/backend';
+import { buyerDatabase, orderQueries, ordersLive, ticketFromRow, toDevice } from '@/lib/catalogue';
 import { naira } from '@/lib/format';
+import { useCatalogue } from '@/store/catalogue';
 import { useNotifications } from '@/store/notifications';
 import type { PaymentMethod } from '@/store/orders';
 
@@ -19,6 +21,8 @@ export type Ticket = {
   boughtAt: number;
   /** Sent to a friend: they get a fresh code and this one stops working at the gate. */
   transferredTo?: string;
+  /** Live mode: the ticket's database id. */
+  dbId?: string;
 };
 
 export type DuesReceipt = { receipt: string; total: number; payment: PaymentMethod; paidAt: number };
@@ -31,7 +35,14 @@ type EventsState = {
   toggleInterested: (eventId: string) => void;
   transfer: (ticketId: string, personId: string) => void;
   payDues: (duesId: string, prefix: string, total: number, payment: PaymentMethod) => DuesReceipt;
+  /** Live mode: reloads the account's tickets from the database. */
+  sync: () => Promise<void>;
+  /** Live mode: loads one ticket (just booked) and returns its app id. */
+  fetchTicket: (dbId: string) => Promise<string | null>;
 };
+
+/** Live mode: sending a ticket to a friend isn't online yet (transfer_ticket needs their account id). */
+export const canTransferTickets = !ordersLive;
 
 // No 0/O or 1/I — codes get read out loud at the door.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -40,18 +51,7 @@ const chunk = (n: number) => Array.from({ length: n }, () => ALPHABET[Math.floor
 const yesterday = Date.now() - 22 * 60 * 60 * 1000;
 
 export const useEvents = create<EventsState>((set) => ({
-  tickets: [
-    {
-      id: 'TK-7Q4M',
-      eventId: 'football-final',
-      tierId: 'open',
-      qty: 1,
-      code: 'RSU-7Q4M-K92X',
-      holder: 'Tobi Adeyemi',
-      total: 0,
-      boughtAt: yesterday,
-    },
-  ],
+  tickets: isLive ? [] : [{ id: 'TK-7Q4M', eventId: 'football-final', tierId: 'open', qty: 1, code: 'RSU-7Q4M-K92X', holder: 'Tobi Adeyemi', total: 0, boughtAt: yesterday }],
   interested: { 'culture-night': true },
   dues: {},
 
@@ -61,7 +61,7 @@ export const useEvents = create<EventsState>((set) => ({
     const id = `TK-${chunk(4)}`;
     const ticket: Ticket = { ...input, id, code: `RSU-${id.slice(3)}-${chunk(4)}`, boughtAt: Date.now() };
     set((s) => ({ tickets: [ticket, ...s.tickets] }));
-    const event = eventById(input.eventId);
+    const event = useCatalogue.getState().events.find((e) => e.id === input.eventId);
     useNotifications.getState().push({
       kind: 'campus',
       icon: 'ticket',
@@ -84,5 +84,21 @@ export const useEvents = create<EventsState>((set) => ({
       href: `/dues/${duesId}`,
     });
     return receipt;
+  },
+  sync: async () => {
+    if (!ordersLive) return;
+    const { db, userId } = await buyerDatabase();
+    if (!userId) return;
+    const rows = await orderQueries.tickets(db, userId);
+    set({ tickets: rows.map((r) => ticketFromRow(r, toDevice)).filter((tk): tk is Ticket => tk !== null) });
+  },
+  fetchTicket: async (dbId) => {
+    if (!ordersLive) return null;
+    const { db } = await buyerDatabase();
+    const row = await orderQueries.ticket(db, dbId);
+    const ticket = row ? ticketFromRow(row, toDevice) : null;
+    if (!ticket) return null;
+    set((s) => ({ tickets: [ticket, ...s.tickets.filter((tk) => tk.dbId !== ticket.dbId)] }));
+    return ticket.id;
   },
 }));

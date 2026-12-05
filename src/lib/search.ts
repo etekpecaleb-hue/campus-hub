@@ -2,11 +2,11 @@ import type { Href } from 'expo-router';
 
 import type { IconName } from '@/components/ui/icon';
 import { communities, people } from '@/data/chat';
-import { events } from '@/data/events';
+import { events as sampleEvents, type CampusEvent } from '@/data/events';
 import { posts, type Post } from '@/data/feed';
 import { docs } from '@/data/library';
 import type { Listing } from '@/data/listings';
-import { isSoldOut, vendors } from '@/data/vendors';
+import { isSoldOut, vendors as sampleVendors, type Vendor } from '@/data/vendors';
 import { zonedDate } from '@/lib/clock';
 import { eventTiming } from '@/lib/events';
 import { compact, naira } from '@/lib/format';
@@ -56,8 +56,16 @@ function score(q: string, title: string, ...rest: (string | undefined)[]) {
 
 const byScore = (a: SearchHit, b: SearchHit) => b.score - a.score;
 
-/** Everything on campus that matches `query`, grouped by kind and best match first. */
-export function searchAll(query: string, listings: Listing[], myPosts: Post[]): Record<SearchKind, SearchHit[]> {
+/**
+ * Everything on campus that matches `query`, grouped by kind and best match first. Stores and events
+ * come from the catalogue (hooks/use-catalogue); the sample data when none is given.
+ */
+export function searchAll(
+  query: string,
+  listings: Listing[],
+  myPosts: Post[],
+  { vendors, events }: { vendors: Vendor[]; events: CampusEvent[] } = { vendors: sampleVendors, events: sampleEvents },
+): Record<SearchKind, SearchHit[]> {
   const q = query.trim().toLowerCase().replace(/^#/, '');
   const empty = { vendors: [], dishes: [], events: [], listings: [], communities: [], people: [], library: [], posts: [] };
   if (q.length < 2) return empty;

@@ -7,14 +7,14 @@ import { Icon } from '@/components/ui/icon';
 import { PulseDot } from '@/components/ui/pulse-dot';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
-import { vendorById } from '@/data/vendors';
+import { useVendor } from '@/hooks/use-catalogue';
 import { FLOW, STATUS_COPY, type Order } from '@/store/orders';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export function ActiveOrderBanner({ order }: { order: Order }) {
   const t = useTheme();
-  const vendor = vendorById(order.vendorId);
+  const vendor = useVendor(order.vendorId);
   const flow = FLOW[order.fulfillment];
   const step = flow.indexOf(order.status);
   const progress = (step + 1) / flow.length;

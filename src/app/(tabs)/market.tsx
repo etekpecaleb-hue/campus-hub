@@ -18,7 +18,8 @@ import { VendorTile } from '@/components/vendor-tile';
 import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
 import { LISTING_CATEGORIES, type ListingCategory } from '@/data/listings';
-import { categories, products, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
+import { categories, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
+import { useProductCount, useVendors } from '@/hooks/use-catalogue';
 import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
@@ -50,6 +51,7 @@ function useMarket(extra?: (v: Vendor) => boolean) {
   const [filter, setFilter] = useState<Filter>(params.category ?? 'all');
   const [query, setQuery] = useState(params.q ?? '');
   const statusOf = useOpenNow();
+  const vendors = useVendors();
 
   useOnChange(params.category, (category) => {
     if (category) setFilter(category);
@@ -65,7 +67,7 @@ function useMarket(extra?: (v: Vendor) => boolean) {
     const sponsored = found.find((r) => r.vendor.sponsored && statusOf(r.vendor).open);
     const rest = found.filter((r) => r !== sponsored).sort((a, b) => Number(statusOf(b.vendor).open) - Number(statusOf(a.vendor).open));
     return { sponsored, rest, total: found.length };
-  }, [filter, query, extra, statusOf]);
+  }, [vendors, filter, query, extra, statusOf]);
 
   const openCount = vendors.filter((v) => statusOf(v).open).length;
   return { filter, setFilter, query, setQuery, results, openCount };
@@ -141,6 +143,8 @@ function MarketTabs({ tab, setTab, vendorCount, studentCount }: TabProps & { ven
 
 function MarketMobile({ tab, setTab }: TabProps) {
   const t = useTheme();
+  const storeCount = useVendors().length;
+  const productCount = useProductCount();
   const { bottomSpace } = useLayout();
   const { filter, setFilter, query, setQuery, results, openCount } = useMarket();
   const shop = useShop(query);
@@ -160,7 +164,7 @@ function MarketMobile({ tab, setTab }: TabProps) {
           <Text variant="h1">Market</Text>
           <Text variant="small" color="textMuted">
             {tab === 'shop'
-              ? `${products.length} items from ${vendors.length} campus stores`
+              ? `${productCount} items from ${storeCount} campus stores`
               : tab === 'stores'
                 ? `${openCount} stores open on campus right now`
                 : `${students.total} items from verified students`}
@@ -241,6 +245,8 @@ function MarketMobile({ tab, setTab }: TabProps) {
 }
 
 function MarketDesktop({ tab, setTab }: TabProps) {
+  const storeCount = useVendors().length;
+  const productCount = useProductCount();
   const [openNow, setOpenNow] = useState(false);
   const [mode, setMode] = useState<Fulfillment | 'any'>('any');
   const statusOf = useOpenNow();
@@ -263,7 +269,7 @@ function MarketDesktop({ tab, setTab }: TabProps) {
         title="Market"
         subtitle={
           tab === 'shop'
-            ? `${products.length} items from ${vendors.length} campus stores — phones, fans, food, books and more, delivered sealed.`
+            ? `${productCount} items from ${storeCount} campus stores — phones, fans, food, books and more, delivered sealed.`
             : tab === 'stores'
               ? `${openCount} stores open on campus right now — food, printing, laundry, gadgets and more.`
               : 'Textbooks, gadgets and hostel essentials from verified students — the money is held until you meet.'

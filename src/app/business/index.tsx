@@ -14,6 +14,7 @@ import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { adResults, bank, COMMISSION_RATE, customerMix, hourly, owner, reviews, topItems, weekSales } from '@/data/business';
 import { useLayout } from '@/hooks/use-layout';
+import { useMyStoreHours } from '@/hooks/use-live-vendor';
 import { dayLabel, todayKey, WEEK } from '@/lib/hours';
 import { compact, greeting, naira } from '@/lib/format';
 import { useBusiness } from '@/store/business';
@@ -24,7 +25,7 @@ export default function BusinessOverview() {
   const t = useTheme();
   const { isDesktop } = useLayout();
   const orders = useBusiness((s) => s.orders);
-  const hours = useBusiness((s) => s.hours);
+  const hours = useMyStoreHours();
   const todayDay = todayKey();
   const counts = {
     new: orders.filter((o) => o.status === 'new').length,

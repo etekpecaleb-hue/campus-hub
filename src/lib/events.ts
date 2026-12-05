@@ -12,6 +12,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * An event that is still running counts as today's; one that has finished moves to next week.
  */
 export function nextStart(e: CampusEvent, now = zonedDate()) {
+  // Live events have a date of their own (the database's starts_at), not a weekly slot.
+  if (e.startsAt != null) return zonedDate(e.startsAt);
   const weekday = e.weekday === 'today' ? now.getDay() : e.weekday;
   const start = new Date(now);
   start.setHours(Math.floor(e.start / 60), e.start % 60, 0, 0);

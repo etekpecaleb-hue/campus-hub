@@ -27,6 +27,8 @@ export type CampusEvent = {
   weekday: number | 'today';
   /** Minutes after midnight, campus time. */
   start: number;
+  /** Live mode: the exact start (ms, network time) from the database; it overrides the weekly slot. */
+  startsAt?: number;
   durationMin: number;
   venue: string;
   /** The spot on the campus map, when the venue is on it (for walking directions). */

@@ -3,6 +3,7 @@ import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform } from 'react-native';
 
 import { BUSINESS_NAV, BusinessShell, useNewOrderCount, useOrderFeed } from '@/components/business/shell';
+import { StoreGate } from '@/components/business/store-gate';
 import { PillTabBar } from '@/components/tab-bar';
 import type { IconName } from '@/components/ui/icon';
 import { isLive } from '@/lib/backend/config';
@@ -23,11 +24,13 @@ export default function BusinessLayout() {
   if ((Platform.OS === 'web' || isLive) && !signedIn) return <Redirect href={{ pathname: '/login', params: { portal: 'vendor' } }} />;
   return (
     <BusinessShell>
-      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BusinessTabBar {...props} />}>
-        {BUSINESS_NAV.map((n) => (
-          <Tabs.Screen key={n.route} name={n.route} options={{ title: n.label }} />
-        ))}
-      </Tabs>
+      <StoreGate>
+        <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <BusinessTabBar {...props} />}>
+          {BUSINESS_NAV.map((n) => (
+            <Tabs.Screen key={n.route} name={n.route} options={{ title: n.label }} />
+          ))}
+        </Tabs>
+      </StoreGate>
     </BusinessShell>
   );
 }

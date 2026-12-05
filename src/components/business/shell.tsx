@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,14 +17,17 @@ import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
 import { VendorNotificationsSheet } from '@/components/business/vendor-sheets';
 import { useRail } from '@/components/web/side-rail';
-import { BUSINESS_VENDOR_ID, owner } from '@/data/business';
-import { vendorById } from '@/data/vendors';
+import { owner } from '@/data/business';
+import { useBusinessVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
+import { useMyStoreHours, useMyStoreSwitches } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
+import { ordersLive } from '@/lib/catalogue';
 import { zonedDate } from '@/lib/clock';
 import { openStatus } from '@/lib/hours';
 import { naira } from '@/lib/format';
 import { useBusiness } from '@/store/business';
+import { businessVendorId } from '@/store/catalogue';
 import { useSession } from '@/store/session';
 import { useOrders } from '@/store/orders';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -40,19 +43,23 @@ export const BUSINESS_NAV: { label: string; href: Href; route: string; icon: [Ic
 
 const titleFor = (path: string) => BUSINESS_NAV.find((n) => (n.href === '/business' ? path === '/business' : path.startsWith(String(n.href))))?.label ?? 'Overview';
 
+const LIVE_ORDERS_MS = 15_000;
+
 /**
- * Keeps the order queue alive: a new order lands every ~35s, and orders the
- * student places in the student app show up here too.
+ * Keeps the order queue alive. Prototype: a new order lands every ~35s, and orders the student
+ * places in the student app show up here too. Live orders: the store's orders reload every 15s
+ * (and when the app comes back to the front), and new ones are announced.
  */
 export function useOrderFeed() {
   useEffect(() => {
+    if (ordersLive) return liveOrderFeed();
     const timer = setInterval(() => {
       const order = useBusiness.getState().simulateOrder();
       if (order) toast(`New order ${order.id} · ${naira(order.total)}`, '🔔');
     }, 35_000);
     const unsubscribe = useOrders.subscribe((state, prev) => {
       for (const o of state.orders) {
-        if (o.vendorId !== BUSINESS_VENDOR_ID || prev.orders.some((p) => p.id === o.id)) continue;
+        if (o.vendorId !== businessVendorId() || prev.orders.some((p) => p.id === o.id)) continue;
         useBusiness.getState().receive({
           id: o.id,
           code: o.code,
@@ -72,6 +79,29 @@ export function useOrderFeed() {
       unsubscribe();
     };
   }, []);
+}
+
+function liveOrderFeed() {
+  const sync = () => void useBusiness.getState().syncOrders().catch(() => undefined);
+  sync();
+  const timer = setInterval(() => {
+    if (AppState.currentState === 'active') sync();
+  }, LIVE_ORDERS_MS);
+  const sub = AppState.addEventListener('change', (state) => {
+    if (state === 'active') sync();
+  });
+  // Announce orders that weren't there on the last load (never the first load: those aren't new).
+  const unsubscribe = useBusiness.subscribe((state, prev) => {
+    if (!prev.ordersFor || prev.ordersFor !== state.ordersFor) return;
+    for (const o of state.orders) {
+      if (o.status === 'new' && !prev.orders.some((p) => p.id === o.id)) toast(`New order ${o.id} · ${naira(o.total)}`, '🔔');
+    }
+  });
+  return () => {
+    clearInterval(timer);
+    sub.remove();
+    unsubscribe();
+  };
 }
 
 export function useNewOrderCount() {
@@ -95,9 +125,9 @@ export function BusinessShell({ children }: { children: ReactNode }) {
 /** "Taking orders" switch. Opening hours set the schedule; this pauses or resumes orders right now. */
 function StoreSwitch({ compact }: { compact?: boolean }) {
   const t = useTheme();
-  const open = useBusiness((s) => s.storeOpen);
+  const { open } = useMyStoreSwitches();
   const toggle = useBusiness((s) => s.toggleOpen);
-  const hours = useBusiness((s) => s.hours);
+  const hours = useMyStoreHours();
   const now = useNow(60_000);
   const schedule = openStatus(hours, zonedDate(now));
   const live = open && schedule.open;
@@ -126,8 +156,8 @@ function BusinessSidebar() {
   const pathname = usePathname();
   const { collapsed, toggle } = useRail('business-sidebar');
   const newOrders = useNewOrderCount();
-  const vendor = vendorById(BUSINESS_VENDOR_ID)!;
-  const open = useBusiness((s) => s.storeOpen);
+  const vendor = useBusinessVendor();
+  const { open } = useMyStoreSwitches();
   const expanded = !collapsed;
   const width = useSharedValue(expanded ? 256 : 84);
   useEffect(() => {
@@ -195,6 +225,7 @@ function BusinessSidebar() {
       </ScrollView>
 
       <View style={[styles.sideFooter, !expanded && { alignItems: 'center' }]}>
+        {vendor && (
         <Tap scaleTo={0.98} onPress={() => router.push(`/vendor/${vendor.id}`)} style={[styles.storeCard, !expanded && { padding: 4 }]} accessibilityLabel="View your storefront">
           <Photo id={vendor.cover} requestWidth={44} requestHeight={44} width={40} height={40} radius={12} fallbackEmoji={vendor.emoji} />
           {expanded && (
@@ -208,6 +239,7 @@ function BusinessSidebar() {
             </View>
           )}
         </Tap>
+        )}
         <Tap scaleTo={0.98} onPress={() => router.navigate('/')} style={styles.switchLink} accessibilityLabel="Switch to the student app">
           <Icon name="swap-horizontal" size={16} tint="rgba(255,255,255,0.75)" />
           {expanded && (
@@ -233,15 +265,16 @@ function BusinessSidebar() {
 function BusinessTopBar() {
   const t = useTheme();
   const pathname = usePathname();
-  const busy = useBusiness((s) => s.busy);
+  const { busy } = useMyStoreSwitches();
   const toggleBusy = useBusiness((s) => s.toggleBusy);
+  const storeName = useBusinessVendor()?.name;
   const freshOrders = useBusiness((s) => s.orders.filter((o) => o.status === 'new').length);
   const [bellOpen, setBellOpen] = useState(false);
   return (
     <View style={[styles.topbar, { borderColor: t.border, backgroundColor: t.background }]}>
       <View style={{ flex: 1 }}>
         <Text variant="caption" color="textMuted">
-          Iya Basira’s Kitchen
+          {storeName}
         </Text>
         <Text variant="h2">{titleFor(pathname)}</Text>
       </View>

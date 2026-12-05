@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { CONDITION_LABEL, isSoldOut, type Product } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useLiveVendor } from '@/hooks/use-live-vendor';
+import { useCatalogueReady } from '@/hooks/use-catalogue';
 import { useMarketProducts } from '@/hooks/use-store-menu';
 import { naira } from '@/lib/format';
 import { productLink } from '@/lib/share';
@@ -35,8 +36,10 @@ export default function ProductScreen() {
   // Live products, so a vendor's new items, prices and stock show straight away.
   const all = useMarketProducts();
   const product = all.find((p) => p.item.id === id);
+  const ready = useCatalogueReady();
   const { isDesktop } = useLayout();
   if (!product) {
+    if (!ready) return <Screen />;
     return (
       <Screen>
         <Header title="Item not found" />

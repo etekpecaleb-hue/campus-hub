@@ -13,13 +13,13 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { firstName } from '@/data/chat';
-import { eventById } from '@/data/events';
+import { useCatalogueEvent, useCatalogueReady } from '@/hooks/use-catalogue';
 import { useEventTiming } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
 import { calendarLink } from '@/lib/events';
 import { clockTime } from '@/lib/format';
 import { useChats } from '@/store/chats';
-import { useEvents } from '@/store/events';
+import { canTransferTickets, useEvents } from '@/store/events';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -27,8 +27,10 @@ export default function TicketScreen() {
   const t = useTheme();
   const { isDesktop } = useLayout();
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
-  const ticket = useEvents((s) => s.tickets.find((tk) => tk.id === id));
-  const event = ticket ? eventById(ticket.eventId) : undefined;
+  // Live tickets open by their number or by their database id (a link from a notification).
+  const ticket = useEvents((s) => s.tickets.find((tk) => tk.id === id || tk.dbId === id));
+  const event = useCatalogueEvent(ticket?.eventId);
+  const ready = useCatalogueReady();
   const timing = useEventTiming(event);
   const transfer = useEvents((s) => s.transfer);
   const send = useChats((s) => s.send);
@@ -40,6 +42,7 @@ export default function TicketScreen() {
     if (fresh === '1') toast('Saved to My tickets — it works offline', '🎟️');
   }, [fresh]);
 
+  if (!ready) return <Screen />;
   if (!ticket || !event || !timing) {
     return (
       <Screen>
@@ -58,7 +61,7 @@ export default function TicketScreen() {
     : [
         { icon: 'calendar-outline', label: 'Add to calendar', onPress: () => Linking.openURL(calendarLink(event, timing.start)) },
         { icon: 'navigate-outline', label: 'Directions', onPress: () => setDirections(true) },
-        { icon: 'swap-horizontal-outline', label: 'Transfer', onPress: () => setTransferring(true) },
+        ...(canTransferTickets ? [{ icon: 'swap-horizontal-outline' as IconName, label: 'Transfer', onPress: () => setTransferring(true) }] : []),
         details,
       ];
 

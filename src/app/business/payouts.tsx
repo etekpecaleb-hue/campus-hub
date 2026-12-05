@@ -15,8 +15,10 @@ import { Stripes } from '@/components/ui/stripes';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
-import { adResults, bank, BUSINESS_VENDOR_ID, COMMISSION_RATE, payouts, staff, weekSales } from '@/data/business';
+import { adResults, bank, COMMISSION_RATE, payouts, staff, weekSales } from '@/data/business';
+import { useBusinessVendorId } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
+import { dbVendorId } from '@/lib/catalogue';
 import { naira } from '@/lib/format';
 import { isLivePayments, messageOf, PaymentError } from '@/lib/payments';
 import { withdraw, type SavedAccount } from '@/lib/payments/payouts';
@@ -35,8 +37,9 @@ export default function BusinessPayouts() {
   const [account, setAccount] = useState<SavedAccount | null>(null);
   const [changing, setChanging] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
-  // TODO(live): the signed-in store's database id once the vendor portal signs in for real.
-  const party = { partyType: 'vendor' as const, partyId: BUSINESS_VENDOR_ID };
+  // The signed-in store's database id (live), or the sample store's.
+  const storeId = useBusinessVendorId();
+  const party = { partyType: 'vendor' as const, partyId: (storeId && dbVendorId(storeId)) || '' };
 
   const withdrawNow = async () => {
     if (!isLivePayments) {

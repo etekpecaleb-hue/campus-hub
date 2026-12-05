@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 
-import { runnerById } from '@/data/runners';
-import { vendorById, type Fulfillment } from '@/data/vendors';
+import { toast } from '@/components/ui/toast';
+import { runnerById, type RunnerProfile } from '@/data/runners';
+import type { Fulfillment } from '@/data/vendors';
+import { isLive } from '@/lib/backend';
+import { buyerDatabase, orderFromRow, orderQueries, ordersLive, toDevice } from '@/lib/catalogue';
 import type { Quote } from '@/lib/pricing';
+import { findVendor } from '@/store/catalogue';
 import { useNotifications } from '@/store/notifications';
 
 export type OrderStatus = 'placed' | 'accepted' | 'preparing' | 'ready' | 'on_the_way' | 'delivered' | 'collected' | 'refunded';
@@ -52,8 +56,12 @@ export type Order = {
   arrivedAt?: number;
   runnerRating?: number;
   runnerTags?: string[];
-  /** Why it was refunded: a broken seal at the door, or Campus Hub support stepping in (ops console). */
-  issue?: 'seal_broken' | 'ops_refund';
+  /** Why it was refunded: a broken seal at the door, Campus Hub support stepping in (ops console), or the store declining it. */
+  issue?: 'seal_broken' | 'ops_refund' | 'declined';
+  /** Live mode: the order's database id (the server actions take it; `id` is the number on the bag). */
+  dbId?: string;
+  /** Live mode: the runner taking it, from the database. */
+  liveRunner?: RunnerProfile;
 };
 
 type NewOrder = Omit<Order, 'id' | 'code' | 'status' | 'history' | 'createdAt'>;
@@ -65,13 +73,17 @@ type OrdersState = {
   rate: (id: string, stars: number) => void;
   assignRunner: (id: string, runnerId: string) => void;
   arrive: (id: string) => void;
-  /** The student scanned the seal (or gave the code) and it was intact: releases vendor and runner pay. */
-  confirmDelivery: (id: string) => void;
-  /** The student refused a bag whose seal was broken or missing: full refund, runner suspended for review. */
-  refuseDelivery: (id: string) => void;
+  /** The student scanned the seal (or gave the code) and it was intact: releases vendor and runner pay. False if it couldn't be saved. */
+  confirmDelivery: (id: string) => Promise<boolean>;
+  /** The student refused a bag whose seal was broken or missing: full refund, runner suspended for review. False if it couldn't be saved. */
+  refuseDelivery: (id: string) => Promise<boolean>;
   /** Campus Hub support refunds an order in full (late, wrong item, charged twice…). Nobody is paid. */
   refund: (id: string) => void;
   rateRunner: (id: string, stars: number, tags: string[]) => void;
+  /** Live mode: reloads the buyer's orders from the database. */
+  sync: () => Promise<void>;
+  /** Live mode: loads one order (just paid for, or opened from a notification) and returns its app id. */
+  fetchOrder: (dbId: string) => Promise<string | null>;
 };
 
 const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
@@ -111,6 +123,30 @@ const seed: Order = {
   runnerTags: ['On time', 'Seal intact'],
 };
 
+/** Live mode: an order the database knows, so the server actions apply. */
+const onServer = (o: Order | undefined): o is Order & { dbId: string } => ordersLive && !!o?.dbId;
+
+/** Bumped by every live change made here, so a load that started before it doesn't undo it. */
+let edits = 0;
+let writing = 0;
+async function write(job: () => Promise<void>) {
+  edits++;
+  writing++;
+  try {
+    await job();
+  } finally {
+    writing--;
+    edits++;
+  }
+}
+
+function saveRating(dbId: string, change: { rating?: number; runner_rating?: number; runner_tags?: string[] }) {
+  void write(async () => {
+    const { db } = await buyerDatabase();
+    await orderQueries.rate(db, dbId, change);
+  }).catch(() => toast('Couldn’t save your rating. Try again.', '⚠️'));
+}
+
 export const useOrders = create<OrdersState>((set, get) => {
   const patch = (id: string, change: (o: Order) => Order) => {
     let changed: Order | undefined;
@@ -125,7 +161,7 @@ export const useOrders = create<OrdersState>((set, get) => {
   };
 
   return {
-    orders: [seed],
+    orders: isLive ? [] : [seed],
     place: (input) => {
       const now = Date.now();
       const order: Order = {
@@ -150,7 +186,10 @@ export const useOrders = create<OrdersState>((set, get) => {
       });
       if (moved) notifyOrder(moved);
     },
-    rate: (id, stars) => patch(id, (o) => ({ ...o, rating: stars })),
+    rate: (id, stars) => {
+      const order = patch(id, (o) => ({ ...o, rating: stars }));
+      if (onServer(order)) saveRating(order.dbId, { rating: stars });
+    },
     assignRunner: (id, runnerId) => {
       const order = patch(id, (o) => ({ ...o, runnerId }));
       const runner = runnerById(runnerId);
@@ -175,20 +214,67 @@ export const useOrders = create<OrdersState>((set, get) => {
         href: `/order/${id}`,
       });
     },
-    confirmDelivery: (id) => {
+    confirmDelivery: async (id) => {
       const order = get().orders.find((o) => o.id === id);
-      if (!order || order.status !== 'on_the_way') return;
-      get().advance(id);
+      if (!order || order.status !== 'on_the_way') return false;
+      if (!onServer(order)) {
+        get().advance(id);
+        return true;
+      }
+      // The seal the student scanned (or checked by eye before giving their code) is the one on the order.
+      try {
+        await write(async () => orderQueries.confirmDelivery((await buyerDatabase()).db, order.dbId, order.seal ?? ''));
+      } catch {
+        return false;
+      }
+      patch(id, (o) => ({ ...o, status: 'delivered', history: { ...o.history, delivered: Date.now() } }));
+      void get().sync().catch(() => undefined);
+      return true;
     },
-    refuseDelivery: (id) => {
-      const order = patch(id, (o) => ({ ...o, status: 'refunded', issue: 'seal_broken', history: { ...o.history, refunded: Date.now() } }));
-      if (order) notifyOrder(order);
+    refuseDelivery: async (id) => {
+      const refused = (o: Order): Order => ({ ...o, status: 'refunded', issue: 'seal_broken', history: { ...o.history, refunded: Date.now() } });
+      const current = get().orders.find((o) => o.id === id);
+      if (!onServer(current)) {
+        const order = patch(id, refused);
+        if (order) notifyOrder(order);
+        return true;
+      }
+      // The server refunds in full, pays nobody and files the report for the safety team.
+      try {
+        await write(async () => orderQueries.refuseDelivery((await buyerDatabase()).db, current.dbId));
+      } catch {
+        return false;
+      }
+      patch(id, refused);
+      void get().sync().catch(() => undefined);
+      return true;
     },
     refund: (id) => {
       const order = patch(id, (o) => ({ ...o, status: 'refunded', issue: 'ops_refund', history: { ...o.history, refunded: Date.now() } }));
       if (order) notifyOrder(order);
     },
-    rateRunner: (id, stars, tags) => patch(id, (o) => ({ ...o, runnerRating: stars, runnerTags: tags })),
+    rateRunner: (id, stars, tags) => {
+      const order = patch(id, (o) => ({ ...o, runnerRating: stars, runnerTags: tags }));
+      if (onServer(order)) saveRating(order.dbId, { runner_rating: stars, runner_tags: tags });
+    },
+    sync: async () => {
+      if (!ordersLive) return;
+      const { db, userId } = await buyerDatabase();
+      if (!userId) return;
+      const startedAt = edits;
+      const rows = await orderQueries.buyerOrders(db, userId);
+      if (startedAt !== edits || writing > 0) return;
+      set({ orders: rows.map((r) => orderFromRow(r, toDevice)).filter((o): o is Order => o !== null) });
+    },
+    fetchOrder: async (dbId) => {
+      if (!ordersLive) return null;
+      const { db } = await buyerDatabase();
+      const row = await orderQueries.buyerOrder(db, dbId);
+      const order = row ? orderFromRow(row, toDevice) : null;
+      if (!order) return null;
+      set((s) => ({ orders: [order, ...s.orders.filter((o) => o.dbId !== order.dbId)] }));
+      return order.id;
+    },
   };
 });
 
@@ -206,7 +292,7 @@ const NOTIFY: Partial<Record<OrderStatus, string>> = {
 function notifyOrder(o: Order) {
   const what = o.status === 'refunded' && o.issue === 'ops_refund' ? 'was refunded in full by Campus Hub support' : NOTIFY[o.status];
   if (!what) return;
-  const vendor = vendorById(o.vendorId);
+  const vendor = findVendor(o.vendorId);
   useNotifications.getState().push({
     kind: 'orders',
     icon: o.status === 'on_the_way' ? 'bicycle' : o.status === 'refunded' ? 'refresh-circle' : 'bag-check',
