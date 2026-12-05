@@ -8,6 +8,9 @@ export function nationalDigits(input: string) {
 
 export const isValidNgPhone = (input: string) => /^[789][01]\d{8}$/.test(nationalDigits(input));
 
+/** "+2348031234567": the international form Supabase Auth and SMS providers expect. */
+export const toE164 = (input: string) => `+234${nationalDigits(input)}`;
+
 /** "+234 803 123 4567" */
 export function formatNgPhone(input: string) {
   const d = nationalDigits(input);

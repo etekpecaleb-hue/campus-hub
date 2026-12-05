@@ -16,6 +16,7 @@ import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
 import { describeDrift, useClockSync } from '@/lib/clock';
 import { installWebStyles } from '@/lib/web-styles';
+import { useSession } from '@/store/session';
 import { themes } from '@/theme/tokens';
 import { useScheme } from '@/theme/use-theme';
 
@@ -42,11 +43,14 @@ export default function RootLayout() {
     }
   });
 
-  useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+  // Live mode checks stored sign-ins with the server at launch (a few hundred ms); mock is ready at once.
+  const ready = useSession((s) => s.ready);
 
-  if (!loaded && !error) return null;
+  useEffect(() => {
+    if ((loaded || error) && ready) SplashScreen.hideAsync();
+  }, [loaded, error, ready]);
+
+  if ((!loaded && !error) || !ready) return null;
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {

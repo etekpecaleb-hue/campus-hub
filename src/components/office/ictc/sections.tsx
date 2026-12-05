@@ -23,8 +23,8 @@ import {
   ROLE_NAMES,
   services,
   SPEC,
-  verificationQueue,
 } from '@/data/ictc';
+import { useIctcStudents } from '@/hooks/use-ictc-students';
 import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
 import { audienceLabel, estimateReach } from '@/lib/announcements';
@@ -49,10 +49,10 @@ function openRate(a: Announcement) {
 }
 
 function usePendingCounts() {
-  const decisions = useOffice((s) => s.decisions);
+  const { pending } = useIctcStudents();
   const done = useOffice((s) => s.requestsDone);
   return {
-    verify: verificationQueue.filter((v) => !decisions[v.id]).length,
+    verify: pending,
     requests: dataRequests.filter((r) => !done[r.id]).length,
   };
 }
@@ -201,12 +201,16 @@ export function Announce() {
 export function Students() {
   const t = useTheme();
   const now = useNow(60_000);
-  const decisions = useOffice((s) => s.decisions);
-  const decide = useOffice((s) => s.decide);
+  // Sample queue in mock mode; the database's verification queue once live (hooks/use-ictc-students).
+  const { cases: queue, decisions, decide, pending, sync, error } = useIctcStudents();
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
-  const cases = verificationQueue.filter((v) => !q || v.name.toLowerCase().includes(q) || v.matric.toLowerCase().includes(q));
-  const pending = verificationQueue.filter((v) => !decisions[v.id]).length;
+  const cases = queue.filter((v) => !q || v.name.toLowerCase().includes(q) || v.matric.toLowerCase().includes(q));
+  const settle = async (v: (typeof queue)[number], d: 'approved' | 'rejected') => {
+    const result = await decide(v, d);
+    if (!result.ok) toast(result.message, '⚠️');
+    else if (d === 'approved') toast(`${v.name} is verified`, '✅');
+  };
 
   return (
     <BizPage>
@@ -238,16 +242,8 @@ export function Students() {
                     <Status key="d" label={d === 'approved' ? 'Approved' : 'Rejected'} tone={d === 'approved' ? 'success' : 'danger'} />
                   ) : (
                     <View key="d" style={styles.inline}>
-                      <Button title="Reject" size="sm" variant="secondary" onPress={() => decide(v.id, 'rejected', v.matric)} />
-                      <Button
-                        title="Approve"
-                        size="sm"
-                        variant="brand"
-                        onPress={() => {
-                          decide(v.id, 'approved', v.matric);
-                          toast(`${v.name} is verified`, '✅');
-                        }}
-                      />
+                      <Button title="Reject" size="sm" variant="secondary" onPress={() => settle(v, 'rejected')} />
+                      <Button title="Approve" size="sm" variant="brand" onPress={() => settle(v, 'approved')} />
                     </View>
                   ),
                 ],
@@ -257,20 +253,32 @@ export function Students() {
         </Panel>
         <>
           <Panel title="Records sync">
-            <View style={[styles.sync, { backgroundColor: t.warningSoft }]}>
-              <Icon name="sync" size={18} color="warning" />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">Not connected yet</Text>
-                <Text variant="small" color="textMuted">
-                  Verification is manual until the records link is set up.
-                </Text>
+            {sync.connected ? (
+              <View style={[styles.sync, { backgroundColor: sync.lastStatus === 'failed' ? t.dangerSoft : t.successSoft }]}>
+                <Icon name="sync" size={18} color={sync.lastStatus === 'failed' ? 'danger' : 'success'} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{sync.lastStatus === 'failed' ? 'Last import failed' : 'Connected'}</Text>
+                  <Text variant="small" color="textMuted">
+                    {sync.lastStatus === 'failed' ? 'Campus Hub has been told. The previous records stay in use.' : 'Students who match the records are verified automatically.'}
+                  </Text>
+                </View>
               </View>
-            </View>
+            ) : (
+              <View style={[styles.sync, { backgroundColor: t.warningSoft }]}>
+                <Icon name="sync" size={18} color="warning" />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">Not connected yet</Text>
+                  <Text variant="small" color="textMuted">
+                    {error ?? 'Verification is manual until the records link is set up.'}
+                  </Text>
+                </View>
+              </View>
+            )}
             {[
               ['Source', 'Student records system'],
               ['Refresh', 'Nightly, read-only'],
-              ['Last sync', '—'],
-              ['Records matched', '—'],
+              ['Last sync', sync.lastSyncAt ? timeAgo(sync.lastSyncAt, now) : '—'],
+              ['Records matched', sync.linked !== null && sync.roster ? `${fmt(sync.linked)} of ${fmt(sync.roster)}` : '—'],
             ].map(([k, v]) => (
               <View key={k} style={[styles.kv, { borderColor: t.border }]}>
                 <Text color="textMuted">{k}</Text>

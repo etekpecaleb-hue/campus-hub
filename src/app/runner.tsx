@@ -29,6 +29,7 @@ import { BADGES, TIER_ORDER } from '@/data/runners';
 import { rider } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { isLive } from '@/lib/backend/config';
 import { clockTime, naira } from '@/lib/format';
 import { RUNNER_NO_SHOW_FEE } from '@/lib/pricing';
 import { walkLabel, walkRoute } from '@/lib/walk';
@@ -42,7 +43,7 @@ const NO_SHOW_MINUTES = 10;
 
 export default function RunnerPortal() {
   const signedIn = useSession((s) => s.runner);
-  if (Platform.OS === 'web' && !signedIn) return <Redirect href={{ pathname: '/login', params: { portal: 'runner' } }} />;
+  if ((Platform.OS === 'web' || isLive) && !signedIn) return <Redirect href={{ pathname: '/login', params: { portal: 'runner' } }} />;
   return <RunnerHome />;
 }
 

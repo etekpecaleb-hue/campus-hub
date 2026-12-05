@@ -27,6 +27,7 @@ import { placeById } from '@/data/campus';
 import { photos } from '@/data/photos';
 import { me } from '@/data/user';
 import { useLayout } from '@/hooks/use-layout';
+import { isLive } from '@/lib/backend/config';
 import { describeDrift, formatUtcOffset, SOURCE_LABEL, syncClock, useClock } from '@/lib/clock';
 import { clockTime, naira } from '@/lib/format';
 import { profileLink } from '@/lib/share';
@@ -196,7 +197,8 @@ function SettingsSection() {
           label="Staff portal"
           detail="Lecturers and staff: order to the office, reach classes · prototype"
           onPress={() => {
-            useSession.getState().signIn('staff');
+            // Live: the staff portal needs its own sign-in (/staff sends you to log in). Prototype: straight in.
+            if (!isLive) useSession.getState().signIn('staff');
             router.push('/staff');
           }}
         />

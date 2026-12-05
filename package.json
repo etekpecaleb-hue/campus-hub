@@ -7,6 +7,7 @@
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/ui": "~58.0.24",
     "@expo/vector-icons": "^15.0.2",
+    "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.0.20",
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",
@@ -24,6 +25,7 @@
     "expo-router": "~58.0.27",
     "expo-sharing": "~58.0.23",
     "expo-splash-screen": "~58.0.11",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-system-ui": "~58.0.6",
@@ -57,7 +59,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "icons": "node scripts/build-icons.mjs",
-    "db:test": "node supabase/tests/run.mjs"
+    "db:test": "node supabase/tests/run.mjs",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-hooks.mjs --test \"src/**/*.test.ts\" \"supabase/functions/**/*.test.ts\"",
+    "functions:check": "tsc -p supabase/functions"
   },
   "private": true
 }

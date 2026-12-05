@@ -6,6 +6,10 @@ insert into public.campuses (id, name, short_name, city, time_zone)
 values ('rsu', 'Rivers State University', 'RSU', 'Port Harcourt', 'Africa/Lagos')
 on conflict (id) do nothing;
 
+-- Students' school email domain, for sign-up links (src/data/campus.ts → studentEmailDomain).
+-- TO CONFIRM with the ICTC before going live.
+update public.campuses set email_domain = 'student.rsu.edu.ng' where id = 'rsu' and email_domain is null;
+
 -- Drop spots from src/data/campus.ts. Names marked "to confirm" in the app's campus guide still
 -- need checking on the ground.
 insert into public.drop_spots (id, campus_id, label, detail, kind, place_id) values

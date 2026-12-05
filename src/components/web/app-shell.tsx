@@ -88,7 +88,7 @@ const GUEST_NAV: NavItem[] = [HOME, MARKET, MAP, EVENTS, GUIDE_NAV];
 const GUEST_LOCKED_NAV: NavItem[] = [ANNOUNCEMENTS, FEED, CHATS, LIBRARY];
 
 /** Routes that render without the student sidebar and top bar. */
-const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/ictc', '/sug', '/guide'];
+const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/ictc', '/sug', '/guide', '/auth'];
 
 const EXPANDED_W = 264;
 const RAIL_W = 84;

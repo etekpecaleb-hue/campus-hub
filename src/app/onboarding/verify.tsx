@@ -7,15 +7,13 @@ import { OnboardingFrame } from '@/components/onboarding/frame';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
+import { auth, isLive, TEST_CODE } from '@/lib/backend';
 import { useOnboarding } from '@/store/onboarding';
 import { useSession } from '@/store/session';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const RESEND_AFTER = 30;
-/** Prototype: any six digits pass, except this one, which shows the wrong-code state. */
-const WRONG_CODE = '000000';
-const DEMO_CODE = '246810';
 
 export default function VerifyStep() {
   const t = useTheme();
@@ -36,38 +34,50 @@ export default function VerifyStep() {
     return () => clearTimeout(id);
   }, [left]);
 
-  // The check starts as soon as the sixth digit lands (typed, pasted or autofilled).
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Answers that arrive after leaving the screen are dropped.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  /** Live: the code was refused for another reason (no account, too many tries, offline). */
+  const [problem, setProblem] = useState<string>();
 
-  const enter = (value: string) => {
+  // The check starts as soon as the sixth digit lands (typed, pasted or autofilled).
+  const enter = async (value: string) => {
     setWrong(false);
+    setProblem(undefined);
     setCode(value);
     if (value.length < 6) return;
     setChecking(true);
-    timer.current = setTimeout(() => {
-      setChecking(false);
-      if (value === WRONG_CODE) {
-        // Clear the boxes so they can retype straight away; the red state stays until they do.
-        setWrong(true);
-        setCode('');
-        return;
-      }
-      if (signIn) {
-        useSession.getState().signIn('student');
-        toast(`Welcome back, ${firstName}`, '👋');
-        router.replace('/');
-      } else {
-        router.push('/onboarding/school');
-      }
-    }, 900);
+    const result = await auth.verifyPhoneCode('student', phone, value, { signUp: !signIn, mockDelayMs: 900 });
+    if (!alive.current) return;
+    setChecking(false);
+    if (!result.ok) {
+      // Clear the boxes so they can retype straight away; the red state stays until they do.
+      setCode('');
+      if (result.code === 'wrong_code') setWrong(true);
+      else setProblem(result.code === 'no_account' ? 'There’s no student account with this number yet. Go back and choose Get started.' : result.message);
+      return;
+    }
+    if (signIn) {
+      useSession.getState().signIn('student', result.access);
+      toast(`Welcome back, ${firstName}`, '👋');
+      router.replace('/');
+    } else {
+      router.push('/onboarding/school');
+    }
   };
 
-  const resend = (how: string) => {
+  const resend = async (how: string) => {
     setLeft(RESEND_AFTER);
     setCode('');
     setWrong(false);
-    toast(`New code sent by ${how}`, '📨');
+    setProblem(undefined);
+    const result = await auth.sendPhoneCode('student', phone, { channel: how === 'WhatsApp' ? 'whatsapp' : 'sms', signUp: !signIn });
+    toast(result.ok ? `New code sent by ${how}` : result.message, result.ok ? '📨' : '⚠️');
   };
 
   return (
@@ -105,6 +115,10 @@ export default function VerifyStep() {
           <Text variant="smallStrong" color="danger">
             That code didn’t match. Check the latest message and try again.
           </Text>
+        ) : problem ? (
+          <Text variant="smallStrong" color="danger" style={{ flex: 1 }}>
+            {problem}
+          </Text>
         ) : left > 0 ? (
           <Text variant="small" color="textMuted">
             Didn’t get it? You can resend in 0:{String(left).padStart(2, '0')}
@@ -114,21 +128,28 @@ export default function VerifyStep() {
             <Tap onPress={() => resend(channel === 'whatsapp' ? 'WhatsApp' : 'SMS')} style={[styles.resend, { borderColor: t.border }]}>
               <Text variant="smallStrong">Resend code</Text>
             </Tap>
-            <Tap onPress={() => resend(channel === 'whatsapp' ? 'SMS' : 'WhatsApp')} style={[styles.resend, { borderColor: t.border }]}>
-              <Text variant="smallStrong">Try {channel === 'whatsapp' ? 'SMS' : 'WhatsApp'}</Text>
-            </Tap>
-            <Tap onPress={() => resend('voice call')} style={[styles.resend, { borderColor: t.border }]}>
-              <Text variant="smallStrong">Call me</Text>
-            </Tap>
+            {/* Live codes go by SMS only for now (WhatsApp and voice need the SMS hook to know the choice). */}
+            {!isLive && (
+              <>
+                <Tap onPress={() => resend(channel === 'whatsapp' ? 'SMS' : 'WhatsApp')} style={[styles.resend, { borderColor: t.border }]}>
+                  <Text variant="smallStrong">Try {channel === 'whatsapp' ? 'SMS' : 'WhatsApp'}</Text>
+                </Tap>
+                <Tap onPress={() => resend('voice call')} style={[styles.resend, { borderColor: t.border }]}>
+                  <Text variant="smallStrong">Call me</Text>
+                </Tap>
+              </>
+            )}
           </View>
         )}
       </View>
 
-      <Tap onPress={() => enter(DEMO_CODE)} disabled={checking} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
-        <Text variant="small" color="primary" style={{ flex: 1 }}>
-          Prototype: no real SMS is sent. Any 6 digits work — tap to fill {DEMO_CODE}.
-        </Text>
-      </Tap>
+      {!isLive && (
+        <Tap onPress={() => enter(TEST_CODE)} disabled={checking} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
+          <Text variant="small" color="primary" style={{ flex: 1 }}>
+            Prototype: no real SMS is sent. Any 6 digits work — tap to fill {TEST_CODE}.
+          </Text>
+        </Tap>
+      )}
     </OnboardingFrame>
   );
 }

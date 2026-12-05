@@ -48,6 +48,11 @@ export function toTrusted(deviceMs: number) {
   return deviceMs + useClock.getState().offsetMs;
 }
 
+/** Converts a server timestamp (true network time) to the device-clock ms the app stores. */
+export function fromServer(serverMs: number) {
+  return serverMs - useClock.getState().offsetMs;
+}
+
 /**
  * A Date whose local getters (getHours, getDay…) read the wall time at the user's location,
  * whatever time zone the phone itself is set to.

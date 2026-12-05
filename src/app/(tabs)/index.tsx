@@ -36,6 +36,7 @@ import { me } from '@/data/user';
 import { categories, vendors, type Vendor } from '@/data/vendors';
 import { useUpcomingEvents } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
+import { isLive } from '@/lib/backend/config';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { zonedDate } from '@/lib/clock';
 import { compact, greeting, naira } from '@/lib/format';
@@ -72,6 +73,8 @@ export default function HomeScreen() {
   if (guest) return <GuestHome />;
   // On the web, the site opens on the landing page until a student logs in.
   if (Platform.OS === 'web' && !signedIn) return <Redirect href="/welcome" />;
+  // Live phones start at sign-up / log-in until a real sign-in is restored (mock phones start signed in).
+  if (isLive && !signedIn) return <Redirect href="/onboarding" />;
   return isDesktop ? <HomeDesktop /> : <HomeMobile />;
 }
 

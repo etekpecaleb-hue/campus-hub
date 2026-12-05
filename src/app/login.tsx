@@ -18,6 +18,8 @@ import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
+import { auth, isLive, TEST_CODE } from '@/lib/backend';
+import type { AuthFailure } from '@/lib/backend/types';
 import { formatNgPhone, isValidNgPhone, nationalDigits } from '@/lib/phone';
 import { PORTAL_HOME, useSession, type Portal } from '@/store/session';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
@@ -75,11 +77,12 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
   },
 };
 const ORDER: Portal[] = ['student', 'staff', 'vendor', 'runner', 'ictc', 'sug'];
-/** Prototype: any six digits work except this one, which shows the wrong-code state. */
-const WRONG_CODE = '000000';
-const DEMO_CODE = '246810';
 
-/** One login page for every portal: pick a portal, confirm your phone, land in the right place. */
+/**
+ * One login page for every portal: pick a portal, confirm your phone, land in the right place.
+ * Mock mode (no Supabase keys): any number, any 6 digits except 000000. Live: a real code by SMS,
+ * and the account's roles decide which portals open (lib/backend).
+ */
 export default function LoginScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -91,10 +94,19 @@ export default function LoginScreen() {
   const [code, setCode] = useState('');
   const [checking, setChecking] = useState(false);
   const [wrong, setWrong] = useState(false);
+  /** Live sign-in said no for another reason: no account, not this portal, offline, too many tries. */
+  const [problem, setProblem] = useState<string>();
+  const [sending, setSending] = useState(false);
   const signedIn = useSession((s) => s[portal]);
   const signIn = useSession((s) => s.signIn);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Answers that arrive after leaving the page are dropped.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   useOnChange(params.portal, (next) => {
     if (next && PORTALS[next]) setPortal(next);
@@ -108,31 +120,66 @@ export default function LoginScreen() {
 
   const choose = (next: Portal) => {
     setPortal(next);
+    setProblem(undefined);
     router.setParams({ portal: next });
   };
 
-  const sendCode = () => {
-    if (!valid) return;
+  /** What to say when the live sign-in says no. */
+  const explain = (r: AuthFailure) => {
+    if (r.code === 'not_allowed') return `This number isn’t on a ${p.label.toLowerCase()} account. Check the portal, or use the number your account was set up with.`;
+    if (r.code === 'no_account') return portal === 'student' ? 'There’s no student account with this number yet. Sign up below, or check the number.' : `No ${p.label.toLowerCase()} account uses this number.`;
+    return r.message;
+  };
+
+  const sendCode = async () => {
+    if (!valid || sending) return;
+    setProblem(undefined);
+    if (isLive) setSending(true);
+    const result = await auth.sendPhoneCode(portal, phone);
+    if (!alive.current) return;
+    setSending(false);
+    if (!result.ok) {
+      setProblem(explain(result));
+      return;
+    }
     setStage('code');
     toast(`Code sent to ${formatNgPhone(phone)}`, '📨');
   };
 
-  const enter = (value: string) => {
+  const enter = async (value: string) => {
     setWrong(false);
+    setProblem(undefined);
     setCode(value);
     if (value.length < 6) return;
     setChecking(true);
-    timer.current = setTimeout(() => {
-      setChecking(false);
-      if (value === WRONG_CODE) {
-        setWrong(true);
-        setCode('');
-        return;
-      }
-      signIn(portal);
-      toast(`Welcome back to the ${p.title.toLowerCase()}`, '👋');
+    const result = await auth.verifyPhoneCode(portal, phone, value, { mockDelayMs: 800 });
+    if (!alive.current) return;
+    setChecking(false);
+    if (!result.ok) {
+      setCode('');
+      if (result.code === 'wrong_code') setWrong(true);
+      else setProblem(explain(result));
+      return;
+    }
+    signIn(portal, result.access);
+    toast(`Welcome back to the ${p.title.toLowerCase()}`, '👋');
+    router.replace(PORTAL_HOME[portal]);
+  };
+
+  /** University single sign-on (off until the ICTC's details are configured). */
+  const universitySignIn = async () => {
+    setProblem(undefined);
+    const result = await auth.sso.start(portal);
+    if (!alive.current) return;
+    if (!result.ok) {
+      setProblem(explain(result));
+      return;
+    }
+    // Phones come back signed in; the web has gone to the university's page and returns to /auth/callback.
+    if (result.access) {
+      signIn(portal, result.access);
       router.replace(PORTAL_HOME[portal]);
-    }, 800);
+    }
   };
 
   const form = (
@@ -202,12 +249,15 @@ export default function LoginScreen() {
             placeholder="803 123 4567"
             keyboardType="phone-pad"
             maxLength={15}
-            error={phoneError}
+            error={phoneError ?? problem}
             onSubmitEditing={sendCode}
             prefix={<PhonePrefix />}
             suffix={valid ? <Icon name="checkmark-circle" size={20} color="success" /> : undefined}
           />
-          <Button title="Send code" variant="brand" size="lg" full iconRight="arrow-forward" disabled={!valid} onPress={sendCode} />
+          <Button title="Send code" variant="brand" size="lg" full iconRight="arrow-forward" disabled={!valid} loading={sending} onPress={sendCode} />
+          {auth.sso.enabled && auth.sso.portals.includes(portal) && (
+            <Button title={auth.sso.label} variant="secondary" size="lg" full icon="school-outline" onPress={universitySignIn} />
+          )}
         </View>
       ) : (
         <Animated.View entering={FadeIn.duration(200)} style={{ gap: 14 }}>
@@ -224,6 +274,7 @@ export default function LoginScreen() {
                 setStage('phone');
                 setCode('');
                 setWrong(false);
+                setProblem(undefined);
               }}>
               Change number
             </Text>
@@ -241,13 +292,19 @@ export default function LoginScreen() {
               <Text variant="smallStrong" color="danger">
                 That code didn’t match. Check the latest message and try again.
               </Text>
+            ) : problem ? (
+              <Text variant="smallStrong" color="danger" style={{ flex: 1 }}>
+                {problem}
+              </Text>
             ) : null}
           </View>
-          <Tap onPress={() => enter(DEMO_CODE)} disabled={checking} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
-            <Text variant="small" color="primary">
-              Prototype: no real SMS is sent. Any 6 digits work — tap to fill {DEMO_CODE}.
-            </Text>
-          </Tap>
+          {!isLive && (
+            <Tap onPress={() => enter(TEST_CODE)} disabled={checking} style={[styles.demo, { backgroundColor: t.primarySoft }]}>
+              <Text variant="small" color="primary">
+                Prototype: no real SMS is sent. Any 6 digits work — tap to fill {TEST_CODE}.
+              </Text>
+            </Tap>
+          )}
         </Animated.View>
       )}
 

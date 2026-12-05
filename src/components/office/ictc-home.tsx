@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { OfficeConsole, type ConsoleSection } from '@/components/office/console';
 import { Access, Announce, Integration, Overview, Security, Students, type IctcSection } from '@/components/office/ictc/sections';
-import { dataRequests, milestones, verificationQueue } from '@/data/ictc';
+import { dataRequests, milestones } from '@/data/ictc';
+import { useIctcStudents } from '@/hooks/use-ictc-students';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOffice } from '@/store/office';
 import { chapter } from '@/theme/chapter';
@@ -23,14 +24,13 @@ export function IctcHome() {
   useOnChange(params.s, (s) => {
     if (isSection(s)) setSection(s);
   });
-  const decisions = useOffice((s) => s.decisions);
+  const { pending: verify } = useIctcStudents();
   const done = useOffice((s) => s.requestsDone);
   const go = (s: IctcSection) => {
     setSection(s);
     router.setParams({ s });
   };
 
-  const verify = verificationQueue.filter((v) => !decisions[v.id]).length;
   const requests = dataRequests.filter((r) => !done[r.id]).length;
   const sections: ConsoleSection<IctcSection>[] = [
     { key: 'overview', label: 'Overview', icon: ['speedometer', 'speedometer-outline'] },

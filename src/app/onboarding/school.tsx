@@ -16,11 +16,12 @@ import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { campus } from '@/data/campus';
 import { photos } from '@/data/photos';
+import { auth } from '@/lib/backend';
 import { useOnboarding } from '@/store/onboarding';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const DOMAIN = `student.${campus.short.toLowerCase()}.edu.ng`;
+const DOMAIN = campus.studentEmailDomain;
 const validLocalPart = (v: string) => /^[a-z0-9][a-z0-9._-]{2,}$/i.test(v);
 // Schools format matric numbers differently: RSU/2023/CSC/0142, 2023/CSC/142 or plain 190404012.
 const validMatric = (v: string) => /^([A-Z0-9]+\/){2,}[A-Z0-9]+$/.test(v) || /^\d{8,12}$/.test(v);
@@ -32,7 +33,10 @@ export default function SchoolStep() {
   const t = useTheme();
   const { method, email, matric, idCaptured, set } = useOnboarding();
   const [stage, setStage] = useState<Stage>('idle');
+  /** The link couldn't be sent (live mode): address taken, too many tries, offline. */
+  const [problem, setProblem] = useState<string>();
   const inbox = method === 'email' && (stage === 'sent' || stage === 'confirming');
+  const address = `${email}@${DOMAIN}`;
 
   const ready = method === 'email' ? validLocalPart(email) : validMatric(matric) && idCaptured;
 
@@ -41,20 +45,37 @@ export default function SchoolStep() {
     setStage('idle');
   };
 
-  const confirmEmail = () => {
+  // Live: asks the server whether the one-time link was tapped. Mock: always yes, after a moment.
+  const confirmEmail = async () => {
     setStage('confirming');
-    setTimeout(() => {
-      set({ verified: true });
-      toast('Student email confirmed', '✅');
-      next();
-    }, 700);
+    const result = await auth.checkSchoolEmail(address, { mockDelayMs: 700 });
+    if (!result.ok || !result.confirmed) {
+      setStage('sent');
+      toast(result.ok ? 'Not confirmed yet. Open the link in your school inbox, then tap again' : result.message, '📭');
+      return;
+    }
+    set({ verified: true });
+    toast('Student email confirmed', '✅');
+    next();
   };
 
-  const submit = () => {
+  const resend = async () => {
+    const result = await auth.resendSchoolEmailLink(address);
+    toast(result.ok ? `New link sent to ${address}` : result.message, result.ok ? '📨' : '⚠️');
+  };
+
+  const submit = async () => {
     if (!ready || stage !== 'idle') return;
+    setProblem(undefined);
     setStage('sending');
     if (method === 'email') {
-      setTimeout(() => setStage('sent'), 800);
+      const result = await auth.sendSchoolEmailLink(address, { mockDelayMs: 800 });
+      if (!result.ok) {
+        setStage('idle');
+        setProblem(result.message);
+        return;
+      }
+      setStage('sent');
     } else {
       setTimeout(() => {
         set({ verified: false });
@@ -67,7 +88,7 @@ export default function SchoolStep() {
   const footer = inbox ? (
     <>
       <Button title="I’ve tapped the link" variant="brand" size="lg" full loading={stage === 'confirming'} onPress={confirmEmail} />
-      <Button title="Resend link" variant="ghost" full onPress={() => toast(`New link sent to ${email}@${DOMAIN}`, '📨')} />
+      <Button title="Resend link" variant="ghost" full onPress={resend} />
     </>
   ) : (
     <Button
@@ -129,8 +150,12 @@ export default function SchoolStep() {
           <Field
             label="Student email"
             value={email}
-            onChangeText={(v) => set({ email: v.split('@')[0].trim() })}
+            onChangeText={(v) => {
+              set({ email: v.split('@')[0].trim() });
+              setProblem(undefined);
+            }}
             placeholder="tobi.adeyemi"
+            error={problem}
             autoFocus
             onSubmitEditing={submit}
             suffix={

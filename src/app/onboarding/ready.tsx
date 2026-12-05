@@ -17,6 +17,7 @@ import { toast } from '@/components/ui/toast';
 import { campus } from '@/data/campus';
 import { communities, communityById, people, phoneContacts } from '@/data/chat';
 import { photos } from '@/data/photos';
+import { auth, isLive } from '@/lib/backend';
 import { compact } from '@/lib/format';
 import { useChats } from '@/store/chats';
 import { initialsOf, useOnboarding } from '@/store/onboarding';
@@ -95,9 +96,32 @@ export default function ReadyStep() {
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const friends = phoneContacts.filter((c) => c.personId).map((c) => people[c.personId!]);
 
-  const enter = () => {
+  const [entering, setEntering] = useState(false);
+  const enter = async () => {
+    if (entering) return;
+    let access = null;
+    if (isLive) {
+      // Match the student against the university's records: verified now, or queued for the ICTC.
+      const { method, matric, email } = useOnboarding.getState();
+      setEntering(true);
+      const result = await auth.submitStudentClaim({
+        method,
+        matric: method === 'matric' ? matric : undefined,
+        email: method === 'email' ? `${email}@${campus.studentEmailDomain}` : undefined,
+        firstName,
+        lastName,
+        level,
+        department,
+      });
+      setEntering(false);
+      if (!result.ok) {
+        toast(result.message, '⚠️');
+        return;
+      }
+      access = result.access;
+    }
     picked.forEach(joinCommunity);
-    useSession.getState().signIn('student');
+    useSession.getState().signIn('student', access);
     router.replace('/');
     toast(`Welcome to ${campus.short}, ${firstName}!`, '🎉');
   };
@@ -107,7 +131,7 @@ export default function ReadyStep() {
       back={false}
       title={`You’re in, ${firstName || 'friend'}!`}
       subtitle="Your campus is already set up around you."
-      footer={<Button title="Enter Campus Hub" variant="brand" size="lg" full iconRight="arrow-forward" onPress={enter} />}>
+      footer={<Button title="Enter Campus Hub" variant="brand" size="lg" full iconRight="arrow-forward" loading={entering} onPress={enter} />}>
       <Animated.View entering={FadeIn.duration(220)}>
         <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <Stripes />

@@ -55,6 +55,8 @@ export const campus = {
   /** Fallback when the user's location can't be looked up. Nigeria has no daylight saving. */
   timeZone: 'Africa/Lagos',
   utcOffsetMin: 60,
+  /** Students' school email domain, for sign-up links (campuses.email_domain in the database). To confirm with the ICTC. */
+  studentEmailDomain: 'student.rsu.edu.ng',
 };
 
 type Curated = Omit<Place, 'x' | 'y' | 'door' | 'doors'>;
