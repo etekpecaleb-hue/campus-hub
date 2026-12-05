@@ -13,6 +13,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { testRecords } from './records.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
 const db = new PGlite({ extensions: { pgcrypto } });
@@ -216,6 +218,9 @@ await as(U.lecturer, () => exec(`insert into messages (chat_id, sender_id, body)
 ok('members read the channel', (await as(U.ada, () => rows(`select * from messages`))).length === 1);
 ok('non-members cannot read it', (await as(U.bayo, () => rows(`select * from messages`))).length === 0);
 ok('nobody can send as someone else', await as(U.ada, () => fails(() => exec(`insert into messages (chat_id, sender_id, body) values ('50000000-0000-0000-0000-000000000001', '${U.lecturer}', 'fake')`))));
+
+// ── Student records, verification and sign-in access (records.mjs) ─────────────────────────
+await testRecords({ exec, one, rows, as, fails, ok, U });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

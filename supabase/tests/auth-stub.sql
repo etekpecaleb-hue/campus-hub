@@ -6,6 +6,8 @@ create table auth.users (
   id                 uuid primary key,
   email              text,
   phone              text,
+  email_confirmed_at timestamptz,
+  phone_confirmed_at timestamptz,
   raw_user_meta_data jsonb not null default '{}'
 );
 
@@ -20,4 +22,5 @@ do $$ begin
 end $$;
 
 grant usage on schema auth to anon, authenticated, service_role;
+grant usage on schema public to service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
