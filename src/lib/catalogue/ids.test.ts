@@ -74,6 +74,12 @@ describe('id mapping', () => {
     assert.equal(isSeededVendor(LIVE), false);
   });
 
+  test('a sample id passes through the reverse mapping, so links can carry either id', () => {
+    assert.equal(appVendorId('iya-basira'), 'iya-basira');
+    assert.equal(appEventId(events[0].id), events[0].id);
+    assert.equal(appEventId(CATALOGUE_IDS.events[events[0].id]), events[0].id);
+  });
+
   test('an id the database can’t know is null, never sent as it is', () => {
     assert.equal(dbVendorId('not-a-store'), null);
     // The dashboard's temporary id for a product it is still saving.

@@ -16,6 +16,7 @@ import { firstName } from '@/data/chat';
 import { useCatalogueEvent, useCatalogueReady } from '@/hooks/use-catalogue';
 import { useEventTiming } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
+import { isUuid, ordersLive } from '@/lib/catalogue';
 import { calendarLink } from '@/lib/events';
 import { clockTime } from '@/lib/format';
 import { useChats } from '@/store/chats';
@@ -42,7 +43,16 @@ export default function TicketScreen() {
     if (fresh === '1') toast('Saved to My tickets — it works offline', '🎟️');
   }, [fresh]);
 
-  if (!ready) return <Screen />;
+  // Live: a link from a notification can open before the tickets have loaded, so look it up once.
+  const [looked, setLooked] = useState(!ordersLive);
+  const missing = !ticket;
+  useEffect(() => {
+    if (!ordersLive || !missing || !id) return;
+    const events = useEvents.getState();
+    void (isUuid(id) ? events.fetchTicket(id) : events.sync()).catch(() => undefined).finally(() => setLooked(true));
+  }, [id, missing]);
+
+  if (!ready || (!ticket && !looked)) return <Screen />;
   if (!ticket || !event || !timing) {
     return (
       <Screen>

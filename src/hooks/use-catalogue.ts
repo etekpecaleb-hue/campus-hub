@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import type { CampusEvent } from '@/data/events';
 import type { Vendor } from '@/data/vendors';
 import { isLive } from '@/lib/backend';
+import { appEventId, appVendorId } from '@/lib/catalogue/ids';
 import { businessVendorIdOf, useCatalogue } from '@/store/catalogue';
 import { useSession } from '@/store/session';
 
@@ -12,9 +13,10 @@ import { useSession } from '@/store/session';
  * returned (empty until the first load: check `useCatalogueReady()` before saying "not found").
  */
 export const useVendors = (): Vendor[] => useCatalogue((s) => s.vendors);
-export const useVendor = (id: string | undefined): Vendor | undefined => useCatalogue((s) => (id ? s.vendors.find((v) => v.id === id) : undefined));
+/** A store or an event by its app id, or by its database id (links in notifications carry that). */
+export const useVendor = (id: string | undefined): Vendor | undefined => useCatalogue((s) => (id ? s.vendors.find((v) => v.id === appVendorId(id)) : undefined));
 export const useCatalogueEvents = (): CampusEvent[] => useCatalogue((s) => s.events);
-export const useCatalogueEvent = (id: string | undefined): CampusEvent | undefined => useCatalogue((s) => (id ? s.events.find((e) => e.id === id) : undefined));
+export const useCatalogueEvent = (id: string | undefined): CampusEvent | undefined => useCatalogue((s) => (id ? s.events.find((e) => e.id === appEventId(id)) : undefined));
 /** How many products the catalogue's stores list (a number, so the selector stays stable). */
 export const useProductCount = (): number => useCatalogue((s) => s.vendors.reduce((n, v) => n + v.menu.reduce((m, sec) => m + sec.items.length, 0), 0));
 /** False only in live mode until the first load has finished (or failed). */
