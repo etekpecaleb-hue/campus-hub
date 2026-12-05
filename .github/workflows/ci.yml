@@ -1,0 +1,71 @@
+# Checks every push: type-check, lint and every test suite. CLAUDE.md → "CI" says how to read a failure.
+# Kept lean because a private repo's Actions minutes are limited: one job, no matrix, an older run on the
+# same branch is cancelled when a newer push arrives, and pushes that change only docs are skipped.
+name: CI
+
+on:
+  push:
+    paths-ignore: ['**/*.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Type-check, lint and test
+    # A branch of this repo is already checked by its push (a pull request shows that run), so pull
+    # requests run here only when they come from a fork. Saves running everything twice.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26 # the tests need 22.18+ (type stripping); 26 matches @types/node and our machines
+          cache: npm
+
+      - name: Install
+        id: install
+        run: npm ci --no-audit --no-fund
+
+      # tsc needs Expo Router's typed routes, which the dev server normally writes. `expo customize
+      # tsconfig.json` writes the same files without starting a server (tsconfig.json is left as it is).
+      - name: Generate typed routes
+        id: routes
+        run: |
+          npx expo customize tsconfig.json
+          test -s .expo/types/router.d.ts || { echo "::error::.expo/types/router.d.ts was not generated"; exit 1; }
+
+      # The checks below run even when an earlier one fails, so one run shows every problem.
+      - name: Type-check (tsc)
+        if: ${{ !cancelled() && steps.routes.outcome == 'success' }}
+        run: npx tsc --noEmit
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Unit tests (npm test)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+
+      - name: Database tests (npm run db:test)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run db:test
+
+      - name: Payment function tests (npm run payments:test)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run payments:test
+
+      - name: Edge functions type-check (npm run functions:check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run functions:check
