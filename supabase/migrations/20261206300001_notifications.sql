@@ -569,14 +569,15 @@ $$;
 
 -- Takes the next pushes to send. Ones that shouldn't go out are settled here: too old, already
 -- read in the app, or their category turned off. Rows stuck mid-send for 10 minutes are taken
--- again. Each row comes with the phones that don't have it yet, the person's unread count (the
--- app icon's badge), their quiet-hours setting and campus time zone, and, for a critical order
--- step, their phone number for the SMS fallback (at most 5 texts a day each).
+-- again. Each row comes with the phones that don't have it yet (and how many already do), the
+-- person's unread count (the app icon's badge), their quiet-hours setting and campus time zone,
+-- and, for a critical order step, their phone number for the SMS fallback (at most 5 texts a day
+-- each).
 create function public.claim_notifications(p_limit int default 500)
 returns table (
   id bigint, user_id uuid, portal text, category text, priority text, title text, body text, href text,
   notification_id uuid, attempts int, expires_at timestamptz, quiet_hours boolean, time_zone text,
-  unread int, devices jsonb, sms_phone text
+  unread int, devices jsonb, sent_before int, sms_phone text
 )
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
@@ -619,6 +620,7 @@ begin
                      from push_devices d
                     where d.user_id = c.user_id and d.portal = c.portal and d.id <> all (c.sent_to)
                       and d.last_seen_at > now() - interval '120 days'), '[]'::jsonb),
+         cardinality(c.sent_to),
          case when c.priority = 'critical' and cardinality(c.sent_to) = 0
                    and (select count(*) from notification_outbox s
                          where s.user_id = c.user_id and s.outcome = 'sms' and s.sent_at > now() - interval '1 day') < 5

@@ -296,12 +296,12 @@ export async function notifyChecks({ exec, one, rows, as, fails, ok, U }) {
   const twoPhones = (await one(`select notify_user('${K.kemi}', 'account', 'account', 'shield-checkmark', 'New sign-in', null, '/me') as id`)).id;
   await as(K.kemi, () => exec(`select register_push_device('student', 'ios', '${token('kemi-ipad-1')}')`));
   const both = (await claim()).find((c) => c.notification_id === twoPhones);
-  ok('a push goes to every phone the person has for that app', both?.devices.length === 2);
+  ok('a push goes to every phone the person has for that app', both?.devices.length === 2 && both.sent_before === 0);
   const ipad = both.devices.find((d) => d.id !== kemiDevice).id;
   await finish([{ id: both.id, retry: true, delivered: [kemiDevice], error: 'rate limited' }]);
   await rows(`update notification_outbox set next_try_at = now() where id = $1`, [both.id]);
   const retry = (await claim()).find((c) => c.id === both.id);
-  ok('a retry skips the phone that already has it', retry?.devices.length === 1 && retry.devices[0].id === ipad);
+  ok('a retry skips the phone that already has it', retry?.devices.length === 1 && retry.devices[0].id === ipad && retry.sent_before === 1);
   await finish([{ id: both.id, outcome: 'no_device', dead: [ipad] }]);
   ok('a phone Expo says is gone is forgotten', Number((await one(`select count(*) c from push_devices where id = $1`, [ipad])).c) === 0);
   ok('…and a push nobody could get is settled, not retried', (await one(`select status, outcome from notification_outbox where id = $1`, [both.id])).outcome === 'no_device');
