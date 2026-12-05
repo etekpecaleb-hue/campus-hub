@@ -56,7 +56,7 @@ export default function AuthCallback() {
             <Text color="textMuted" style={{ textAlign: 'center' }}>
               {problem}
             </Text>
-            <Button title="Back to log in" variant="brand" onPress={() => router.replace({ pathname: '/login', params: { portal } })} />
+            <Button title="Back to log in" variant="brand" style={{ alignSelf: 'center' }} onPress={() => router.replace({ pathname: '/login', params: { portal } })} />
           </>
         ) : (
           <View style={styles.row}>

@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Unit tests for sign-in (npm test). Mock mode must behave exactly like the prototype; live mode is
 // checked against a fake Supabase client that records what it was asked.
 import assert from 'node:assert/strict';
