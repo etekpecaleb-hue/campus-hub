@@ -154,6 +154,13 @@ export async function mediaChecks({ exec, one, rows, as, fails, ok }) {
   ok('nobody writes uploads directly', await as(M.mira, () => fails(() => exec(`update clip_uploads set status = 'ready' where id = '${up}'`))));
   ok('a status check only finds your own upload', (await rows(`select * from video_upload_for('${M.dayo}', '${up}')`)).length === 0 && (await rows(`select * from video_upload_for('${M.mira}', '${up}')`)).length === 1);
   await exec(`select video_upload_processing('${up}', 'mux-asset-1')`);
+  const found = (sql) => rows(`select id from video_upload_find(${sql})`);
+  ok(
+    'a webhook finds the upload by our id, or by the provider’s upload or asset id',
+    (await found(`'mux', '${up}', null`))[0]?.id === up && (await found(`'mux', null, 'mux-upload-1'`))[0]?.id === up && (await found(`'mux', null, 'mux-asset-1'`))[0]?.id === up,
+  );
+  ok('but not another provider’s, nor nothing', (await found(`'cloudflare', '${up}', 'mux-asset-1'`)).length === 0 && (await found(`'mux', null, ''`)).length === 0);
+  ok('students cannot look uploads up', await as(M.mira, () => fails(() => found(`'mux', '${up}', null`), 'permission denied')));
   const low = 'https://stream.mux.com/pb1/480p.mp4';
   const clipId = (await one(`select video_upload_ready('${up}', 'mux-asset-1', '${low}', 'https://stream.mux.com/pb1/720p.mp4', 'https://image.mux.com/pb1/thumbnail.jpg') as id`)).id;
   ok('a ready video is published as the author’s clip', (await one(`select author_id, video_low, campus_id from clips where id = $1`, [clipId]))?.video_low === low);

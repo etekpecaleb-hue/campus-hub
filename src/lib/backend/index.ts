@@ -47,6 +47,14 @@ if (isLive) {
       return data.session?.access_token ?? null;
     }),
   );
+  // Uploads and signed links (lib/media), the same way: `app` is the shared student/staff app.
+  void import('@/lib/media/auth').then(({ setMediaAuth }) =>
+    setMediaAuth(async (as) => {
+      const portal: Portal = as === 'app' ? (await import('@/store/session')).useSession.getState().as : as;
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
 }
 
 export const auth: AuthService = isLive

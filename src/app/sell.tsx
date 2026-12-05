@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -21,13 +22,15 @@ import { CONDITIONS, LISTING_CATEGORIES, MEETUP_SPOTS, type Condition, type List
 import { photos } from '@/data/photos';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
+import { fromPicker, media, uploadError, useUpload, type LocalFile } from '@/lib/media';
 import { useFeed } from '@/store/feed';
 import { useListings } from '@/store/listings';
+import { useSettings } from '@/store/settings';
 import { radius, type GradientName } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const MAX_PHOTOS = 4;
-/** Prototype camera roll — the real app opens the phone's picker and compresses before upload. */
+/** Prototype camera roll (mock mode). Live, the phone's picker opens and photos are compressed before upload. */
 const ROLL = [photos.books, photos.headphones, photos.charger, photos.braids, photos.studying, photos.grocery];
 const CATEGORY_ART: Record<ListingCategory, { emoji: string; gradient: GradientName }> = {
   Gadgets: { emoji: '🎧', gradient: 'night' },
@@ -56,6 +59,11 @@ export default function SellScreen() {
   const [description, setDescription] = useState('');
   const [meetup, setMeetup] = useState(MEETUP_SPOTS[0]);
   const [share, setShare] = useState(true);
+  // Live: photos picked on this device, uploaded when you list the item.
+  const [files, setFiles] = useState<Record<string, LocalFile>>({});
+  const saver = useSettings((s) => s.dataSaver);
+  const { upload } = useUpload();
+  const [sending, setSending] = useState<{ photo: number; of: number } | null>(null);
 
   const amount = Number(price || 0);
   const ready = title.trim().length >= 4 && amount > 0;
@@ -79,8 +87,42 @@ export default function SellScreen() {
 
   const togglePhoto = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_PHOTOS ? p : [...p, id]));
 
-  const submit = () => {
-    if (!ready) return;
+  /** Live: photos from the phone's gallery, up to the free slots. */
+  const pickPhotos = async () => {
+    const room = MAX_PHOTOS - picked.length;
+    if (room <= 0) return;
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: room, quality: 1 });
+    if (res.canceled) return;
+    const added = res.assets.slice(0, room).map(fromPicker);
+    setFiles((f) => ({ ...f, ...Object.fromEntries(added.map((a) => [a.uri, a])) }));
+    setPicked((p) => [...p, ...added.map((a) => a.uri).filter((uri) => !p.includes(uri))].slice(0, MAX_PHOTOS));
+  };
+
+  /** Live: sends the picked photos to the campus's private listing photos, in order; returns their refs. */
+  const uploadPhotos = async () => {
+    const refs: string[] = [];
+    try {
+      for (const [i, uri] of picked.entries()) {
+        setSending({ photo: i + 1, of: picked.length });
+        refs.push(files[uri] ? (await upload('listing', files[uri], { saver })).ref : uri);
+      }
+    } finally {
+      setSending(null);
+    }
+    return refs;
+  };
+
+  const submit = async () => {
+    if (!ready || sending) return;
+    let photos = picked;
+    if (media.live && picked.length) {
+      try {
+        photos = await uploadPhotos();
+      } catch (e) {
+        toast(uploadError(e), '⚠️');
+        return;
+      }
+    }
     const id = add({
       sellerId: 'me',
       title: title.trim(),
@@ -88,7 +130,7 @@ export default function SellScreen() {
       negotiable,
       condition,
       category,
-      photos: picked,
+      photos,
       ...CATEGORY_ART[category],
       description: description.trim(),
       meetup,
@@ -96,7 +138,7 @@ export default function SellScreen() {
     if (share) {
       addPost({
         text: `${title.trim()} — ${naira(amount)}${negotiable ? ' (open to offers)' : ''}. ${description.trim() || `Meet at ${meetup}.`}`,
-        media: picked.length ? { kind: picked.length > 1 ? 'gallery' : 'photo', photos: picked } : undefined,
+        media: photos.length ? { kind: photos.length > 1 ? 'gallery' : 'photo', photos } : undefined,
         listing: { id, title: title.trim(), price: amount, condition },
       });
     }
@@ -131,28 +173,43 @@ export default function SellScreen() {
             );
           })}
         </View>
-        <Text variant="small" color="textFaint">
-          Prototype camera roll — tap to add:
-        </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {ROLL.map((id) => {
-            const on = picked.includes(id);
-            return (
-              <Tap
-                key={id}
-                onPress={() => togglePhoto(id)}
-                accessibilityLabel={on ? 'Remove this photo' : 'Add this photo'}
-                style={[styles.roll, { borderColor: on ? t.primary : 'transparent' }]}>
-                <Photo id={id} requestWidth={120} requestHeight={120} width={56} height={56} radius={10} />
-                {on && (
-                  <Animated.View entering={FadeIn} style={[styles.rollCheck, { backgroundColor: t.primary }]}>
-                    <Icon name="checkmark" size={12} tint="#fff" />
-                  </Animated.View>
-                )}
-              </Tap>
-            );
-          })}
-        </ScrollView>
+        {media.live ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Button
+              title={picked.length ? 'Add more photos' : 'Add photos'}
+              icon="image-outline"
+              variant="secondary"
+              size="sm"
+              disabled={picked.length >= MAX_PHOTOS || !!sending}
+              onPress={pickPhotos}
+            />
+          </View>
+        ) : (
+          <>
+            <Text variant="small" color="textFaint">
+              Prototype camera roll — tap to add:
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {ROLL.map((id) => {
+                const on = picked.includes(id);
+                return (
+                  <Tap
+                    key={id}
+                    onPress={() => togglePhoto(id)}
+                    accessibilityLabel={on ? 'Remove this photo' : 'Add this photo'}
+                    style={[styles.roll, { borderColor: on ? t.primary : 'transparent' }]}>
+                    <Photo id={id} requestWidth={120} requestHeight={120} width={56} height={56} radius={10} />
+                    {on && (
+                      <Animated.View entering={FadeIn} style={[styles.rollCheck, { backgroundColor: t.primary }]}>
+                        <Icon name="checkmark" size={12} tint="#fff" />
+                      </Animated.View>
+                    )}
+                  </Tap>
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
       </Section>
 
       <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Casio fx-991ES calculator" maxLength={70} hint={`${title.length}/70 · say what it is, brand and size`} />
@@ -219,7 +276,17 @@ export default function SellScreen() {
     </View>
   );
 
-  const button = <Button title={ready ? `List it for ${naira(amount)}` : 'Add a title and price'} variant="brand" size="lg" full icon="pricetag" disabled={!ready} onPress={submit} />;
+  const button = (
+    <Button
+      title={sending ? `Uploading photo ${sending.photo} of ${sending.of}…` : ready ? `List it for ${naira(amount)}` : 'Add a title and price'}
+      variant="brand"
+      size="lg"
+      full
+      icon="pricetag"
+      disabled={!ready || !!sending}
+      onPress={submit}
+    />
+  );
 
   if (isDesktop) {
     return (

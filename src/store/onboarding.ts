@@ -11,6 +11,8 @@ type OnboardingState = {
   email: string;
   matric: string;
   idCaptured: boolean;
+  /** Live: the uploaded card's path in the private id-cards bucket, sent with the claim for the ICTC. */
+  idCardPath?: string;
   verified: boolean;
   firstName: string;
   lastName: string;

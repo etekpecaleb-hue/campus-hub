@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { places } from '@/data/campus';
 import { me } from '@/data/user';
+import { fromPicker, media, uploadError, uploadLabel, useUpload, type LocalFile } from '@/lib/media';
 import { initialsOf, useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 
@@ -29,11 +30,26 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
   const [hostel, setHostel] = useState(profile.hostelPlaceId);
   const [room, setRoom] = useState(profile.room);
   const [interests, setInterests] = useState(profile.interests);
+  // Live: the picked photo, uploaded when you save.
+  const [picked, setPicked] = useState<LocalFile>();
+  const { upload, progress, uploading } = useUpload();
+  const [saving, setSaving] = useState(false);
   const nameError = !firstName.trim() || !lastName.trim() ? 'Add your first and last name' : undefined;
 
   const pickPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: saver ? 0.4 : 0.6 });
-    if (!res.canceled && res.assets[0]) setPhoto(res.assets[0].uri);
+    if (!res.canceled && res.assets[0]) {
+      setPhoto(res.assets[0].uri);
+      if (media.live) setPicked(fromPicker(res.assets[0]));
+    }
+  };
+
+  /** Live: upload a new photo and point your profile at it (the old one is removed). */
+  const savePhoto = async (): Promise<string | undefined> => {
+    const ref = picked && photo === picked.uri ? (await upload('avatar', picked)).ref : photo;
+    await media.setAvatar(ref ?? null);
+    if (profile.photo && profile.photo !== ref) void media.remove(profile.photo);
+    return ref;
   };
 
   const toggleInterest = (i: string) => {
@@ -42,14 +58,26 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
     else toast(`Pick up to ${MAX_INTERESTS} — remove one first`, '🏷️');
   };
 
-  const save = () => {
-    profile.save({ firstName: firstName.trim(), lastName: lastName.trim(), bio: bio.trim(), photo, hostelPlaceId: hostel, room: room.trim(), interests });
+  const save = async () => {
+    let saved = photo;
+    if (media.live && photo !== profile.photo) {
+      setSaving(true);
+      try {
+        saved = await savePhoto();
+      } catch (e) {
+        toast(uploadError(e), '⚠️');
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+    profile.save({ firstName: firstName.trim(), lastName: lastName.trim(), bio: bio.trim(), photo: saved, hostelPlaceId: hostel, room: room.trim(), interests });
     toast('Profile updated', '✨');
     onClose();
   };
 
   return (
-    <Sheet title="Edit profile" onClose={onClose} footer={<Button title="Save" icon="checkmark" variant="brand" full disabled={!!nameError} onPress={save} />}>
+    <Sheet title="Edit profile" onClose={onClose} footer={<Button title={uploadLabel(progress, 'Save')} icon="checkmark" variant="brand" full disabled={!!nameError || saving} loading={saving && !uploading} onPress={save} />}>
       <View style={styles.photoRow}>
         <Avatar photo={photo} initials={initialsOf(firstName, lastName)} size={84} ring />
         <View style={{ flex: 1, gap: 8 }}>

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 
-import { photoUrl } from '@/data/photos';
+import { usePhotoSource } from '@/lib/media';
 import { useSettings } from '@/store/settings';
 import { fonts, gradients } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -34,10 +34,8 @@ function roundedPath(points: readonly (readonly [number, number])[], radius: num
   return `${d}Z`;
 }
 
-const isUri = (s: string) => /^(https?:|file:|data:|blob:|content:|ph:)/.test(s);
-
 type Props = {
-  /** A photo id (see photos.ts) or a full URI. */
+  /** A photo id (see photos.ts), a full URI or a media ref. */
   photo?: string;
   initials?: string;
   size: number;
@@ -60,7 +58,8 @@ export function Octagon({ photo, initials = '?', size, ring = 'none' }: Props) {
   const octR = ring === 'none' ? c : orbitR - stroke / 2 - size * 0.055;
   const shape = roundedPath(octagon(c, octR), octR * 0.2);
   const px = Math.round(octR * 2 * 2);
-  const uri = photo ? (isUri(photo) ? photo : photoUrl(photo, { width: px, height: px, faces: true, saver })) : undefined;
+  // A full URI as it is, a sample photo sized for the screen, an uploaded one through the CDN (lib/media).
+  const { uri } = usePhotoSource(photo, { width: px, height: px, faces: true, saver });
   const at = (deg: number, r: number) => [c + r * Math.cos((deg * Math.PI) / 180), c + r * Math.sin((deg * Math.PI) / 180)];
   // As in the mark: the ring runs clockwise from just above the right round to the top right, and
   // the satellite sits in the gap.

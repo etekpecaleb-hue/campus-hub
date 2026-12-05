@@ -9,6 +9,7 @@ import { Chip } from '@/components/ui/chip';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Octagon } from '@/components/ui/octagon';
+import { PhotoViewer } from '@/components/ui/photo-viewer';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { SENDERS, type Announcement, type Sender } from '@/data/announcements';
@@ -204,6 +205,8 @@ export function Students() {
   // Sample queue in mock mode; the database's verification queue once live (hooks/use-ictc-students).
   const { cases: queue, decisions, decide, pending, sync, error } = useIctcStudents();
   const [query, setQuery] = useState('');
+  // Live: the ID card being looked at (fetched as the ICTC account through a short-lived link).
+  const [card, setCard] = useState<{ name: string; ref: string } | null>(null);
   const q = query.trim().toLowerCase();
   const cases = queue.filter((v) => !q || v.name.toLowerCase().includes(q) || v.matric.toLowerCase().includes(q));
   const settle = async (v: (typeof queue)[number], d: 'approved' | 'rejected') => {
@@ -234,6 +237,7 @@ export function Students() {
                     <Text variant="small" color="textFaint">
                       {v.department} · {timeAgo(v.at, now)}
                     </Text>
+                    {v.idCard && <Link label="ID card" onPress={() => setCard({ name: v.name, ref: v.idCard! })} />}
                   </View>,
                   <Text key="r" variant="small">
                     {v.reason}
@@ -250,6 +254,15 @@ export function Students() {
               };
             })}
           />
+          {card && (
+            <PhotoViewer
+              photo={card.ref}
+              as="ictc"
+              title={`${card.name} · student ID`}
+              note="Only the ICTC and Campus Hub’s team can open this. The link expires in 5 minutes."
+              onClose={() => setCard(null)}
+            />
+          )}
         </Panel>
         <>
           <Panel title="Records sync">

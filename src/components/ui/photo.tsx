@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 
-import { photoUrl } from '@/data/photos';
+import { usePhotoSource } from '@/lib/media';
 import { useSettings } from '@/store/settings';
 import { gradients, type GradientName } from '@/theme/tokens';
 
@@ -11,7 +11,7 @@ import { FilterLayers, type FilterId } from './photo-filters';
 
 type Props = {
   id: string;
-  /** Pixel width to request from the CDN (display size, not the original). */
+  /** Pixel width to request from the CDN (display size, not the original). `id`: a sample photo id, a local file or a media ref. */
   requestWidth: number;
   requestHeight?: number;
   width?: DimensionValue;
@@ -49,7 +49,8 @@ export function Photo({
 }: Props) {
   const saver = useSettings((s) => s.dataSaver);
   const g = gradients[fallbackGradient];
-  const uri = photoUrl(id, { width: requestWidth, height: requestHeight, faces, saver });
+  // Sample photos and local files as before; uploaded ones through the CDN or a signed link (lib/media).
+  const { uri, cacheKey } = usePhotoSource(id, { width: requestWidth, height: requestHeight, faces, saver });
 
   return (
     <View style={[{ width, height, aspectRatio, borderRadius: radius, overflow: 'hidden' }, filter && { isolation: 'isolate' }, style]}>
@@ -60,7 +61,7 @@ export function Photo({
         </View>
       )}
       <Image
-        source={{ uri }}
+        source={uri ? (cacheKey ? { uri, cacheKey } : { uri }) : null}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         // On web the fade waits for a repaint that background tabs never get; paint immediately there.

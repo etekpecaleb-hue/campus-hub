@@ -112,14 +112,25 @@ language sql security definer set search_path = public as $$
    where id = p_id and status <> 'ready'
 $$;
 
+-- The webhook's way back to an upload: by our id (Mux passthrough, Cloudflare meta), or by the
+-- provider's own upload or asset id.
+create function public.video_upload_find(p_provider text, p_id uuid, p_ref text) returns setof public.clip_uploads
+language sql stable security definer set search_path = public as $$
+  select * from clip_uploads
+   where provider = p_provider
+     and ((p_id is not null and id = p_id) or (coalesce(p_ref, '') <> '' and (upload_id = p_ref or asset_id = p_ref)))
+   order by (id = p_id) desc nulls last
+   limit 1
+$$;
+
 revoke execute on function public.video_upload_start(uuid, text, text, text[]), public.video_upload_created(uuid, text),
   public.video_upload_for(uuid, uuid), public.video_upload_processing(uuid, text), public.video_upload_ready(uuid, text, text, text, text),
-  public.video_upload_failed(uuid, text) from public, anon, authenticated;
+  public.video_upload_failed(uuid, text), public.video_upload_find(text, uuid, text) from public, anon, authenticated;
 
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.video_upload_start(uuid, text, text, text[]), public.video_upload_created(uuid, text),
       public.video_upload_for(uuid, uuid), public.video_upload_processing(uuid, text), public.video_upload_ready(uuid, text, text, text, text),
-      public.video_upload_failed(uuid, text) to service_role;
+      public.video_upload_failed(uuid, text), public.video_upload_find(text, uuid, text) to service_role;
   end if;
 end $$;
