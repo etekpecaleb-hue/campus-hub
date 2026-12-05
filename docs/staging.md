@@ -166,7 +166,11 @@ only when `EXPO_PUBLIC_SENTRY_DSN` has a value; without one the Sentry SDK isn't
 When on, it reports crashes and unhandled errors on web, Android and iOS, with release health (crash-free
 sessions). It sends no screenshots, view hierarchy, session replays or performance traces, and
 `sendDefaultPii` is off. Before anything leaves the phone, phone numbers, emails, pickup and handover
-codes, seal numbers, tokens and keys are blanked and the user is cut down to an id.
+codes, seal numbers, tokens and keys are blanked and the user is cut down to an id. Crashes in native
+code (Android or iOS, not JavaScript) are sent by Sentry's native layer, which doesn't run that
+scrubber: they carry stack frames, device details and the breadcrumbs (already scrubbed when they were
+recorded), and Sentry's server-side scrubbing settings are what covers them (see
+[What you need to create](#what-you-need-to-create), step 4).
 
 1. Set `EXPO_PUBLIC_SENTRY_DSN` (and `EXPO_PUBLIC_SENTRY_ENVIRONMENT=staging` for staging) in EAS and
    Vercel. The next build or update reports errors.
