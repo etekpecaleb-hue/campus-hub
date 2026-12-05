@@ -222,5 +222,8 @@ ok('nobody can send as someone else', await as(U.ada, () => fails(() => exec(`in
 // ── Student records, verification and sign-in access (records.mjs) ─────────────────────────
 await testRecords({ exec, one, rows, as, fails, ok, U });
 
+// ── Paystack gateway (tests/payments.mjs) ────────────────────────────────────────────────────
+await (await import('./payments.mjs')).default({ exec, one, rows, as, fails, ok, U, V, lines });
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

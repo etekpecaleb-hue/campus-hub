@@ -1,0 +1,14 @@
+{
+  "event": "refund.processed",
+  "data": {
+    "status": "processed",
+    "transaction_reference": "CH-ORD-MIZ1K2-0A1B2C3D4E5F",
+    "refund_reference": "rf_5b1f0c2e9d8a4b7c6e5f4a3b2c1d0e9f",
+    "amount": "510000",
+    "currency": "NGN",
+    "processor": "instant-transfer",
+    "customer": { "first_name": "Ada", "last_name": "Test", "email": "ada@example.com" },
+    "integration": 412829,
+    "domain": "test"
+  }
+}

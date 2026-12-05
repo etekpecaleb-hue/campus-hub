@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.ns", "deno.window"],
+    "strict": true
+  },
+  "lint": {
+    "rules": { "exclude": ["require-await"] }
+  },
+  "fmt": {
+    "lineWidth": 160,
+    "singleQuote": true
+  }
+}

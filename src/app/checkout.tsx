@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusMap } from '@/components/campus-map';
-import { PaymentOverlay, PaymentPicker, type PayStage } from '@/components/pay/payment';
+import { PaymentOverlay, PaymentPicker, stageFor, type PayStage } from '@/components/pay/payment';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Stepper } from '@/components/ui/stepper';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
+import { toast } from '@/components/ui/toast';
 import { placeById, spotById } from '@/data/campus';
 import { isEdible } from '@/data/runners';
 import { me } from '@/data/user';
@@ -26,6 +27,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
+import { payments, placeServerOrder } from '@/lib/payments';
 import { quote } from '@/lib/pricing';
 import { walkLabel, walkRoute } from '@/lib/walk';
 import { useCart, useCartDetails, useCarts } from '@/store/cart';
@@ -105,25 +107,45 @@ export default function CheckoutScreen() {
   const q = quote(vendor, subtotal, fulfillment);
   const slots = live?.open ? ['ASAP', smartSlot, '2:30 PM', '4:00 PM'] : [`When they open · ${live?.opensAt}`, smartSlot, '6:00 PM'];
 
-  const pay = () => {
+  const pay = async () => {
     setStage('processing');
+    // Mock: today's simulated confirmation. Paystack: the server places and prices the order first.
+    const result = await payments.pay({
+      amount: q.total,
+      method: payment,
+      simulateMs: 1700,
+      onStep: (step) => setStage(stageFor(step)),
+      target: () =>
+        placeServerOrder({
+          vendorId: vendor.id,
+          lines: items.map((l) => ({ productId: l.id, qty: l.qty })),
+          fulfillment,
+          dropSpotId: dropSpot,
+          schedule: slot,
+          payment,
+          runnerChoice: fulfillment === 'delivery' ? runnerChoice : undefined,
+        }),
+    });
+    if (!result.ok) {
+      setStage('idle');
+      toast(result.message, result.cancelled ? '↩️' : '⚠️');
+      return;
+    }
+    const id = place({
+      vendorId: vendor.id,
+      lines: items.map((l) => ({ itemId: l.id, name: l.name, emoji: l.emoji, price: l.price, qty: l.qty })),
+      fulfillment,
+      dropSpotId: fulfillment === 'delivery' ? dropSpot : undefined,
+      scheduleLabel: slot,
+      payment,
+      quote: q,
+      runnerChoice: fulfillment === 'delivery' ? runnerChoice : undefined,
+    });
+    setStage('success');
     setTimeout(() => {
-      const id = place({
-        vendorId: vendor.id,
-        lines: items.map((l) => ({ itemId: l.id, name: l.name, emoji: l.emoji, price: l.price, qty: l.qty })),
-        fulfillment,
-        dropSpotId: fulfillment === 'delivery' ? dropSpot : undefined,
-        scheduleLabel: slot,
-        payment,
-        quote: q,
-        runnerChoice: fulfillment === 'delivery' ? runnerChoice : undefined,
-      });
-      setStage('success');
-      setTimeout(() => {
-        clear(vendor.id);
-        router.replace({ pathname: '/order/[id]', params: { id, fresh: '1' } });
-      }, 1300);
-    }, 1700);
+      clear(vendor.id);
+      router.replace({ pathname: '/order/[id]', params: { id, fresh: '1' } });
+    }, 1300);
   };
 
   const chipRow = (children: ReactNode) =>

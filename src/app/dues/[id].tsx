@@ -15,12 +15,14 @@ import { Icon } from '@/components/ui/icon';
 import { Divider, Header, Screen } from '@/components/ui/layout';
 import { Stripes } from '@/components/ui/stripes';
 import { Text } from '@/components/ui/text';
+import { toast } from '@/components/ui/toast';
 import { communityById, people } from '@/data/chat';
 import { duesById, duesTotal, type Dues } from '@/data/dues';
 import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
 import { zonedDate } from '@/lib/clock';
 import { clockTime, compact, naira } from '@/lib/format';
+import { notOnlineYet, payments } from '@/lib/payments';
 import { duesReceiptHtml } from '@/lib/receipt';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
@@ -67,13 +69,17 @@ function DuesDetail({ dues }: { dues: Dues }) {
   const paidCount = dues.paid + (receipt ? 1 : 0);
   const pct = Math.round((paidCount / dues.members) * 100);
 
-  const pay = () => {
+  const pay = async () => {
     setStage('processing');
-    setTimeout(() => {
-      payDues(dues.id, dues.prefix, total, payment);
-      setStage('success');
-      setTimeout(() => setStage('idle'), 1300);
-    }, 1600);
+    const result = await payments.pay({ amount: total, method: payment, simulateMs: 1600, target: notOnlineYet('dues') });
+    if (!result.ok) {
+      setStage('idle');
+      toast(result.message, '⚠️');
+      return;
+    }
+    payDues(dues.id, dues.prefix, total, payment);
+    setStage('success');
+    setTimeout(() => setStage('idle'), 1300);
   };
 
   const hero = (

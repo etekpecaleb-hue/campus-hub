@@ -1,0 +1,22 @@
+{
+  "event": "transfer.reversed",
+  "data": {
+    "amount": 42500,
+    "currency": "NGN",
+    "domain": "test",
+    "failures": null,
+    "id": 860703114,
+    "reason": "Campus Hub payout",
+    "reference": "po_3a1e9c7b5d2f4e6a8b0c1d2e3f4a5b6c",
+    "source": "balance",
+    "status": "reversed",
+    "transfer_code": "TRF_v5tip3zx8nna9o78",
+    "recipient": {
+      "recipient_code": "RCP_gd9vgag7n5lr5ix",
+      "type": "nuban",
+      "name": "Emeka Test",
+      "details": { "account_number": "0123456789", "account_name": null, "bank_code": "058", "bank_name": "Guaranty Trust Bank" }
+    },
+    "gateway_response": "Account closed"
+  }
+}

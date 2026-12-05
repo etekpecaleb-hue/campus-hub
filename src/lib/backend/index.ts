@@ -35,6 +35,20 @@ function redirectUrl(path: string, params?: Record<string, string>) {
   return Linking.createURL(path, { queryParams: params });
 }
 
+/**
+ * Live mode: payments ask for the access token of the account they act for. The buyer is whoever the
+ * shared app is showing (student or staff, `session.as`); stores and runners use their own portal.
+ */
+if (isLive) {
+  void import('@/lib/payments/api').then(({ setPaymentsAuth }) =>
+    setPaymentsAuth(async (as) => {
+      const portal: Portal = as === 'buyer' ? (await import('@/store/session')).useSession.getState().as : as;
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
+
 export const auth: AuthService = isLive
   ? createLiveAuth({
       // Loaded on first use, so mock builds never bundle-execute Supabase or expo-sqlite.
