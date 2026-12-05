@@ -441,7 +441,7 @@ begin
         end if;
       end if;
     exception when others then
-      bad := bad || jsonb_build_array(jsonb_build_object('row', n, 'matric_no', item ->> 'matric_no', 'error', sqlerrm));
+      bad := bad || jsonb_build_array(jsonb_build_object('row', case when item ->> 'row' ~ '^[0-9]+$' then (item ->> 'row')::int else n end, 'matric_no', item ->> 'matric_no', 'error', sqlerrm));
     end;
   end loop;
 
@@ -456,7 +456,8 @@ begin
 end $$;
 
 -- Close an import. Students waiting in the queue are checked again against the fresh records.
-create function public.records_sync_finish(p_run uuid, p_error text default null) returns jsonb
+-- p_rejected: rows the server function refused before they reached the database (bad CSV lines).
+create function public.records_sync_finish(p_run uuid, p_error text default null, p_rejected jsonb default '[]') returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   run       records_sync_runs;
@@ -469,7 +470,8 @@ begin
   if not found or run.status <> 'running' then raise exception 'run_not_running'; end if;
 
   if p_error is not null then
-    update records_sync_runs set status = 'failed', error = p_error, finished_at = now() where id = run.id returning * into run;
+    update records_sync_runs set status = 'failed', error = p_error, rejected = rejected || coalesce(p_rejected, '[]'), finished_at = now()
+     where id = run.id returning * into run;
     return to_jsonb(run);
   end if;
 
@@ -484,7 +486,8 @@ begin
     end if;
   end loop;
 
-  update records_sync_runs set status = 'done', matched = v_matched, queued = v_queued, finished_at = now()
+  update records_sync_runs set status = 'done', matched = v_matched, queued = v_queued, finished_at = now(),
+         rejected = rejected || coalesce(p_rejected, '[]')
    where id = run.id returning * into run;
   return to_jsonb(run);
 end $$;
@@ -509,7 +512,7 @@ revoke execute on function public.link_student(uuid, public.records_roster, uuid
 revoke execute on function public.match_claim(uuid) from public, anon, authenticated;
 revoke execute on function public.records_sync_start(text, text, text) from public, anon, authenticated;
 revoke execute on function public.records_upsert(uuid, jsonb) from public, anon, authenticated;
-revoke execute on function public.records_sync_finish(uuid, text) from public, anon, authenticated;
+revoke execute on function public.records_sync_finish(uuid, text, jsonb) from public, anon, authenticated;
 
 revoke execute on function public.submit_student_claim(text, text, text, text, text, text, text, text) from public, anon;
 revoke execute on function public.recheck_my_claim() from public, anon;
@@ -524,6 +527,6 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.records_sync_start(text, text, text) to service_role;
     grant execute on function public.records_upsert(uuid, jsonb) to service_role;
-    grant execute on function public.records_sync_finish(uuid, text) to service_role;
+    grant execute on function public.records_sync_finish(uuid, text, jsonb) to service_role;
   end if;
 end $$;

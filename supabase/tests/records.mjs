@@ -1,6 +1,8 @@
 // Student records (from the ICTC), student verification and sign-in access.
 // Called from run.mjs after the core checks, with its helpers.
 
+import { readFileSync } from 'node:fs';
+
 const SCIENCE = '10000000-0000-0000-0000-000000000001';
 const CSC = '20000000-0000-0000-0000-000000000001';
 const PHYSICS = '20000000-0000-0000-0000-000000000002';
@@ -14,6 +16,7 @@ const P = {
   ngozi: '00000000-0000-0000-0000-000000000106',    // school email
   grace: '00000000-0000-0000-0000-000000000107',    // fresher: matched by the next nightly sync
   kemi: '00000000-0000-0000-0000-000000000108',     // campus requires a person to check matric sign-ups
+  nobody: '00000000-0000-0000-0000-000000000109',   // signed up, never claimed
 };
 
 const row = (o) => ({ programme: 'undergraduate', status: 'active', faculty: 'Faculty of Science', department: 'Computer Science', level: '300L', ...o });
@@ -147,6 +150,42 @@ export async function testRecords({ exec, one, rows, as, fails, ok, U }) {
   ok('with auto-verify off, even a matching matric number waits for the ICTC', (await claim(P.kemi, `submit_student_claim('matric', 'RSU/2024/CSC/0300', null, 'Kemi', 'New')`)) === 'needs_review' && !(await rolesOf(P.kemi)).includes('student'));
   await exec(`update campuses set matric_auto_verify = true where id = 'rsu'`);
 
+  // ── The nightly CSV, through the real server function ─────────────────────────────────────
+  console.log('\nNightly CSV through records-sync');
+  if (!process.features?.typescript) {
+    console.log('  – skipped: loading the server function needs Node 22.18 or newer');
+  } else {
+    const { handleRecordsSync } = await import('../functions/records-sync/handler.ts');
+    const sample = readFileSync(new URL('../functions/records-sync/sample.csv', import.meta.url), 'utf8');
+    // The function's database calls, made as the service role against this test database.
+    const rpc = (fn, args) =>
+      asServer(async () => {
+        const names = Object.keys(args);
+        const values = names.map((n) => (args[n] !== null && typeof args[n] === 'object' ? JSON.stringify(args[n]) : args[n]));
+        try {
+          return { data: (await one(`select ${fn}(${names.map((n, i) => `${n} => $${i + 1}`).join(', ')}) as r`, values)).r, error: null };
+        } catch (e) {
+          return { data: null, error: { message: e.message } };
+        }
+      });
+    const deps = { env: (n) => ({ RECORDS_SYNC_SECRET: 'db-test-secret' })[n], rpc, fetch, readFile: async () => null, newestFile: async () => null };
+    const req = new Request('https://example.test/functions/v1/records-sync?campus=rsu', {
+      method: 'POST',
+      body: sample,
+      headers: { 'content-type': 'text/csv', 'x-records-sync-secret': 'db-test-secret', 'x-triggered-by': 'ictc-push' },
+    });
+    const res = await handleRecordsSync(req, deps);
+    const body = await res.json();
+    ok('the ICTC’s CSV export imports through the function', res.status === 200 && body.received === 6 && body.rejected_count === 1, JSON.stringify(body));
+    ok('…adding new students and updating known ones', body.added === 4 && body.updated === 1, JSON.stringify(body));
+    ok('…creating the faculties it names', (await rows(`select 1 from faculties where name = 'Faculty of Social Sciences'`)).length === 1);
+    ok('…reading UG / PG and bare levels', (await one(`select programme, level from records_roster where matric_no = 'RSU/PG/2024/ECO/017'`)).programme === 'postgraduate' && (await one(`select level from records_roster where matric_no = 'RSU/2023/CSC/0142'`)).level === '300L');
+    const last = await one(`select * from records_sync_runs where id = $1`, [body.run_id]);
+    ok('…and the run keeps the refused line with its line number', last.status === 'done' && last.triggered_by === 'ictc-push' && last.rejected.some((r) => r.row === 7 && r.matric_no === 'RSU/2022/LAW/0045'), JSON.stringify(last.rejected));
+    ok('…and re-checks the queue: the student held for an ID check is matched now that auto-verify is back on', body.matched >= 1 && (await rolesOf(P.kemi)).includes('student'), JSON.stringify(body));
+    ok('a call without the secret imports nothing', (await handleRecordsSync(new Request('https://example.test/', { method: 'POST', body: sample, headers: { 'content-type': 'text/csv' } }), deps)).status === 401);
+  }
+
   // ── Sign-in access ─────────────────────────────────────────────────────────────────────────
   console.log('\nSign-in access');
   const emeka = await access(U.emeka);
@@ -154,7 +193,7 @@ export async function testRecords({ exec, one, rows, as, fails, ok, U }) {
   ok('a store owner has their store', JSON.stringify((await access(U.owner)).vendor_ids) === '["30000000-0000-0000-0000-000000000001"]');
   ok('the ICTC has the ictc role and no stores', await (async () => { const a = await access(U.ictc); return JSON.stringify(a.roles) === '["ictc"]' && a.vendor_ids.length === 0 && a.claim === 'none'; })());
   ok('the postgraduate union has sug_pg', JSON.stringify((await access(U.sugpg)).roles) === '["sug_pg"]');
-  ok('a new account has no roles', (await access(P.kemi)).roles.length === 0);
+  ok('a new account has no roles and no claim', await (async () => { const a = await access(P.nobody); return a.roles.length === 0 && a.claim === 'none'; })());
   ok('a guest cannot ask for access', await as(null, () => fails(() => exec(`select my_access()`))));
   ok('someone cannot read another person’s roles', (await as(U.ada, () => rows(`select * from user_roles where user_id <> '${U.ada}'`))).length === 0);
 }
