@@ -35,6 +35,7 @@ import { mySpaces } from '@/data/social';
 import { me } from '@/data/user';
 import { categories, vendors, type Vendor } from '@/data/vendors';
 import { useUpcomingEvents } from '@/hooks/use-events';
+import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { isLive } from '@/lib/backend/config';
 import { useOpenNow } from '@/hooks/use-live-vendor';
@@ -84,6 +85,9 @@ function HomeMobile() {
   const unreadNotifs = useUnreadNotifications();
   const dataSaver = useSettings((s) => s.dataSaver);
   const toggleDataSaver = useSettings((s) => s.toggleDataSaver);
+  // Switched per campus in CaChi HQ (Feature flags): the Market's sections and the Data Saver switch.
+  const market = useFeature('market');
+  const saverOffered = useFeature('dataSaver');
   const { bottomSpace } = useLayout();
   const firstName = useProfile((s) => s.firstName);
   const hostel = placeById(useProfile((s) => s.hostelPlaceId));
@@ -106,14 +110,16 @@ function HomeMobile() {
             </Text>
             <Text variant="h3">{firstName} 👋</Text>
           </View>
-          <CircleButton
-            icon={dataSaver ? 'leaf' : 'leaf-outline'}
-            label="Toggle Data Saver"
-            onPress={() => {
-              toggleDataSaver();
-              toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
-            }}
-          />
+          {saverOffered && (
+            <CircleButton
+              icon={dataSaver ? 'leaf' : 'leaf-outline'}
+              label="Toggle Data Saver"
+              onPress={() => {
+                toggleDataSaver();
+                toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
+              }}
+            />
+          )}
           <CircleButton icon="notifications-outline" label="Notifications" dot={unreadNotifs > 0} onPress={() => router.push('/notifications')} />
         </Animated.View>
 
@@ -160,23 +166,25 @@ function HomeMobile() {
 
         <EventsStrip />
 
-        <View style={{ gap: 14 }}>
-          <SectionHeader title="What do you need?" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
-            {categories.map((c, i) => (
-              <Animated.View key={c.id} entering={FadeInRight.delay(150 + i * 50).duration(220)}>
-                <Tap
-                  onPress={() => router.navigate({ pathname: '/market', params: { category: c.id } })}
-                  style={styles.category}
-                  accessibilityRole="button"
-                  accessibilityLabel={c.label}>
-                  <ArtTile emoji={c.emoji} gradient={c.gradient} size={64} radius={20} />
-                  <Text variant="smallStrong">{c.label}</Text>
-                </Tap>
-              </Animated.View>
-            ))}
-          </ScrollView>
-        </View>
+        {market && (
+          <View style={{ gap: 14 }}>
+            <SectionHeader title="What do you need?" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
+              {categories.map((c, i) => (
+                <Animated.View key={c.id} entering={FadeInRight.delay(150 + i * 50).duration(220)}>
+                  <Tap
+                    onPress={() => router.navigate({ pathname: '/market', params: { category: c.id } })}
+                    style={styles.category}
+                    accessibilityRole="button"
+                    accessibilityLabel={c.label}>
+                    <ArtTile emoji={c.emoji} gradient={c.gradient} size={64} radius={20} />
+                    <Text variant="smallStrong">{c.label}</Text>
+                  </Tap>
+                </Animated.View>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         <View style={{ paddingHorizontal: 20 }}>
           <GuideCard />
@@ -191,25 +199,29 @@ function HomeMobile() {
           </ScrollView>
         </View>
 
-        <View style={{ gap: 14 }}>
-          <SectionHeader title="Deals on campus" action="See all" onAction={() => router.navigate('/market')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={292} decelerationRate="fast" contentContainerStyle={styles.hList}>
-            {deals.map((v) => (
-              <DealCard key={v.id} vendor={v} style={{ width: 280 }} />
-            ))}
-          </ScrollView>
-        </View>
+        {market && (
+          <>
+            <View style={{ gap: 14 }}>
+              <SectionHeader title="Deals on campus" action="See all" onAction={() => router.navigate('/market')} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={292} decelerationRate="fast" contentContainerStyle={styles.hList}>
+                {deals.map((v) => (
+                  <DealCard key={v.id} vendor={v} style={{ width: 280 }} />
+                ))}
+              </ScrollView>
+            </View>
 
-        <View style={{ gap: 14 }}>
-          <SectionHeader title={`Popular near ${hostel.name}`} action="See all" onAction={() => router.navigate('/market')} />
-          <View style={{ paddingHorizontal: 20, gap: 12 }}>
-            {popular.map((v, i) => (
-              <Animated.View key={v.id} entering={FadeInDown.delay(200 + i * 70).duration(220)}>
-                <VendorCard vendor={v} />
-              </Animated.View>
-            ))}
-          </View>
-        </View>
+            <View style={{ gap: 14 }}>
+              <SectionHeader title={`Popular near ${hostel.name}`} action="See all" onAction={() => router.navigate('/market')} />
+              <View style={{ paddingHorizontal: 20, gap: 12 }}>
+                {popular.map((v, i) => (
+                  <Animated.View key={v.id} entering={FadeInDown.delay(200 + i * 70).duration(220)}>
+                    <VendorCard vendor={v} />
+                  </Animated.View>
+                ))}
+              </View>
+            </View>
+          </>
+        )}
 
         <View style={{ paddingHorizontal: 20 }}>
           <DataMeter />
@@ -233,6 +245,7 @@ function HomeDesktop() {
     .slice(0, 8);
   const deals = vendors.filter((v) => v.promo);
   const now = zonedDate();
+  const market = useFeature('market');
 
   const main = (
     <View style={{ flex: 1, gap: 36, minWidth: 0 }}>
@@ -260,32 +273,36 @@ function HomeDesktop() {
         </Animated.View>
       </View>
 
-      <View style={{ gap: 16 }}>
-        <DesktopSection title="What do you need?" />
-        <Grid minItemWidth={118} gap={14} maxColumns={8}>
-          {categories.map((c) => (
-            <CategoryTile key={c.id} id={c.id} label={c.label} emoji={c.emoji} gradient={c.gradient} />
-          ))}
-        </Grid>
-      </View>
+      {market && (
+        <>
+          <View style={{ gap: 16 }}>
+            <DesktopSection title="What do you need?" />
+            <Grid minItemWidth={118} gap={14} maxColumns={8}>
+              {categories.map((c) => (
+                <CategoryTile key={c.id} id={c.id} label={c.label} emoji={c.emoji} gradient={c.gradient} />
+              ))}
+            </Grid>
+          </View>
 
-      <View style={{ gap: 16 }}>
-        <DesktopSection title="Deals on campus" action="See all" onAction={() => router.navigate('/market')} />
-        <Grid minItemWidth={280} maxColumns={3}>
-          {deals.map((v) => (
-            <DealCard key={v.id} vendor={v} />
-          ))}
-        </Grid>
-      </View>
+          <View style={{ gap: 16 }}>
+            <DesktopSection title="Deals on campus" action="See all" onAction={() => router.navigate('/market')} />
+            <Grid minItemWidth={280} maxColumns={3}>
+              {deals.map((v) => (
+                <DealCard key={v.id} vendor={v} />
+              ))}
+            </Grid>
+          </View>
 
-      <View style={{ gap: 16 }}>
-        <DesktopSection title={`Popular near ${hostel.name}`} action="See all" onAction={() => router.navigate('/market')} />
-        <Grid minItemWidth={240} maxColumns={4}>
-          {popular.map((v) => (
-            <VendorTile key={v.id} vendor={v} />
-          ))}
-        </Grid>
-      </View>
+          <View style={{ gap: 16 }}>
+            <DesktopSection title={`Popular near ${hostel.name}`} action="See all" onAction={() => router.navigate('/market')} />
+            <Grid minItemWidth={240} maxColumns={4}>
+              {popular.map((v) => (
+                <VendorTile key={v.id} vendor={v} />
+              ))}
+            </Grid>
+          </View>
+        </>
+      )}
     </View>
   );
 

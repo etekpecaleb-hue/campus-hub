@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { testRecords } from './records.mjs';
+import { hqChecks } from './hq-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -171,6 +172,10 @@ ok('the runner gets 85% of the delivery fee (₦425)', led.runner === 42500, JSO
 ok('Campus Hub keeps the rest (₦270 commission + ₦100 service + ₦75 delivery)', led.platform === 44500, JSON.stringify(led));
 ok('the runner’s drop count goes up', (await one(`select drops from runners where user_id = $1`, [U.emeka])).drops === 1);
 ok('the runner sees ₦425 available', Number((await as(U.emeka, () => one(`select available_balance('runner', '${U.emeka}') b`))).b) === 42500);
+ok('a student cannot read a runner’s balance', await as(U.ada, () => fails(() => one(`select available_balance('runner', '${U.emeka}') b`), 'not_yours')));
+ok('a student cannot read a store’s balance', await as(U.ada, () => fails(() => one(`select available_balance('vendor', '${V}') b`), 'not_yours')));
+ok('the store owner reads the store’s balance', Number((await as(U.owner, () => one(`select available_balance('vendor', '${V}') b`))).b) === 423000);
+ok('a guest cannot read balances at all', await as(null, () => fails(() => one(`select available_balance('runner', '${U.emeka}') b`))));
 ok('a payout needs a verified bank account first', await as(U.emeka, () => fails(() => exec(`select request_payout('runner', '${U.emeka}', 42500)`), 'payout_account')));
 ok('a runner cannot withdraw someone else’s money', await as(U.newbie, () => fails(() => exec(`select request_payout('runner', '${U.emeka}', 100)`), 'not_yours')));
 ok('a student cannot see the store’s earnings', (await as(U.ada, () => rows(`select * from ledger_entries where account = 'vendor'`))).length === 0);
@@ -224,6 +229,9 @@ await testRecords({ exec, one, rows, as, fails, ok, U });
 
 // ── Paystack gateway (tests/payments.mjs) ────────────────────────────────────────────────────
 await (await import('./payments.mjs')).default({ exec, one, rows, as, fails, ok, U, V, lines });
+
+// ── CaChi HQ (flags, settings, campuses, access, audit log) ──────────────────────────────────
+await hqChecks({ exec, one, rows, as, fails, ok, U });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

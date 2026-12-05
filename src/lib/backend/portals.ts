@@ -9,7 +9,7 @@
  */
 
 /** The database's `public.app_role` enum. */
-export type AppRole = 'student' | 'staff' | 'runner' | 'ictc' | 'sug_ug' | 'sug_pg' | 'ops';
+export type AppRole = 'student' | 'staff' | 'runner' | 'ictc' | 'sug_ug' | 'sug_pg' | 'ops' | 'hq';
 
 type PortalRule = {
   /** The portal's home route. */
@@ -32,6 +32,8 @@ export const PORTAL_ACCESS = {
   ictc: { home: '/ictc', roles: ['ictc'] },
   sug: { home: '/sug', roles: ['sug_ug', 'sug_pg'] },
   ops: { home: '/ops', roles: ['ops'] },
+  // CaChi HQ, the company console above every campus (hidden from the public portal list, like ops).
+  hq: { home: '/hq', roles: ['hq'] },
 } as const satisfies Record<string, PortalRule>;
 
 /** `ops` is Campus Hub's own team (the ops console); it isn't listed on the public website. */

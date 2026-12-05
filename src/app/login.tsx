@@ -75,7 +75,16 @@ const PORTALS: Record<Portal, { label: string; icon: IconName; title: string; de
     detail: 'The ops console: live orders, incidents, verification, reports, support and payouts',
     join: { label: 'Team accounts are created by an admin — back to the website', href: '/welcome' },
   },
+  hq: {
+    label: 'CaChi HQ',
+    icon: 'planet',
+    title: 'CaChi HQ console',
+    detail: 'The company console: every campus, feature, fee and account across Campus Hub',
+    join: { label: 'HQ access is granted by another HQ admin — back to the website', href: '/welcome' },
+  },
 };
+/** Not offered to the public: they appear only when opened from their own link (?portal=ops, ?portal=hq). */
+const PRIVATE: Portal[] = ['ops', 'hq'];
 const ORDER: Portal[] = ['student', 'staff', 'vendor', 'runner', 'ictc', 'sug'];
 
 /**
@@ -113,8 +122,8 @@ export default function LoginScreen() {
   });
 
   const p = PORTALS[portal];
-  // Campus Hub's own team log in here too, but only from the ops link: it isn't offered to the public.
-  const order = portal === 'ops' ? [...ORDER, 'ops' as const] : ORDER;
+  // Campus Hub's own team and CaChi HQ log in here too, but only from their own links: they aren't offered to the public.
+  const order = PRIVATE.includes(portal) ? [...ORDER, portal] : ORDER;
   const valid = isValidNgPhone(phone);
   const phoneError = !valid && nationalDigits(phone).length >= 10 ? 'That doesn’t look like a Nigerian mobile number' : undefined;
 
@@ -313,7 +322,7 @@ export default function LoginScreen() {
           {p.join.label} →
         </Text>
       </Tap>
-      {portal !== 'ops' && (
+      {!PRIVATE.includes(portal) && (
         <Tap onPress={() => router.push('/guest')}>
           <Text variant="smallStrong" color="textMuted">
             Just visiting? Explore as a guest →

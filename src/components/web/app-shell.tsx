@@ -8,6 +8,7 @@ import { ChapterLogo } from '@/components/brand/chapter-logo';
 import { THEME_ICON, THEME_LABEL, ThemeMenu } from '@/components/theme-menu';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Avatar } from '@/components/ui/avatar';
+import { FeatureOff, useFeatureOffFor } from '@/components/feature-off';
 import { GuestLock, guestLockFor } from '@/components/guest/guest-lock';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,13 +19,17 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { placeById, spotById } from '@/data/campus';
+import type { FeatureKey } from '@/data/features';
 import { mySpaces } from '@/data/social';
 import { myCourses } from '@/data/staff';
+import { me } from '@/data/user';
 import { useUnreadAnnouncements } from '@/hooks/use-announcements';
 import { useAccount } from '@/hooks/use-account';
+import { flagOn, useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { naira } from '@/lib/format';
 import { useCarts } from '@/store/cart';
+import { usePlatform } from '@/store/platform';
 import { useUnreadChats } from '@/store/chats';
 import { useUnreadNotifications } from '@/store/notifications';
 import { useActiveOrder } from '@/store/orders';
@@ -32,6 +37,7 @@ import { useProfile } from '@/store/profile';
 import { useGuest, useSession, useStaffMode } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { useStaff } from '@/store/staff';
+import { chapter } from '@/theme/chapter';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -40,30 +46,35 @@ type NavItem = {
   href: Href;
   icon: [IconName, IconName];
   match: (path: string) => boolean;
+  /** Hidden when CaChi HQ switches this feature off for the campus. */
+  feature?: FeatureKey;
 };
 
 const HOME: NavItem = { label: 'Home', href: '/', icon: ['home', 'home-outline'], match: (p) => p === '/' };
-const ANNOUNCEMENTS: NavItem = { label: 'Announcements', href: '/announcements', icon: ['megaphone', 'megaphone-outline'], match: (p) => p.startsWith('/announcements') };
-const FEED: NavItem = { label: 'Feed', href: '/feed', icon: ['flame', 'flame-outline'], match: (p) => p.startsWith('/feed') };
+const ANNOUNCEMENTS: NavItem = { label: 'Announcements', href: '/announcements', icon: ['megaphone', 'megaphone-outline'], match: (p) => p.startsWith('/announcements'), feature: 'announcements' };
+const FEED: NavItem = { label: 'Feed', href: '/feed', icon: ['flame', 'flame-outline'], match: (p) => p.startsWith('/feed'), feature: 'feed' };
 const MARKET: NavItem = {
   label: 'Market',
   href: '/market',
   icon: ['storefront', 'storefront-outline'],
   match: (p) => p.startsWith('/market') || p.startsWith('/vendor') || p.startsWith('/checkout'),
+  feature: 'market',
 };
-const MAP: NavItem = { label: 'Campus map', href: '/map', icon: ['map', 'map-outline'], match: (p) => p.startsWith('/map') };
+const MAP: NavItem = { label: 'Campus map', href: '/map', icon: ['map', 'map-outline'], match: (p) => p.startsWith('/map'), feature: 'map' };
 const CHATS: NavItem = {
   label: 'Chats',
   href: '/chats',
   icon: ['chatbubbles', 'chatbubbles-outline'],
   match: (p) => p.startsWith('/chat') || p.startsWith('/community') || p.startsWith('/hub'),
+  feature: 'chats',
 };
-const LIBRARY: NavItem = { label: 'Library', href: '/library', icon: ['library', 'library-outline'], match: (p) => p.startsWith('/library') };
+const LIBRARY: NavItem = { label: 'Library', href: '/library', icon: ['library', 'library-outline'], match: (p) => p.startsWith('/library'), feature: 'library' };
 const EVENTS: NavItem = {
   label: 'Events',
   href: '/events',
   icon: ['calendar', 'calendar-outline'],
   match: (p) => p.startsWith('/event') || p.startsWith('/ticket') || p.startsWith('/dues'),
+  feature: 'events',
 };
 const ORDERS: NavItem = { label: 'Orders', href: '/orders', icon: ['receipt', 'receipt-outline'], match: (p) => p.startsWith('/order') };
 const PROFILE: NavItem = { label: 'Profile', href: '/me', icon: ['person-circle', 'person-circle-outline'], match: (p) => p.startsWith('/me') };
@@ -88,7 +99,7 @@ const GUEST_NAV: NavItem[] = [HOME, MARKET, MAP, EVENTS, GUIDE_NAV];
 const GUEST_LOCKED_NAV: NavItem[] = [ANNOUNCEMENTS, FEED, CHATS, LIBRARY];
 
 /** Routes that render without the student sidebar and top bar. */
-const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/ictc', '/sug', '/guide', '/auth'];
+const FULL_SCREEN = ['/business', '/onboarding', '/welcome', '/join', '/login', '/runner', '/privacy', '/terms', '/ops', '/hq', '/ictc', '/sug', '/guide', '/auth'];
 
 const EXPANDED_W = 264;
 const RAIL_W = 84;
@@ -108,6 +119,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Guests meet a friendly lock over student-only screens (chats, feed, library, checkout…).
   const guest = useGuest();
   const lock = guest ? guestLockFor(pathname) : undefined;
+  // A feature CaChi HQ switched off on this campus covers its screens too.
+  const off = useFeatureOffFor(pathname);
   return (
     <View style={[styles.fill, studentShell && styles.row, { backgroundColor: t.background }]}>
       {studentShell && <AmbientGlow />}
@@ -117,6 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <View style={styles.fill}>
           {children}
           {lock && <GuestLock lock={lock} />}
+          {!lock && off && <FeatureOff feature={off} />}
         </View>
       </View>
     </View>
@@ -134,7 +148,9 @@ function Sidebar() {
   const studentToo = useSession((s) => s.student);
   const shopAs = useSession((s) => s.shopAs);
   const guest = useGuest();
-  const nav = guest ? GUEST_NAV : staff ? STAFF_NAV : NAV;
+  const flags = usePlatform((s) => s.flags[chapter.id]);
+  const shown = (item: NavItem) => !item.feature || flagOn(flags?.[item.feature], me.id, item.feature);
+  const nav = (guest ? GUEST_NAV : staff ? STAFF_NAV : NAV).filter(shown);
   const unreadChats = useUnreadChats();
   const setSidebar = useSettings((s) => s.setSidebar);
 
@@ -205,7 +221,7 @@ function Sidebar() {
                 For verified students
               </Text>
             )}
-            {GUEST_LOCKED_NAV.map((item) => (
+            {GUEST_LOCKED_NAV.filter(shown).map((item) => (
               <Tap
                 key={item.label}
                 scaleTo={0.97}
@@ -345,6 +361,9 @@ function TopBar() {
   const office = spotById(useStaff((s) => s.officeSpotId));
   // Guests have no hostel, alerts or search (those cover students' chats, people and posts).
   const guest = useGuest();
+  // CaChi HQ can switch the Market and Data Saver off per campus.
+  const market = useFeature('market');
+  const saverOffered = useFeature('dataSaver');
 
   const submit = () => {
     const q = query.trim();
@@ -385,18 +404,21 @@ function TopBar() {
         </View>
       )}
 
-      <Tap
-        onPress={() => {
-          toggleDataSaver();
-          toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
-        }}
-        accessibilityLabel="Toggle Data Saver"
-        style={[styles.pillBtn, { marginLeft: 'auto', backgroundColor: dataSaver ? t.successSoft : t.surface, borderColor: t.glassBorder }]}>
-        <Icon name={dataSaver ? 'leaf' : 'leaf-outline'} size={17} color={dataSaver ? 'success' : 'text'} />
-        <Text variant="smallStrong" color={dataSaver ? 'success' : 'text'}>
-          {dataSaver ? 'Data Saver on' : 'Data Saver'}
-        </Text>
-      </Tap>
+      <View style={{ marginLeft: 'auto' }} />
+      {saverOffered && (
+        <Tap
+          onPress={() => {
+            toggleDataSaver();
+            toast(dataSaver ? 'Data Saver off' : 'Data Saver on — lighter images, no autoplay', '🍃');
+          }}
+          accessibilityLabel="Toggle Data Saver"
+          style={[styles.pillBtn, { backgroundColor: dataSaver ? t.successSoft : t.surface, borderColor: t.glassBorder }]}>
+          <Icon name={dataSaver ? 'leaf' : 'leaf-outline'} size={17} color={dataSaver ? 'success' : 'text'} />
+          <Text variant="smallStrong" color={dataSaver ? 'success' : 'text'}>
+            {dataSaver ? 'Data Saver on' : 'Data Saver'}
+          </Text>
+        </Tap>
+      )}
       <Tap
         onPress={() => router.navigate(guest ? '/login' : '/notifications')}
         accessibilityLabel={guest ? 'Log in' : unread ? `Notifications, ${unread} unread` : 'Notifications'}
@@ -408,16 +430,18 @@ function TopBar() {
           </View>
         )}
       </Tap>
-      <Tap
-        haptic
-        onPress={() => router.navigate('/checkout')}
-        accessibilityLabel="Open cart"
-        style={[styles.pillBtn, { backgroundColor: cart.count ? t.primary : t.surface, borderColor: cart.count ? t.primary : t.border }]}>
-        <Icon name="bag-handle" size={17} tint={cart.count ? t.onPrimary : t.text} />
-        <Text variant="smallStrong" style={{ color: cart.count ? t.onPrimary : t.text }}>
-          {cart.list.length > 1 ? `${cart.count} · ${cart.list.length} stores` : cart.list.length ? `${cart.count} · ${naira(cart.list[0].subtotal)}` : 'Cart'}
-        </Text>
-      </Tap>
+      {market && (
+        <Tap
+          haptic
+          onPress={() => router.navigate('/checkout')}
+          accessibilityLabel="Open cart"
+          style={[styles.pillBtn, { backgroundColor: cart.count ? t.primary : t.surface, borderColor: cart.count ? t.primary : t.border }]}>
+          <Icon name="bag-handle" size={17} tint={cart.count ? t.onPrimary : t.text} />
+          <Text variant="smallStrong" style={{ color: cart.count ? t.onPrimary : t.text }}>
+            {cart.list.length > 1 ? `${cart.count} · ${cart.list.length} stores` : cart.list.length ? `${cart.count} · ${naira(cart.list[0].subtotal)}` : 'Cart'}
+          </Text>
+        </Tap>
+      )}
     </View>
   );
 }

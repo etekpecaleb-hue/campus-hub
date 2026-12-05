@@ -7,8 +7,8 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Page } from '@/components/web/page';
 import { useLayout } from '@/hooks/use-layout';
-import { brandGlow, fonts, radius } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import { fonts, radius } from '@/theme/tokens';
+import { useGlow, useTheme } from '@/theme/use-theme';
 
 /** Page wrapper for the business area: centred desktop page, padded scroll on phones. */
 export function BizPage({ children }: { children: ReactNode }) {
@@ -108,6 +108,7 @@ export function BarChart({
   format?: (n: number) => string;
 }) {
   const t = useTheme();
+  const glow = useGlow();
   const max = Math.max(...data.map((d) => d.value), 1);
   const hi = highlight ?? data.length - 1;
   return (
@@ -124,7 +125,7 @@ export function BarChart({
                 </Text>
               )}
               <Animated.View entering={FadeInUp.delay(i * 40).duration(350)} style={[styles.bar, { height: h, backgroundColor: on ? 'transparent' : t.primarySoft }]}>
-                {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 1 }} end={{ x: 0, y: 0 }} style={StyleSheet.absoluteFill} />}
+                {on && <LinearGradient colors={glow} start={{ x: 0, y: 1 }} end={{ x: 0, y: 0 }} style={StyleSheet.absoluteFill} />}
               </Animated.View>
             </View>
           );
@@ -144,6 +145,7 @@ export function BarChart({
 /** Horizontal share bars (e.g. orders by hostel). */
 export function ShareBars({ data }: { data: { label: string; share: number }[] }) {
   const t = useTheme();
+  const glow = useGlow();
   return (
     <View style={{ gap: 10 }}>
       {data.map((d, i) => (
@@ -158,7 +160,7 @@ export function ShareBars({ data }: { data: { label: string; share: number }[] }
           </View>
           <View style={[styles.track, { backgroundColor: t.surfaceAlt }]}>
             {i === 0 ? (
-              <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${d.share * 100}%` }]} />
+              <LinearGradient colors={glow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.fill, { width: `${d.share * 100}%` }]} />
             ) : (
               <View style={[styles.fill, { width: `${d.share * 100}%`, backgroundColor: t.primary, opacity: 0.35 + d.share }]} />
             )}

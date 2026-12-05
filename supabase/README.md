@@ -23,6 +23,8 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `functions/_shared/records.ts` | The student records contract (fields, CSV format, accepted spellings) |
 | `migrations/20261205100001_payments_gateway.sql` | Paystack: the webhook log, the refund queue, payout transfers, and the server-only actions the payment functions call |
 | `functions/` | The Paystack edge functions (Deno): start and check charges, the webhook, refunds and payouts. See [Payments](#payments-paystack) |
+| `migrations/…05200001_hq_role.sql` | The `hq` role for CaChi HQ, the company console above every campus |
+| `migrations/…05200002_hq_console.sql` | Campus lifecycle (draft, pilot, live, paused), feature flags per campus, versioned platform settings (fees, commission, runner shares), console access and suspensions, and an append-only audit log of every HQ change. Only HQ writes them |
 | `seed.sql` | The RSU campus, its student email domain and its delivery spots |
 | `tests/` | Runs everything on an in-memory Postgres and checks the rules (`npm run db:test`) |
 
@@ -52,6 +54,7 @@ These match `CLAUDE.md`; the phone can't get around them.
   decision) grants the `student` role. Students never see the records, and a claim's reason never
   repeats another student's details. A student whose record says graduated, withdrawn or suspended
   loses the role at the next import.
+- **CaChi HQ** alone switches feature flags, publishes platform settings (a new version each time, never an edit), moves a campus between draft, pilot, live and paused (pausing needs a reason and stops orders), grants console access and suspends accounts. A campus reads only its own flags; guests get on/off without HQ's notes (`campus_flags`). Every change lands in `admin_audit_log`, which nobody can edit or delete, and HQ can't remove the last HQ admin. Pricing still uses its fixed functions until it's switched to read `platform_settings`.
 
 ## Running the tests
 
