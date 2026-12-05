@@ -8,7 +8,7 @@ import { events, type CampusEvent } from '../../data/events';
 import { DEFAULT_HOURS, type WeeklyHours } from '../../data/hours';
 import { vendors, type Vendor } from '../../data/vendors';
 import { CATALOGUE_IDS } from './ids.generated';
-import { eventFromRow, hoursFromRows, hoursToRows, OPEN_ALL_DAY, toKobo, vendorFromRow, type EventRow, type HourRow, type VendorRow } from './rows';
+import { eventFromRow, hoursFromRows, hoursToRows, isProductPhotoRef, OPEN_ALL_DAY, toKobo, vendorFromRow, type EventRow, type HourRow, type VendorRow } from './rows';
 
 const DAY: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -181,5 +181,24 @@ describe('events', () => {
     const back = eventFromRow(row, [{ tier_id: tierId, sold: '3', held: 2 }], OFFSET, e);
     assert.equal(back.tiers.find((t) => t.id === tier.id)?.left, Math.max(0, tier.left! - 5));
     assert.equal(back.going, e.going + 3);
+  });
+});
+
+describe('product photos', () => {
+  test('only an upload’s reference is saved: never a web address, a sample photo or a file on this device', () => {
+    assert.equal(isProductPhotoRef('products/rsu/fbfc4018-f33c-5638-a7f5-c891d6f3360b/0b9e2c41.jpg'), true);
+    for (const p of [
+      'photo-1665332195309-9d75071138f0', // a sample photo id
+      'https://images.unsplash.com/photo-1665332195309-9d75071138f0?w=400',
+      'blob:http://localhost:8081/9a1f',
+      'file:///data/user/0/campus.hub/cache/a.jpg',
+      'data:image/jpeg;base64,AAAA',
+      'avatars/rsu/7f3c/0b9e.jpg', // another bucket
+      'products/rsu/0b9e.jpg', // no owner folder
+      '/products/rsu/7f3c/0b9e.jpg',
+      '',
+      null,
+    ])
+      assert.equal(isProductPhotoRef(p), false, String(p));
   });
 });

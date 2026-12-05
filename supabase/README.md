@@ -128,12 +128,15 @@ overwrites an edit: it only puts back deleted sample rows and moves each sample 
 
 **Who can change what** (row-level security). Everyone reads the catalogue. Owners and managers edit the
 storefront: the "taking orders" switch, busy mode, hours and sections. Owners, managers and kitchen staff edit
-products: prices, discounts, stock, sold out, new items. Any member moves orders on and confirms pickups. The
+products: prices, discounts, stock, sold out, photos, new items. Any member moves orders on and confirms pickups. The
 vendor dashboard shows a change at once; if the database refuses it, the change is put back with a message.
 
 **In the app** (`src/lib/catalogue`, read through `hooks/use-catalogue`, `useMarketProducts` and `useStoreMenu`):
 
 - Live, the catalogue loads at launch and refreshes every minute and whenever the app comes back to the front.
+- Product photos: the dashboard saves an upload's reference (`products/<campus>/<owner>/<file>`, as
+  `media.upload` returns it) on the product, newest first, and never a web address. A picture that isn't an
+  upload stays on that device. The uploads themselves come with the media and storage work.
 - Orders and tickets go live together with payments (`EXPO_PUBLIC_PAYMENTS=paystack`). Checkout sends
   `place_order` the database ids and opens the server's order. The orders list and order screen read the
   buyer's orders (student or staff account) every 20 seconds, and the student confirms or refuses at the door
@@ -142,9 +145,8 @@ vendor dashboard shows a change at once; if the database refuses it, the change 
   it's ready) and `collect_pickup`. Tickets come from `reserve_tickets`.
 - Not live yet: the runner app (taking a job, scanning the seal at pickup, arriving), so a live delivery waits at
   "ready" until a runner calls `runner_accept` and `runner_pickup`; choosing a runner from live offers; order
-  notes; product photo uploads (a photo added in the dashboard stays on that device); sending a ticket to a
-  friend; live updates instead of polling. Staff with a personal office spot (`office-cs` in the sample data)
-  need it added as a drop spot before they can order to it.
+  notes; sending a ticket to a friend; live updates instead of polling. Staff with a personal office spot
+  (`office-cs` in the sample data) need it added as a drop spot before they can order to it.
 
 `npm run db:test` checks the seed and these rules with test users `…0050` to `…0055`; `npm test` checks the id
 mapping and that seeded rows map back to the sample data.

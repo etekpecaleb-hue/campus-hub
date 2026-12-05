@@ -46,4 +46,5 @@ export { applyEdits, type StoreEdits } from './edits';
 export * from './ids';
 export { marketProducts, menuFor, mockCatalogue, toProducts } from './mock';
 export * from './orders';
+export { isProductPhotoRef } from './rows';
 export { CatalogueError, type Catalogue, type CatalogueRepository, type CatalogueWriter, type ProductPatch, type StorePatch } from './types';

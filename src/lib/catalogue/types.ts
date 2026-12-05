@@ -26,6 +26,8 @@ export type ProductPatch = {
   oldPrice?: number | null;
   soldOut?: boolean;
   stock?: number;
+  /** The product's photos, newest first: only uploads' references are saved (isProductPhotoRef). */
+  photos?: string[];
 };
 
 /** Store switches from the vendor dashboard. */

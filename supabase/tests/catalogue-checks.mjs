@@ -123,6 +123,12 @@ export async function catalogueChecks({ exec, one, rows, as, fails, ok, U }) {
   await tryAs(S.other, `update products set price_kobo = 100 where id = '${jollof}'`);
   await tryAs(S.stranger, `update products set price_kobo = 100 where id = '${jollof}'`);
   ok('the cashier, another store and a stranger cannot change prices', Number((await product(jollof)).price_kobo) === 260000);
+  const upload = `products/rsu/${IB}/0b9e2c41.jpg`;
+  await as(S.kitchen, () => exec(`update products set photos = array['${upload}'] where id = '${jollof}'`));
+  ok('the kitchen saves an uploaded photo’s reference on an item', (await product(jollof)).photos?.[0] === upload);
+  await tryAs(S.cashier, `update products set photos = '{}' where id = '${jollof}'`);
+  await tryAs(S.other, `update products set photos = '{}' where id = '${jollof}'`);
+  ok('the cashier and another store cannot change its photos', (await product(jollof)).photos?.[0] === upload);
   const rice = ids.sections['iya-basira/Rice'];
   await as(S.manager, () => exec(`insert into products (vendor_id, section_id, name, price_kobo, emoji) values ('${IB}', '${rice}', 'Coconut Rice', 270000, '🥥')`));
   ok('the manager adds an item to a section', (await count(`select count(*) c from products where vendor_id = $1 and name = 'Coconut Rice' and section_id = $2`, [IB, rice])) === 1);

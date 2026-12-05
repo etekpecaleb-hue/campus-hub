@@ -8,7 +8,7 @@ import { events as sampleEvents } from '../../data/events';
 import type { WeeklyHours } from '../../data/hours';
 import { vendors as sampleVendors, type MenuItem } from '../../data/vendors';
 import { appEventId, appProductId, appVendorId, dbProductId, dbVendorId, isSeededEvent, isSeededVendor } from './ids';
-import { eventFromRow, hoursFromRows, hoursToRows, OPEN_ALL_DAY, toKobo, vendorFromRow, type EventRow, type TierCount, type VendorRow } from './rows';
+import { eventFromRow, hoursFromRows, hoursToRows, isProductPhotoRef, OPEN_ALL_DAY, toKobo, vendorFromRow, type EventRow, type TierCount, type VendorRow } from './rows';
 import { CatalogueError, type Catalogue, type CatalogueRepository, type CatalogueWriter, type ProductPatch, type StorePatch } from './types';
 
 type Client = () => Promise<SupabaseClient>;
@@ -70,8 +70,8 @@ function idOf(id: string | null, what: string): string {
   return id;
 }
 
-/** Photos the database can serve to everyone: ids and web addresses, not a file on this device. */
-const shareable = (photos?: string[]) => (photos ?? []).filter((p) => /^https?:\/\//.test(p) || !p.includes(':'));
+/** Photos saved with a product: only uploads' references, never a web address or a file on this device. */
+const savedPhotos = (photos?: string[]) => (photos ?? []).filter(isProductPhotoRef);
 
 export function liveWriter(client: Client): CatalogueWriter {
   return {
@@ -81,6 +81,7 @@ export function liveWriter(client: Client): CatalogueWriter {
       if (patch.oldPrice !== undefined) row.old_price_kobo = patch.oldPrice == null ? null : toKobo(patch.oldPrice);
       if (patch.soldOut != null) row.sold_out = patch.soldOut;
       if (patch.stock != null) row.stock = Math.max(0, Math.round(patch.stock));
+      if (patch.photos) row.photos = savedPhotos(patch.photos);
       const db = await client();
       changed(await db.from('products').update(row).eq('id', idOf(dbProductId(itemId), 'This item')).select('id'));
     },
@@ -103,8 +104,8 @@ export function liveWriter(client: Client): CatalogueWriter {
           price_kobo: toKobo(item.price),
           old_price_kobo: item.oldPrice != null ? toKobo(item.oldPrice) : null,
           emoji: item.emoji,
-          // TODO(media): upload a photo picked on this device to storage first; until then it stays on this device.
-          photos: shareable(item.photos),
+          // An uploaded photo's reference; a picture that isn't an upload stays on this device.
+          photos: savedPhotos(item.photos),
           brand: item.brand ?? null,
           condition: item.condition ?? null,
           stock: item.stock ?? null,

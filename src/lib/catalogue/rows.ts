@@ -82,6 +82,17 @@ const DAY_NUMBER: Record<DayKey, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
 export const toNaira = (kobo: number | string) => Number(kobo) / 100;
 export const toKobo = (naira: number) => Math.round(naira * 100);
+
+/**
+ * A product photo the app may save to the database: the reference an upload returns,
+ * `products/<campus>/<owner>/<file>` (lib/media's ref for the products bucket). Never a web
+ * address, a sample photo id or a file on this device: those stay on the phone that chose them.
+ */
+export function isProductPhotoRef(value: string | null | undefined): value is string {
+  if (!value || value.includes(':')) return false;
+  const [bucket, ...path] = value.split('/');
+  return bucket === 'products' && path.filter(Boolean).length >= 3;
+}
 const minutesOf = (t: string) => {
   const [hh, mm] = t.split(':').map(Number);
   return hh * 60 + (mm || 0);

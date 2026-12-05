@@ -9,6 +9,7 @@ import {
   CatalogueError,
   catalogueWriter,
   dbVendorId,
+  isProductPhotoRef,
   orderQueries,
   ordersLive,
   toDevice,
@@ -134,7 +135,7 @@ const seed: VendorOrder[] = [
 // The dashboard edits the catalogue itself: each change shows at once (every screen reads the
 // catalogue store) and is saved under the member's role. A refusal or a failed save reloads the
 // catalogue, which puts the change back, and says so. The edit maps below stay empty, except
-// photos, which stay on this device until uploads exist (TODO(media)).
+// photos that aren't uploads (a picture only on this device; uploads are saved, see setPhoto).
 
 /** The store this dashboard runs, as the catalogue has it. */
 function myStore(): Vendor | undefined {
@@ -400,8 +401,17 @@ export const useBusiness = create<BusinessState>((set, get) => ({
       });
     set((s) => ({ stock: { ...s.stock, [itemId]: stock } }));
   },
-  // TODO(media): live, upload the photo to storage and save it on the product.
-  setPhoto: (itemId, photo) => set((s) => ({ photos: { ...s.photos, [itemId]: photo } })),
+  setPhoto: (itemId, photo) => {
+    // Live: an uploaded photo (the reference media.upload returns) is saved with the product, in
+    // front of its other uploads. Any other picture stays on this device, as in the prototype.
+    if (isLive && isProductPhotoRef(photo))
+      return liveEdit((writer, store) => {
+        const photos = [photo, ...(itemIn(store, itemId)?.photos ?? []).filter((p) => p !== photo && isProductPhotoRef(p))];
+        patchItem(store.id, itemId, (i) => ({ ...i, photos }));
+        save(() => writer.updateProduct(itemId, { photos }));
+      });
+    set((s) => ({ photos: { ...s.photos, [itemId]: photo } }));
+  },
   moveSection: (title, shelf) => {
     if (isLive)
       return liveEdit((writer, store) => {
