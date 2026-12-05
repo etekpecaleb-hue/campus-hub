@@ -1,7 +1,18 @@
+import { createContext, useContext } from 'react';
+
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSettings } from '@/store/settings';
 
-import { themes } from './tokens';
+import { brandGlow, themes } from './tokens';
+
+type Glow = readonly [string, string, ...string[]];
+
+/**
+ * Swaps the token set (and the highlight gradient) for everything inside it. Campus screens never
+ * set it (they follow the chapter); the CaChi HQ console wraps itself in the company's own set
+ * (theme/company.ts).
+ */
+export const ThemeScope = createContext<{ themes: typeof themes; glow: Glow } | null>(null);
 
 export function useScheme(): 'light' | 'dark' {
   const system = useColorScheme();
@@ -11,5 +22,11 @@ export function useScheme(): 'light' | 'dark' {
 }
 
 export function useTheme() {
-  return themes[useScheme()];
+  const scoped = useContext(ThemeScope);
+  return (scoped?.themes ?? themes)[useScheme()];
+}
+
+/** The highlight gradient: the chapter's `brandGlow`, or the company's inside CaChi HQ. */
+export function useGlow(): Glow {
+  return useContext(ThemeScope)?.glow ?? brandGlow;
 }

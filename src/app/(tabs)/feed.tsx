@@ -19,6 +19,7 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { following, posts } from '@/data/feed';
 import { SideRail } from '@/components/web/side-rail';
+import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useFeed } from '@/store/feed';
@@ -32,6 +33,8 @@ type Tab = 'foryou' | 'trending' | 'spaces' | 'following';
 export default function FeedScreen() {
   const t = useTheme();
   const { isDesktop, isWide, bottomSpace } = useLayout();
+  // CaChi HQ can switch Trends off per campus: its buttons go with it.
+  const trends = useFeature('trends');
   const params = useLocalSearchParams<{ tag?: string; saved?: string }>();
   const [tab, setTab] = useState<Tab>('foryou');
   const [tag, setTag] = useState<string | undefined>(params.tag);
@@ -179,7 +182,7 @@ export default function FeedScreen() {
                 <Text variant="display">Campus feed</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Chip label="Trends" icon="film-outline" onPress={() => router.push('/trends')} />
+                {trends && <Chip label="Trends" icon="film-outline" onPress={() => router.push('/trends')} />}
                 <Chip label="Saved" icon={savedOnly ? 'bookmark' : 'bookmark-outline'} selected={savedOnly} onPress={() => setSavedOnly(!savedOnly)} />
                 <Badge label="Live" tone="accent" icon="radio" />
               </View>
@@ -210,11 +213,13 @@ export default function FeedScreen() {
         {/* Posts | Trends: the short-video feed opens full screen. */}
         <View style={styles.switch}>
           <Text variant="h2">Posts</Text>
-          <Tap onPress={() => router.push('/trends')} accessibilityRole="button" accessibilityLabel="Trends" hitSlop={8}>
-            <Text variant="h2" color="textFaint">
-              Trends
-            </Text>
-          </Tap>
+          {trends && (
+            <Tap onPress={() => router.push('/trends')} accessibilityRole="button" accessibilityLabel="Trends" hitSlop={8}>
+              <Text variant="h2" color="textFaint">
+                Trends
+              </Text>
+            </Tap>
+          )}
         </View>
         <CircleButton icon="search" label="Search the feed" onPress={() => router.push('/search')} />
         <CircleButton icon={savedOnly ? 'bookmark' : 'bookmark-outline'} label="Saved posts" onPress={() => setSavedOnly(!savedOnly)} />

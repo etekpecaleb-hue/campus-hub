@@ -19,6 +19,7 @@ import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
 import { LISTING_CATEGORIES, type ListingCategory } from '@/data/listings';
 import { categories, products, vendors, type CategoryId, type Fulfillment, type Vendor } from '@/data/vendors';
+import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useGuest } from '@/store/session';
@@ -118,7 +119,9 @@ export default function MarketScreen() {
   };
   // Guests shop the stores; buying from other students needs a verified student account.
   const guest = useGuest();
-  const view: MarketTab = guest && tab === 'students' ? 'shop' : tab;
+  // CaChi HQ can switch the student market off per campus (Feature flags).
+  const studentMarket = useFeature('studentMarket');
+  const view: MarketTab = (guest || !studentMarket) && tab === 'students' ? 'shop' : tab;
 
   return isDesktop ? <MarketDesktop tab={view} setTab={setTab} /> : <MarketMobile tab={view} setTab={setTab} />;
 }
@@ -127,12 +130,13 @@ type TabProps = { tab: MarketTab; setTab: (tab: MarketTab) => void };
 
 function MarketTabs({ tab, setTab, vendorCount, studentCount }: TabProps & { vendorCount: number; studentCount: number }) {
   const guest = useGuest();
+  const studentMarket = useFeature('studentMarket');
   const options: { key: MarketTab; label: string; icon: IconName }[] = [
     { key: 'shop', label: 'Shop', icon: 'bag-handle-outline' },
     { key: 'stores', label: `Stores · ${vendorCount}`, icon: 'storefront-outline' },
     { key: 'students', label: `Students · ${studentCount}`, icon: 'people-outline' },
   ];
-  return <Segmented<MarketTab> value={tab} onChange={setTab} options={guest ? options.filter((o) => o.key !== 'students') : options} />;
+  return <Segmented<MarketTab> value={tab} onChange={setTab} options={guest || !studentMarket ? options.filter((o) => o.key !== 'students') : options} />;
 }
 
 function MarketMobile({ tab, setTab }: TabProps) {

@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { useUnreadAnnouncements } from '@/hooks/use-announcements';
+import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { useUnreadChats } from '@/store/chats';
 import { useGuest } from '@/store/session';
@@ -112,12 +113,26 @@ const GUEST_ICONS: Record<string, [IconName, IconName]> = {
 const GUEST_HIDDEN = new Set(['announcements', 'feed', 'library', 'chats', 'hub']);
 const GUEST_LABELS = { index: 'Explore', me: 'Join' };
 
+/** Tabs CaChi HQ has switched off for this campus (Feature flags), by route name. */
+function useSwitchedOff() {
+  const on: Record<string, boolean> = {
+    announcements: useFeature('announcements'),
+    feed: useFeature('feed'),
+    market: useFeature('market'),
+    map: useFeature('map'),
+    library: useFeature('library'),
+    chats: useFeature('chats'),
+  };
+  return Object.keys(on).filter((k) => !on[k]);
+}
+
 export function HubTabBar(props: BottomTabBarProps) {
   const unreadChats = useUnreadChats();
   const notices = useUnreadAnnouncements();
   const guest = useGuest();
-  if (guest) return <PillTabBar {...props} icons={GUEST_ICONS} hidden={GUEST_HIDDEN} labels={GUEST_LABELS} />;
-  return <PillTabBar {...props} icons={STUDENT_ICONS} hidden={STUDENT_HIDDEN} badges={{ chats: unreadChats, announcements: notices }} />;
+  const off = useSwitchedOff();
+  if (guest) return <PillTabBar {...props} icons={GUEST_ICONS} hidden={new Set([...GUEST_HIDDEN, ...off])} labels={GUEST_LABELS} />;
+  return <PillTabBar {...props} icons={STUDENT_ICONS} hidden={new Set([...STUDENT_HIDDEN, ...off])} badges={{ chats: unreadChats, announcements: notices }} />;
 }
 
 const styles = StyleSheet.create({

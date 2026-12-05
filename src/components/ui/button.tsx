@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { brandGlow, radius, type Theme } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import { radius, type Theme } from '@/theme/tokens';
+import { useGlow, useTheme } from '@/theme/use-theme';
 
 import { Icon, type IconName } from './icon';
 import { Tap } from './tap';
@@ -60,6 +60,7 @@ export function Button({
   style,
 }: Props) {
   const t = useTheme();
+  const glow = useGlow();
   const c = colorsFor(variant, t);
   const textVariant = size === 'sm' ? 'smallStrong' : 'title';
   const iconSize = size === 'sm' ? 16 : 20;
@@ -85,7 +86,7 @@ export function Button({
         style,
       ]}>
       {variant === 'brand' && (
-        <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
+        <LinearGradient colors={glow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
       )}
       {loading ? (
         <ActivityIndicator color={c.fg} />

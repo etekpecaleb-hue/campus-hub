@@ -21,6 +21,7 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { authors, stories, type Post } from '@/data/feed';
 import { vendorById } from '@/data/vendors';
+import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { compact, naira } from '@/lib/format';
 import { postLink, snippet } from '@/lib/share';
@@ -419,6 +420,8 @@ function HeartBurst() {
 function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: () => void; burst: number; onPeek: (on: boolean) => void }) {
   const { isDesktop } = useLayout();
   const saver = useSettings((s) => s.dataSaver);
+  // Videos open in Trends; when CaChi HQ switches Trends off, the play button goes too.
+  const trends = useFeature('trends');
   const media = post.media!;
   const w = isDesktop ? 640 : 420;
 
@@ -461,14 +464,16 @@ function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: 
             <LinearGradient colors={['transparent', 'rgba(13,12,29,0.65)']} style={StyleSheet.absoluteFill} />
             <View style={styles.playWrap}>
               {/* Videos play in Trends, full screen. */}
-              <Tap
-                onPress={() => router.push({ pathname: '/trends', params: media.clipId ? { start: media.clipId } : {} })}
-                accessibilityRole="button"
-                accessibilityLabel="Play in Trends"
-                style={styles.play}>
-                <Icon name="play" size={30} tint="#fff" />
-              </Tap>
-              {saver && (
+              {trends && (
+                <Tap
+                  onPress={() => router.push({ pathname: '/trends', params: media.clipId ? { start: media.clipId } : {} })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Play in Trends"
+                  style={styles.play}>
+                  <Icon name="play" size={30} tint="#fff" />
+                </Tap>
+              )}
+              {trends && saver && (
                 <Text variant="caption" style={{ color: '#fff', marginTop: 8 }}>
                   Data Saver · tap to play
                 </Text>
