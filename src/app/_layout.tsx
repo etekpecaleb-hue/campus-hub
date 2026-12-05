@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { CallHost } from '@/components/call/call-host';
 import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
+import { useNotifySync } from '@/hooks/use-notify-sync';
 import { describeDrift, useClockSync } from '@/lib/clock';
 import { installWebStyles } from '@/lib/web-styles';
 import { useSession } from '@/store/session';
@@ -49,6 +50,9 @@ export default function RootLayout() {
   useEffect(() => {
     if ((loaded || error) && ready) SplashScreen.hideAsync();
   }, [loaded, error, ready]);
+
+  // Live mode: the inbox follows the database and this phone stays registered for pushes. Mock: nothing.
+  useNotifySync((loaded || !!error) && ready);
 
   if ((!loaded && !error) || !ready) return null;
 

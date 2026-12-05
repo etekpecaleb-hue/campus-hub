@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
+import { PushPrompt } from '@/components/notify/push-prompt';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,9 +17,13 @@ import { Toggle } from '@/components/ui/toggle';
 import { Page, PageHeader } from '@/components/web/page';
 import { people } from '@/data/chat';
 import { useLayout } from '@/hooks/use-layout';
+import { useLivePrefs } from '@/hooks/use-live-prefs';
 import { useNow } from '@/hooks/use-now';
+import { isLive } from '@/lib/backend/config';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { timeAgo } from '@/lib/format';
+import type { LivePrefKey } from '@/lib/notify/api';
+import { refreshInbox } from '@/lib/notify/sync';
 import { useNotifications, useUnreadNotifications, type Notif, type NotifKind, type NotifPrefs } from '@/store/notifications';
 import type { ThemeColor } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -48,6 +53,16 @@ const PREF_ROWS: { key: keyof NotifPrefs; title: string; detail: string; icon: I
   { key: 'quietHours', title: 'Quiet hours', detail: '11 PM – 6 AM: no sounds or banners', icon: 'moon-outline' },
 ];
 
+/** Live mode's settings: one per kind of push the server sends (account alerts are always on). */
+const LIVE_PREF_ROWS: { key: LivePrefKey | 'account'; title: string; detail: string; icon: IconName }[] = [
+  { key: 'orders', title: 'Orders', detail: 'Every step of a delivery or pickup', icon: 'bag-handle-outline' },
+  { key: 'announcements', title: 'Notices', detail: 'From the school, your faculty and the union', icon: 'megaphone-outline' },
+  { key: 'events', title: 'Events', detail: 'Tickets, changes and reminders', icon: 'calendar-outline' },
+  { key: 'chats', title: 'Chats', detail: 'Messages and mentions', icon: 'chatbubbles-outline' },
+  { key: 'account', title: 'Account & security', detail: 'Sign-ins and payments — always on', icon: 'shield-checkmark-outline' },
+  { key: 'quietHours', title: 'Quiet hours', detail: '11 PM – 6 AM: silent, except urgent notices and your order arriving', icon: 'moon-outline' },
+];
+
 export default function NotificationsScreen() {
   const { isDesktop } = useLayout();
   const items = useNotifications((s) => s.items);
@@ -56,6 +71,12 @@ export default function NotificationsScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [showPrefs, setShowPrefs] = useState(false);
   const now = useNow(30_000);
+  // Live mode: the inbox is read from the database each time the screen opens (mock: nothing to do).
+  useFocusEffect(
+    useCallback(() => {
+      if (isLive) void refreshInbox();
+    }, []),
+  );
 
   const visible = filter === 'all' ? items : items.filter((n) => n.kind === filter);
   const today = zonedDate(now).toDateString();
@@ -116,7 +137,7 @@ export default function NotificationsScreen() {
           </View>
           <View style={{ width: 340, gap: 12 }}>
             <Text variant="h3">Alerts</Text>
-            <Prefs />
+            <AlertSettings />
           </View>
         </View>
       </Page>
@@ -133,9 +154,10 @@ export default function NotificationsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 40, gap: 14 }}>
         {showPrefs && (
           <Animated.View entering={FadeIn.duration(200)} style={{ paddingHorizontal: 16 }}>
-            <Prefs />
+            <AlertSettings />
           </Animated.View>
         )}
+        {isLive && <PushPrompt reason="inbox" style={{ marginHorizontal: 16 }} />}
         {chips}
         {unread > 0 && (
           <Tap onPress={markAllRead} style={styles.markAll}>
@@ -223,6 +245,41 @@ function Prefs() {
     </Card>
   );
 }
+
+function LivePrefsCard() {
+  const { prefs, failed, set } = useLivePrefs();
+  return (
+    <Card padded={false}>
+      {LIVE_PREF_ROWS.map((p, i) => (
+        <View key={p.key}>
+          {i > 0 && <Divider style={{ marginLeft: 56 }} />}
+          <View style={styles.pref}>
+            <Icon name={p.icon} size={20} color="textMuted" />
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{p.title}</Text>
+              <Text variant="small" color="textMuted">
+                {p.detail}
+              </Text>
+            </View>
+            <Toggle
+              value={p.key === 'account' ? true : (prefs?.[p.key] ?? false)}
+              disabled={p.key === 'account' || !prefs}
+              onValueChange={(v) => {
+                if (p.key !== 'account') set(p.key, v);
+              }}
+            />
+          </View>
+        </View>
+      ))}
+      <Text variant="small" color="textFaint" style={{ padding: 14, paddingTop: 4 }}>
+        {failed && !prefs ? 'Couldn’t load your settings — check your connection.' : 'Turning a type off only stops alerts — everything still lands here.'}
+      </Text>
+    </Card>
+  );
+}
+
+/** Mock mode keeps the prototype's settings; live mode saves them on the server. */
+const AlertSettings = isLive ? LivePrefsCard : Prefs;
 
 const styles = StyleSheet.create({
   chips: { gap: 8, paddingHorizontal: 16 },

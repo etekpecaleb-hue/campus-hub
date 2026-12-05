@@ -49,6 +49,16 @@ if (isLive) {
   );
 }
 
+/** Live mode: notifications (inbox, alert settings, this phone's push registration) use each portal's own token. */
+if (isLive) {
+  void import('@/lib/notify/api').then(({ setNotifyAuth }) =>
+    setNotifyAuth(async (portal) => {
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
+
 export const auth: AuthService = isLive
   ? createLiveAuth({
       // Loaded on first use, so mock builds never bundle-execute Supabase or expo-sqlite.

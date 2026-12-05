@@ -6,6 +6,7 @@ import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { CampusMap } from '@/components/campus-map';
+import { PushPrompt } from '@/components/notify/push-prompt';
 import { RunnerAvatar, RunnerBadge, RunnerOffers, RunnerStats } from '@/components/runners/runner-ui';
 import { ScanSheet } from '@/components/scan/scan-sheet';
 import { ActionSheet } from '@/components/ui/action-sheet';
@@ -26,12 +27,13 @@ import { isEdible, rankRunners, runnerById, tierOf, type RunnerProfile } from '@
 import { me } from '@/data/user';
 import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
+import { isLive } from '@/lib/backend/config';
 import { clockTime, naira } from '@/lib/format';
 import { walkRoute } from '@/lib/walk';
 import { useCall } from '@/store/calls';
 import { useChats } from '@/store/chats';
 import { useOps } from '@/store/ops';
-import { FLOW, STATUS_COPY, useOrders, type Order } from '@/store/orders';
+import { FLOW, isActive, STATUS_COPY, useOrders, type Order } from '@/store/orders';
 import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
@@ -319,6 +321,7 @@ export default function OrderScreen() {
       />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         {successBanner}
+        {isLive && isActive(order) && <PushPrompt reason="order" />}
         {headline}
         {offers}
         {action}

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import type { IconName } from '@/components/ui/icon';
 import { photos } from '@/data/photos';
+import { isLive } from '@/lib/backend/config';
 
 export type NotifKind = 'orders' | 'social' | 'campus' | 'account';
 
@@ -34,7 +35,17 @@ type NotificationsState = {
   markRead: (id: string) => void;
   markAllRead: () => void;
   setPref: (key: keyof NotifPrefs, value: boolean) => void;
+  /** Live mode: the inbox as the database has it (lib/notify/sync). */
+  setRemote: (items: Notif[]) => void;
 };
+
+/** Live mode: where marking read goes (the database), connected by lib/notify/sync. */
+type InboxServer = { markRead: (ids: string[] | null) => void };
+let server: InboxServer | null = null;
+
+export function connectInbox(next: InboxServer | null) {
+  server = next;
+}
 
 const min = 60_000;
 const hr = 60 * min;
@@ -125,13 +136,29 @@ const seed: Notif[] = [
 
 let counter = 0;
 
-export const useNotifications = create<NotificationsState>((set) => ({
-  items: seed,
+/**
+ * Mock mode: the prototype's sample inbox, filled by the stores' `push` calls.
+ * Live mode: the inbox is the database (its triggers make every notification and queue the push),
+ * so it starts empty, `push` adds nothing, and marking read is saved on the server.
+ */
+export const useNotifications = create<NotificationsState>((set, get) => ({
+  items: isLive ? [] : seed,
   prefs: { orders: true, social: true, campus: true, account: true, quietHours: true },
-  push: (n) => set((s) => ({ items: [{ ...n, id: `n-${Date.now()}-${counter++}`, at: Date.now() }, ...s.items] })),
-  markRead: (id) => set((s) => ({ items: s.items.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
-  markAllRead: () => set((s) => ({ items: s.items.map((n) => (n.read ? n : { ...n, read: true })) })),
+  push: (n) => {
+    if (isLive) return;
+    set((s) => ({ items: [{ ...n, id: `n-${Date.now()}-${counter++}`, at: Date.now() }, ...s.items] }));
+  },
+  markRead: (id) => {
+    const unread = get().items.some((n) => n.id === id && !n.read);
+    set((s) => ({ items: s.items.map((n) => (n.id === id ? { ...n, read: true } : n)) }));
+    if (unread) server?.markRead([id]);
+  },
+  markAllRead: () => {
+    set((s) => ({ items: s.items.map((n) => (n.read ? n : { ...n, read: true })) }));
+    server?.markRead(null);
+  },
   setPref: (key, value) => set((s) => ({ prefs: { ...s.prefs, [key]: value } })),
+  setRemote: (items) => set({ items }),
 }));
 
 /** Unread count for the bell badges (a number, so the selector stays stable). Prefs only silence alerts, never the inbox. */
