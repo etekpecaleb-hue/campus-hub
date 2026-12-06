@@ -164,13 +164,23 @@ targets.
 Monitoring is built in and off (`src/lib/monitoring.ts`, called once from the root layout). It starts
 only when `EXPO_PUBLIC_SENTRY_DSN` has a value; without one the Sentry SDK isn't even in the bundle.
 When on, it reports crashes and unhandled errors on web, Android and iOS, with release health (crash-free
-sessions). It sends no screenshots, view hierarchy, session replays or performance traces, and
-`sendDefaultPii` is off. Before anything leaves the phone, phone numbers, emails, pickup and handover
-codes, seal numbers, tokens and keys are blanked and the user is cut down to an id. Crashes in native
-code (Android or iOS, not JavaScript) are sent by Sentry's native layer, which doesn't run that
-scrubber: they carry stack frames, device details and the breadcrumbs (already scrubbed when they were
-recorded), and Sentry's server-side scrubbing settings are what covers them (see
-[What you need to create](#what-you-need-to-create), step 4).
+sessions). It sends no screenshots, view hierarchy, session replays, performance traces or Sentry Logs
+(this SDK turns Logs on by default, so the app switches them off), and `sendDefaultPii` is off. Before
+anything leaves the phone:
+
+- phone numbers, emails, pickup and handover codes, seal numbers, tokens, keys and Expo push tokens are
+  blanked;
+- a link that works as a key on its own keeps only its host. These are signed storage and playback links
+  (`token=`, `Signature=`, `X-Amz-Signature=`, `sig=`; Mux's upload link is one of them) and one-time
+  upload links (Cloudflare's `upload.videodelivery.net/…`, any host named upload or uploads);
+- text is cut at 2,000 characters first, so scrubbing a very long log line can't stall the app;
+- the user is cut down to an id.
+
+If Logs are ever turned on, they're scrubbed the same way (`beforeSendLog`); tracing and replays would
+need scrubbing of their own. Crashes in native code (Android or iOS, not JavaScript) are sent by
+Sentry's native layer, which doesn't run that scrubber. They carry stack frames, device details and the
+breadcrumbs (already scrubbed when they were recorded), and Sentry's server-side scrubbing settings are
+what covers them (see [What you need to create](#what-you-need-to-create), step 4).
 
 1. Set `EXPO_PUBLIC_SENTRY_DSN` (and `EXPO_PUBLIC_SENTRY_ENVIRONMENT=staging` for staging) in EAS and
    Vercel. The next build or update reports errors.
