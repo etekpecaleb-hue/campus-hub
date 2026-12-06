@@ -43,7 +43,7 @@ npx expo start       # phones via Expo Go (scan the QR code)
 | Chats | `/chats`, `/chat/[id]`, `/chat-info/[id]`, `/community/[id]` | WhatsApp-style DMs, groups, communities, contacts, contact & group info. Polls, @mentions, files, campus locations (live for a while), cards for Campus Hub links, select several messages, message info (read by), chat lists (Classes, Hostel, Clubs, Business or your own), message requests with scam warnings, Data Saver tap-to-download, and privacy (last seen, read receipts, who can message you). |
 | Events | `/events`, `/event/[id]`, `/tickets`, `/ticket/[id]` | Tiers, quantity, e-tickets with a QR-style code that open offline. |
 | Dues | `/dues/[id]` | Departmental/faculty dues with breakdown, paid count, published spending and instant receipt. |
-| Library | `/library`, `/library/[id]`, `/library/read/[id]` | Past questions and notes, offline downloads (5/month on Free), AI study help on Max. |
+| Library | `/library`, `/library/[id]`, `/library/read/[id]` | Past questions, notes and textbooks by course: search, saves, offline downloads, uploads checked by lecturers and class reps, reporting, and AI summaries, flashcards and quizzes. Open to every verified student. |
 | Search | `/search` | One box across vendors, dishes, events, listings, communities, people, library and posts. |
 | Notifications | `/notifications` | Campus, social, order and account alerts with deep links and alert preferences. |
 | Plans | `/plans` | Free / Plus ₦800 / Max ₦2,000 (or by semester), savings calculator, comparison, FAQ. |

@@ -25,8 +25,10 @@ const rpc = rpcClient({ url, apiKey: serviceKey });
 const log = consoleLog('study-ai');
 
 const apiKey = env('ANTHROPIC_API_KEY');
-// One retry for rate limits, overload and dropped connections; the function's own time limit is close behind.
-const anthropic = apiKey ? new Anthropic({ apiKey, maxRetries: 1, timeout: 90_000 }) : null;
+// One retry for rate limits, overload and dropped connections. Two 60 s tries plus the download and
+// extraction stay inside Supabase's 150 s limit for answering a request; past it the student gets a 504
+// and the day's generation is spent without a result.
+const anthropic = apiKey ? new Anthropic({ apiKey, maxRetries: 1, timeout: 60_000 }) : null;
 const claude: Claude | null = anthropic && {
   send: (request) => anthropic.messages.create(request),
   describe: (e) => (e instanceof Anthropic.APIError ? { status: typeof e.status === 'number' ? e.status : null } : null),
