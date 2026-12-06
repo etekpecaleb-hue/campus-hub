@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { testRecords } from './records.mjs';
 import { hqChecks } from './hq-checks.mjs';
+import { notifyChecks } from './notify-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -232,6 +233,9 @@ await (await import('./payments.mjs')).default({ exec, one, rows, as, fails, ok,
 
 // ── CaChi HQ (flags, settings, campuses, access, audit log) ──────────────────────────────────
 await hqChecks({ exec, one, rows, as, fails, ok, U });
+
+// ── Notifications (tests/notify-checks.mjs) ──────────────────────────────────────────────────
+await notifyChecks({ exec, one, rows, as, fails, ok, U });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
