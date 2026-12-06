@@ -9,6 +9,13 @@ Read AGENTS.md first (Expo SDK rules: use versioned docs, `npx expo install` for
 3. Check the screen in the browser at desktop (1440×900) **and** phone (375×812) size. Desktop is `isDesktop` from `useLayout()` (web and width ≥ 900); many screens have separate desktop and phone layouts.
 4. Commit with a descriptive message and push to the private GitHub repo. Don't deploy anywhere else without asking.
 
+## CI
+
+Every push to GitHub runs `.github/workflows/ci.yml`, one job of about 2 minutes: it generates the typed routes with `npx expo customize tsconfig.json` (works locally too, no dev server needed), then runs `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run db:test`, `npm run payments:test` and `npm run functions:check`. Pushes that change only Markdown or `docs/` skip it, and a newer push cancels the older run on the same branch. A pull request shows its branch's push run; only pull requests from forks get a run of their own.
+
+- **Reading a failure:** `gh run list --branch <branch>`, then `gh run view <run id> --log-failed` (or open the run on GitHub and expand the red step). Every check runs even when an earlier one fails, so one run lists all the problems. Reproduce with the same command locally.
+- **Error monitoring** is Sentry in `src/lib/monitoring.ts`, started once from the root layout and off until `EXPO_PUBLIC_SENTRY_DSN` is set. Before anything is sent it blanks phone numbers, emails, codes, seals, tokens and push tokens. It also cuts signed and upload links down to their host and long text to 2,000 characters. It sends errors only: Sentry Logs, tracing and replays stay off. Name new private fields so its rules catch them (or extend the rules and their tests). Don't import Sentry anywhere else. Stages, keys and switching it on: `docs/staging.md`.
+
 ## Rules that keep the app correct
 
 - **Time comes from the network, not the phone.** Store timestamps as `Date.now()` (device ms). Display them with `clockTime()` / `timeAgo()` from `lib/format`, which go through `toTrusted()` and `zonedDate()` in `lib/clock`. For "now" in components use `useNow()`; in logic use `trustedNow()` / `zonedDate()`. Never format `new Date()` directly. Countdowns that only need elapsed time may use timers.
