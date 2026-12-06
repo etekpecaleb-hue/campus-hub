@@ -44,13 +44,15 @@ import { docById, docs } from '@/data/library';
 import { vendorById } from '@/data/vendors';
 import { useNow } from '@/hooks/use-now';
 import { useOnChange } from '@/hooks/use-on-change';
+import { isLive } from '@/lib/backend/config';
+import { chatTyping, useChatView } from '@/lib/chat';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { findLinks, insertMention, mentionQuery, mentionsIn } from '@/lib/message-text';
 import { scamRisk, type Risk } from '@/lib/safety';
 import { useCall, type CallKind } from '@/store/calls';
 import { useOps } from '@/store/ops';
-import { useChats, useGroupMembers, useGroupSettings, type Chat, type Message } from '@/store/chats';
+import { chatOnServer, useChats, useGroupMembers, useGroupSettings, type Chat, type Message } from '@/store/chats';
 import { useOrders } from '@/store/orders';
 import { seesLastSeen, seesOnline, usePrivacy } from '@/store/privacy';
 import { useProfile } from '@/store/profile';
@@ -152,6 +154,10 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   useEffect(() => {
     markRead(chatId);
   }, [chatId, messages.length, markRead]);
+  // Live: this conversation is on screen (history, members, ticks; no alerts while you look). Mock: nothing.
+  useChatView(chatId);
+  const older = useChats((s) => s.history[chatId]);
+  const loadOlder = useChats((s) => s.loadOlder);
 
   // Another chat (desktop keeps this screen mounted): drop the selection.
   useOnChange(chatId, () => {
@@ -202,7 +208,10 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const first = chat.personId ? firstName(chat.personId) : '';
   const isAnnouncements = chat.kind === 'announcement';
   // Announcements are for community admins; a group can be set to admins-only too.
-  const amAdmin = isAnnouncements ? !!community?.admins.includes('me') : groupMembersList.some((m) => m.personId === 'me' && m.admin);
+  // Live: moderators may post in announcement channels and admins-only groups too (chat_can_post).
+  const amAdmin =
+    (isAnnouncements ? !!community?.admins.includes('me') : groupMembersList.some((m) => m.personId === 'me' && m.admin)) ||
+    (isLive && groupMembersList.some((m) => m.personId === 'me' && (m.admin || m.role === 'moderator')));
   const adminOnly = !amAdmin && (isAnnouncements || (chat.kind === 'group' && groupRules.send === 'admins'));
   const adminToAsk = isAnnouncements ? community?.admins[0] : groupMembersList.find((m) => m.admin)?.personId;
   const call = (kind: CallKind) => {
@@ -533,15 +542,18 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
               </Tap>
             </>
           )}
-          <Tap
-            onPress={() => {
-              setOnline(!online);
-              toast(online ? 'Offline (prototype) — new messages will wait' : 'Back online — sending queued messages', online ? '📴' : '📶');
-            }}
-            style={[styles.headerBtn, !online && { backgroundColor: t.warningSoft }]}
-            accessibilityLabel="Simulate network">
-            <Icon name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={20} color={online ? 'textMuted' : 'warning'} />
-          </Tap>
+          {/* The prototype's network switch; live mode follows the real connection. */}
+          {!isLive && (
+            <Tap
+              onPress={() => {
+                setOnline(!online);
+                toast(online ? 'Offline (prototype) — new messages will wait' : 'Back online — sending queued messages', online ? '📴' : '📶');
+              }}
+              style={[styles.headerBtn, !online && { backgroundColor: t.warningSoft }]}
+              accessibilityLabel="Simulate network">
+              <Icon name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={20} color={online ? 'textMuted' : 'warning'} />
+            </Tap>
+          )}
         </View>
       )}
 
@@ -631,6 +643,13 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             if (fresh || messages.length > prev.count || (!!typing && !prev.typing)) scrollRef.current?.scrollToEnd({ animated: !fresh });
           }}
           showsVerticalScrollIndicator={false}>
+          {(older === 'more' || older === 'loading') && (
+            <Tap onPress={() => older === 'more' && loadOlder(chatId)} accessibilityRole="button" style={styles.loadOlder}>
+              <Text variant="smallStrong" color="primary">
+                {older === 'loading' ? 'Loading…' : 'Load earlier messages'}
+              </Text>
+            </Tap>
+          )}
           {messages.map((msg, i) => {
             const prev = messages[i - 1];
             const showDay = !prev || zonedDate(toTrusted(prev.at)).toDateString() !== zonedDate(toTrusted(msg.at)).toDateString();
@@ -851,7 +870,10 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
               </Tap>
               <TextInput
                 value={text}
-                onChangeText={setText}
+                onChangeText={(v) => {
+                  setText(v);
+                  if (v) chatTyping(chatId);
+                }}
                 onSubmitEditing={sendText}
                 blurOnSubmit={false}
                 placeholder={online ? (mentionable.length ? 'Message · @ to mention' : 'Message') : 'Message (will send when online)'}
@@ -868,6 +890,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
               onPress={() => {
                 if (text.trim()) sendText();
                 else {
+                  // Live: real voice notes need the recorder (expo-audio), not added yet.
+                  if (chatOnServer(chatId)) return toast('Voice notes are coming soon — type a message for now', '🎤');
                   send(chatId, { kind: 'voice', duration: '0:07' });
                   toast('Voice note sent — compressed to ~20 KB', '🎤');
                 }
@@ -1370,6 +1394,7 @@ const styles = StyleSheet.create({
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2.5, height: 26 },
   waveFill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   attachCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 14, width: 260 },
+  loadOlder: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 14 },
   adminOnly: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   requestBar: { paddingHorizontal: 14, paddingTop: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
   requestButtons: { flexDirection: 'row', gap: 8 },

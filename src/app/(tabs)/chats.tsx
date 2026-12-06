@@ -21,6 +21,7 @@ import { Text } from '@/components/ui/text';
 import { RailToggle, SideRail } from '@/components/web/side-rail';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
+import { useChatKey } from '@/lib/chat/hooks';
 import { useChats, useUnreadChats } from '@/store/chats';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -40,8 +41,10 @@ export default function ChatsScreen() {
   );
   const openDm = useChats((s) => s.openDm);
   const unread = useUnreadChats();
+  // Live: links from alerts carry the chat's database id; the list knows a direct chat as dm-<person>.
+  const chatKey = useChatKey(selected?.type === 'chat' ? selected.id : '');
   // A chat deleted from the list (or a stale link) falls back to the empty pane.
-  const chatGone = useChats((s) => selected?.type === 'chat' && !s.chats.some((c) => c.id === selected.id));
+  const chatGone = useChats((s) => selected?.type === 'chat' && !s.chats.some((c) => c.id === chatKey));
 
   // Deep links (?c=, ?community=, ?tab=) re-select when they change.
   useOnChange(`${params.c ?? ''}|${params.info ?? ''}`, () => {
@@ -152,7 +155,7 @@ export default function ChatsScreen() {
 
   const body =
     section === 'chats' ? (
-      <ChatList selectedId={selected?.type === 'chat' ? selected.id : undefined} onOpen={openChat} query={query} header={listTop} />
+      <ChatList selectedId={selected?.type === 'chat' ? chatKey : undefined} onOpen={openChat} query={query} header={listTop} />
     ) : section === 'communities' ? (
       <CommunitiesList selectedId={selected?.type === 'community' ? selected.id : undefined} onOpen={openCommunity} header={listTop} />
     ) : (
@@ -174,11 +177,11 @@ export default function ChatsScreen() {
           {selected?.type === 'chat' && !chatGone ? (
             <View style={{ flex: 1, flexDirection: 'row' }}>
               <View style={{ flex: 1 }}>
-                <Conversation key={selected.id} chatId={selected.id} onOpenInfo={() => setInfoOpen(!infoOpen)} />
+                <Conversation key={chatKey} chatId={chatKey} onOpenInfo={() => setInfoOpen(!infoOpen)} />
               </View>
               {infoOpen && (
                 <View style={[styles.info, { borderColor: t.border }]}>
-                  <ChatInfo key={selected.id} chatId={selected.id} mode="panel" onClose={() => setInfoOpen(false)} onOpenChat={openChat} />
+                  <ChatInfo key={chatKey} chatId={chatKey} mode="panel" onClose={() => setInfoOpen(false)} onOpenChat={openChat} />
                 </View>
               )}
             </View>
