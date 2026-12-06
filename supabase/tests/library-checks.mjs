@@ -249,16 +249,17 @@ export async function libraryChecks({ exec, one, rows, as, fails, ok }) {
 
   let r = await begin(L.tobi, ds3, 'summary');
   ok('the first request generates, with the filing and no cached text yet', r.state === 'generate' && r.used === 1 && r.limit === 10 && r.doc.course_code === 'CSC 301' && r.text === null, JSON.stringify(r));
-  ok('…the text the server extracts is cached, and the page count filled', (await one(`select study_ai_save_text($1, 'pdf', 4, 'Section A. 1. Define a stack.', false) as ok`, [ds3])).ok === true && (await doc(ds3)).pages === 4);
+  ok('…the text the server extracts is cached, and the page count filled', (await one(`select study_ai_save_text($1, 'pdf', 4, 'Section A. 1. Define a stack.', 0.75) as ok`, [ds3])).ok === true && (await doc(ds3)).pages === 4);
   ok('while it runs, a second request for the same result waits', (await begin(L.rhea, ds3, 'summary')).state === 'pending');
   ok('the result is stored', (await one(`select study_ai_finish($1, 'summary', 'v1/test-model', '{"overview":"Stacks"}', 'test-model', '{"input_tokens":1200,"output_tokens":300,"cache_read_input_tokens":0}') as ok`, [ds3])).ok === true);
   r = await begin(L.rhea, ds3, 'summary');
   ok('the next student gets the cached result, free', r.state === 'ready' && r.content.overview === 'Stacks');
+  ok('…with how much of the document it was made from', Number(r.coverage) === 0.75, JSON.stringify(r.coverage));
   ok('…and it does not count toward their limit', Number((await one(`select count(*) n from library_ai_usage where user_id = $1 and generated`, [L.rhea])).n) === 0);
   const tokens = await one(`select input_tokens, output_tokens, status from library_ai_results where doc_id = $1 and kind = 'summary'`, [ds3]);
   ok('token counts are kept for the cost report', tokens.input_tokens === 1200 && tokens.output_tokens === 300 && tokens.status === 'ready');
   r = await begin(L.tobi, ds3, 'quiz');
-  ok('a new kind generates again and gets the cached text', r.state === 'generate' && r.text?.body.startsWith('Section A') && r.used === 2);
+  ok('a new kind generates again and gets the cached text', r.state === 'generate' && r.text?.body.startsWith('Section A') && Number(r.text?.coverage) === 0.75 && r.used === 2);
   await one(`select study_ai_fail($1, 'quiz', 'v1/test-model', $2) as x`, [ds3, r.usage_id]);
   ok('a failed call gives the generation back', Number((await one(`select count(*) n from library_ai_usage where user_id = $1 and generated`, [L.tobi])).n) === 1);
   ok('…and frees the slot', (await begin(L.tobi, ds3, 'quiz')).state === 'generate');
@@ -279,6 +280,6 @@ export async function libraryChecks({ exec, one, rows, as, fails, ok }) {
   const pending = await begin(L.rhea, civil, 'summary');
   await call(L.team, `select take_down_library_doc($1, 'Duplicate of an existing upload') as x`, [civil]);
   ok('a result finished after a takedown is not stored or served', pending.state === 'generate' && (await one(`select study_ai_finish($1, 'summary', 'v1/test-model', '{"overview":"x"}', 'm', '{}') as ok`, [civil])).ok === false && !(await one(`select 1 x from library_ai_results where doc_id = $1`, [civil])));
-  ok('…its text is not cached either', (await one(`select study_ai_save_text($1, 'pdf', 2, 'x', false) as ok`, [civil])).ok === false);
+  ok('…its text is not cached either', (await one(`select study_ai_save_text($1, 'pdf', 2, 'x', 1) as ok`, [civil])).ok === false);
   ok('nobody reads the AI tables from the app', await as(L.tobi, () => fails(() => rows(`select * from library_ai_results`))) && await as(L.lect, () => fails(() => rows(`select * from library_doc_text`))) && await as(L.team, () => fails(() => rows(`select * from library_ai_usage`))));
 }

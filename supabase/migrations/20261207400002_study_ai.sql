@@ -13,7 +13,7 @@ create table public.library_doc_text (
   method       text not null check (method in ('pdf', 'docx', 'pptx', 'text', 'none')),
   pages        integer,
   chars        integer not null default 0,
-  truncated    boolean not null default false,
+  coverage     numeric(4, 3) not null default 1 check (coverage >= 0 and coverage <= 1),  -- 1 = the whole document
   body         text not null default '',
   extracted_at timestamptz not null default now()
 );
@@ -64,7 +64,7 @@ create trigger library_docs_forget_ai after update of status on public.library_d
   for each row when (new.status = 'removed') execute function public.study_ai_forget();
 
 -- Start a request. Returns {state}:
---   'ready'       the cached result (content, model, created_at); free, not counted;
+--   'ready'       the cached result (content, model, created_at, coverage); free, not counted;
 --   'pending'     someone else's request for the same result is running: ask again shortly;
 --   'limit'       this person used today's generations (used, limit);
 --   'unavailable' the document isn't live (any more);
@@ -99,7 +99,8 @@ begin
   select * into r from library_ai_results where doc_id = p_doc and kind = p_kind and variant = p_variant;
   if found and r.status = 'ready' then
     insert into library_ai_usage (user_id, campus_id, doc_id, kind, day, generated) values (p_user, d.campus_id, p_doc, p_kind, today, false);
-    return jsonb_build_object('state', 'ready', 'content', r.content, 'model', r.model, 'created_at', r.created_at);
+    return jsonb_build_object('state', 'ready', 'content', r.content, 'model', r.model, 'created_at', r.created_at,
+                              'coverage', coalesce((select coverage from library_doc_text where doc_id = p_doc), 1));
   end if;
   if found and r.started_at > now() - interval '3 minutes' then
     return jsonb_build_object('state', 'pending');
@@ -125,21 +126,22 @@ begin
     'doc', jsonb_build_object('title', d.title, 'course_code', d.course_code, 'course_title', d.course_title,
                               'type', d.type, 'level', d.level, 'pages', d.pages, 'size_bytes', d.size_bytes,
                               'file_path', d.file_path),
-    'text', (select jsonb_build_object('body', t.body, 'method', t.method, 'pages', t.pages, 'chars', t.chars, 'truncated', t.truncated)
+    'text', (select jsonb_build_object('body', t.body, 'method', t.method, 'pages', t.pages, 'chars', t.chars, 'coverage', t.coverage)
                from library_doc_text t where t.doc_id = p_doc)
   );
 end $$;
 
--- Cache the text extracted from a live document's file (and fill in its page count).
-create function public.study_ai_save_text(p_doc uuid, p_method text, p_pages int, p_body text, p_truncated boolean)
+-- Cache the text extracted from a live document's file (and fill in its page count). p_coverage is
+-- how much of the document the text covers: below 1 when a long document was cut short.
+create function public.study_ai_save_text(p_doc uuid, p_method text, p_pages int, p_body text, p_coverage numeric)
 returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
   if not exists (select 1 from library_docs where id = p_doc and status = 'live') then return false; end if;
-  insert into library_doc_text (doc_id, method, pages, chars, truncated, body)
-  values (p_doc, p_method, p_pages, length(coalesce(p_body, '')), coalesce(p_truncated, false), coalesce(p_body, ''))
+  insert into library_doc_text (doc_id, method, pages, chars, coverage, body)
+  values (p_doc, p_method, p_pages, length(coalesce(p_body, '')), least(greatest(coalesce(p_coverage, 1), 0), 1), coalesce(p_body, ''))
   on conflict (doc_id) do update set method = excluded.method, pages = excluded.pages, chars = excluded.chars,
-    truncated = excluded.truncated, body = excluded.body, extracted_at = now();
+    coverage = excluded.coverage, body = excluded.body, extracted_at = now();
   if p_pages is not null and p_pages > 0 then
     update library_docs set pages = p_pages where id = p_doc and pages is null;
   end if;
@@ -179,7 +181,7 @@ declare f text;
 begin
   foreach f in array array[
     'public.study_ai_begin(uuid, uuid, text, text, int)',
-    'public.study_ai_save_text(uuid, text, int, text, boolean)',
+    'public.study_ai_save_text(uuid, text, int, text, numeric)',
     'public.study_ai_finish(uuid, text, text, jsonb, text, jsonb)',
     'public.study_ai_fail(uuid, text, text, bigint)'
   ] loop
