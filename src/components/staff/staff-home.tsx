@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusBanner } from '@/components/campus-banner';
+import { OrganiserEvents } from '@/components/organise/organiser-events';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -28,6 +29,7 @@ import { useVendor, useVendors } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
+import { isLive } from '@/lib/backend';
 import { zonedDate } from '@/lib/clock';
 import { useChats } from '@/store/chats';
 import { useLibrary } from '@/store/library';
@@ -65,6 +67,8 @@ export function StaffHome() {
 
   const ordering = <OrderPanel />;
   const teaching = staffMe.teaches ? <TeachingPanel onPost={setPosting} /> : null;
+  // Live mode: events this member of staff runs for their department (lib/tickets).
+  const organising = isLive ? <OrganiserEvents portal="staff" host="staff" title="Events you run" /> : null;
   const sheet = posting && <PostSheet course={posting} onClose={() => setPosting(null)} />;
 
   if (isDesktop) {
@@ -80,6 +84,7 @@ export function StaffHome() {
           <View style={{ flex: 3, gap: 22 }}>{ordering}</View>
           <View style={{ flex: 2, gap: 22 }}>
             {teaching}
+            {organising}
             <AccountPanel />
           </View>
         </View>
@@ -108,6 +113,7 @@ export function StaffHome() {
         </View>
         {ordering}
         {teaching}
+        {organising}
         <AccountPanel />
       </ScrollView>
       {sheet}

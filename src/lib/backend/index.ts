@@ -67,6 +67,16 @@ if (isLive) {
   );
 }
 
+/** Live mode: events and tickets (organising, the door, passes, dues) use each portal's own token too. */
+if (isLive) {
+  void import('@/lib/tickets/api').then(({ setTicketsAuth }) =>
+    setTicketsAuth(async (portal) => {
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
+
 export const auth: AuthService = isLive
   ? createLiveAuth({
       // Loaded on first use, so mock builds never bundle-execute Supabase or expo-sqlite.

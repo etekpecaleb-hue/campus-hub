@@ -12,10 +12,19 @@ import type { Ticket } from '@/store/events';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
+import { PassQr } from './pass-qr';
 import { QrCode } from './qr-code';
 
-/** The ticket itself: photo header, perforation, scannable code. Designed to be shown at the gate at full brightness. */
-export function TicketPass({ ticket, event, timing }: { ticket: Ticket; event: CampusEvent; timing: EventTiming }) {
+/** Live mode: a ticket that can no longer open the door says so across its code. */
+export type PassStamp = 'used' | 'refunded' | 'cancelled';
+const STAMP: Record<PassStamp, string> = { used: 'SCANNED IN', refunded: 'REFUNDED', cancelled: 'CANCELLED' };
+
+/**
+ * The ticket itself: photo header, perforation, scannable code. Designed to be shown at the gate at
+ * full brightness. `pass` (live mode): the signed pass for a real QR, or null while there's none on
+ * this phone yet (the door can type the code). Left out, it's the prototype's look-alike code.
+ */
+export function TicketPass({ ticket, event, timing, pass, stamp }: { ticket: Ticket; event: CampusEvent; timing: EventTiming; pass?: string | null; stamp?: PassStamp }) {
   const t = useTheme();
   const tier = event.tiers.find((x) => x.id === ticket.tierId);
   return (
@@ -53,9 +62,24 @@ export function TicketPass({ ticket, event, timing }: { ticket: Ticket; event: C
       </View>
 
       <View style={styles.stub}>
-        <View style={styles.qr}>
-          <QrCode value={ticket.code} size={196} />
+        <View style={[styles.qr, stamp && { opacity: 0.25 }]}>
+          {pass === undefined ? (
+            <QrCode value={ticket.code} size={196} />
+          ) : pass ? (
+            <PassQr value={pass} size={212} />
+          ) : (
+            <View style={styles.noPass}>
+              <Text variant="smallStrong" center style={{ color: '#0D0C1D' }}>
+                Your QR appears here once you’re online. Until then, the door can type your code.
+              </Text>
+            </View>
+          )}
         </View>
+        {stamp && (
+          <View style={styles.stamp} pointerEvents="none">
+            <Text style={{ fontFamily: fonts.extrabold, fontSize: 20, letterSpacing: 2, color: '#fff' }}>{STAMP[stamp]}</Text>
+          </View>
+        )}
         <Text style={{ fontFamily: fonts.extrabold, fontSize: 18, letterSpacing: 2, color: '#fff' }}>{ticket.code}</Text>
         <Text variant="small" style={{ color: 'rgba(255,255,255,0.65)', textAlign: 'center' }}>
           Show this at the gate · works offline · turn your brightness up
@@ -89,4 +113,6 @@ const styles = StyleSheet.create({
   dash: { width: 8, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.25)' },
   stub: { alignItems: 'center', gap: 10, padding: 20, paddingTop: 8 },
   qr: { padding: 10, borderRadius: radius.lg, backgroundColor: '#fff' },
+  noPass: { width: 196, height: 196, alignItems: 'center', justifyContent: 'center', padding: 18 },
+  stamp: { position: 'absolute', top: 96, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.md, borderWidth: 2, borderColor: '#fff', backgroundColor: 'rgba(13,12,29,0.85)' },
 });

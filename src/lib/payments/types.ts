@@ -1,7 +1,7 @@
 import type { PaymentMethod } from '@/store/orders';
 
-/** What a payment is for, as the server knows it: an order or a ticket booking (their database ids). */
-export type PayTarget = { purpose: 'order' | 'ticket'; id: string };
+/** What a payment is for, as the server knows it: an order, a ticket booking or a member's dues charge (their database ids). */
+export type PayTarget = { purpose: 'order' | 'ticket' | 'dues'; id: string };
 
 /** `authorizing`: the Paystack window is open. `confirming`: waiting for Campus Hub to see the money. */
 export type PayStep = 'authorizing' | 'confirming';

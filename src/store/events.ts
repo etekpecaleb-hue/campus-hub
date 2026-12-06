@@ -23,7 +23,12 @@ export type Ticket = {
   transferredTo?: string;
   /** Live mode: the ticket's database id. */
   dbId?: string;
+  /** Live mode: already scanned in at the door. */
+  status?: 'valid' | 'used';
 };
+
+/** Live mode: why a ticket opened from a link isn't one you can show (refunded, cancelled, unpaid). */
+export type ClosedTicket = 'refunded' | 'cancelled' | 'expired' | 'pending_payment';
 
 export type DuesReceipt = { receipt: string; total: number; payment: PaymentMethod; paidAt: number };
 
@@ -31,6 +36,8 @@ type EventsState = {
   tickets: Ticket[];
   interested: Record<string, boolean>;
   dues: Record<string, DuesReceipt>;
+  /** Live mode: tickets looked up by database id that can't be shown, and why. */
+  closed: Record<string, ClosedTicket>;
   buy: (ticket: Omit<Ticket, 'id' | 'code' | 'boughtAt'>) => string;
   toggleInterested: (eventId: string) => void;
   transfer: (ticketId: string, personId: string) => void;
@@ -41,8 +48,11 @@ type EventsState = {
   fetchTicket: (dbId: string) => Promise<string | null>;
 };
 
-/** Live mode: sending a ticket to a friend isn't online yet (transfer_ticket needs their account id). */
-export const canTransferTickets = !ordersLive;
+/**
+ * Passing a ticket on: the prototype's chat transfer in mock mode; in live mode the ticket screen
+ * shares a claim link (or sends it straight to a chat friend's account) through lib/tickets.
+ */
+export const canTransferTickets = true;
 
 // No 0/O or 1/I — codes get read out loud at the door.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -54,6 +64,7 @@ export const useEvents = create<EventsState>((set) => ({
   tickets: isLive ? [] : [{ id: 'TK-7Q4M', eventId: 'football-final', tierId: 'open', qty: 1, code: 'RSU-7Q4M-K92X', holder: 'Tobi Adeyemi', total: 0, boughtAt: yesterday }],
   interested: { 'culture-night': true },
   dues: {},
+  closed: {},
 
   transfer: (ticketId, personId) => set((s) => ({ tickets: s.tickets.map((tk) => (tk.id === ticketId ? { ...tk, transferredTo: personId } : tk)) })),
 
@@ -97,6 +108,7 @@ export const useEvents = create<EventsState>((set) => ({
     const { db } = await buyerDatabase();
     const row = await orderQueries.ticket(db, dbId);
     const ticket = row ? ticketFromRow(row, toDevice) : null;
+    if (row && !ticket) set((s) => ({ closed: { ...s.closed, [dbId]: row.status as ClosedTicket } }));
     if (!ticket) return null;
     set((s) => ({ tickets: [ticket, ...s.tickets.filter((tk) => tk.dbId !== ticket.dbId)] }));
     return ticket.id;

@@ -65,7 +65,7 @@ export type TicketRow = {
   qty: number;
   code: string;
   total_kobo: number | string;
-  status: 'pending_payment' | 'valid' | 'used' | 'refunded';
+  status: 'pending_payment' | 'valid' | 'used' | 'refunded' | 'expired' | 'cancelled';
   bought_at: string;
   holder?: Person | null;
 };
@@ -217,6 +217,7 @@ export function ticketFromRow(row: TicketRow, toDevice: ToDevice): Ticket | null
     holder: row.holder ? `${row.holder.first_name} ${row.holder.last_name}`.trim() : '',
     total: toNaira(row.total_kobo),
     boughtAt: toDevice(Date.parse(row.bought_at)),
+    ...(row.status === 'used' ? { status: 'used' as const } : {}),
   };
 }
 
