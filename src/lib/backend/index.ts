@@ -67,6 +67,17 @@ if (isLive) {
   );
 }
 
+/** Live mode: chats (lib/chat) act as the account the shared app shows: its token, and its client for live channels. */
+if (isLive) {
+  const chatClient = async () => (await import('./client')).clientFor((await import('@/store/session')).useSession.getState().as);
+  void import('@/lib/chat/auth').then(({ setChatAuth }) =>
+    setChatAuth({
+      token: async () => (await (await chatClient()).auth.getSession()).data.session?.access_token ?? null,
+      client: chatClient,
+    }),
+  );
+}
+
 export const auth: AuthService = isLive
   ? createLiveAuth({
       // Loaded on first use, so mock builds never bundle-execute Supabase or expo-sqlite.

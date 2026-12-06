@@ -54,6 +54,8 @@ describe('rules and refs', () => {
       listing: ['listings', false, 5 * 1_048_576],
       library: ['library', false, 25 * 1_048_576],
       'id-card': ['id-cards', false, 5 * 1_048_576],
+      'chat-photo': ['chats', false, 100 * 1_048_576],
+      'chat-file': ['chats', false, 100 * 1_048_576],
     });
   });
 
@@ -87,6 +89,12 @@ describe('rules and refs', () => {
     assert.equal(typeOf({ name: 'slides.pptx' }), 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
     assert.equal(typeOf({ name: 'virus.exe' }), undefined);
     assert.equal(typeOf({ name: 'IMG_0420.MOV' }), 'video/quicktime');
+    // Chat files and voice notes; webm and 3gp still mean video (Trends clips).
+    assert.equal(typeOf({ name: 'voice.m4a' }), 'audio/mp4');
+    assert.equal(typeOf({ name: 'results.xlsx' }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    assert.equal(typeOf({ name: 'project.zip' }), 'application/zip');
+    assert.equal(typeOf({ name: 'clip.webm' }), 'video/webm');
+    assert.equal(typeOf({ name: 'clip.3gp' }), 'video/3gpp');
   });
 
   test('file names are random', () => {

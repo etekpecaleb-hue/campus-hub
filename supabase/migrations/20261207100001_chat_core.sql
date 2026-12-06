@@ -877,7 +877,7 @@ language sql stable security definer set search_path = public as $$
     'community_id', c.community_id, 'settings', c.settings, 'disappearing', nullif(c.disappearing, 'off'),
     'pinned_message_id', c.pinned_message_id, 'member_count', c.member_count,
     'space', case when c.auto_join is not null then true end,
-    'created_at', c.created_at, 'last_message_at', c.last_message_at,
+    'created_by', case when c.kind <> 'dm' then c.created_by end, 'created_at', c.created_at, 'last_message_at', c.last_message_at,
     'role', case when m.left_at is null then m.role end,
     'pinned', case when m.pinned then true end, 'muted', case when m.muted then true end,
     'favorite', case when m.favorite then true end, 'archived', case when m.archived then true end,

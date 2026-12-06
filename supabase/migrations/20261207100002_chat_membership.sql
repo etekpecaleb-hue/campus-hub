@@ -110,9 +110,11 @@ end $$;
 
 -- A new group (or, in a community you run, an announcement channel). Returns the chat and the
 -- people who couldn't be added (their privacy, or a block) so the app can share an invite instead.
+-- The app may choose the id (p_id) so the group shows at once; sending it again returns the same group.
 create function public.create_group(
   p_title text, p_members uuid[] default '{}', p_emoji text default null, p_photo text default null,
-  p_community uuid default null, p_announcements boolean default false, p_description text default null
+  p_community uuid default null, p_announcements boolean default false, p_description text default null,
+  p_id uuid default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -124,6 +126,12 @@ declare
   v_skipped uuid[];
 begin
   if me is null then raise exception 'sign_in_required'; end if;
+  if p_id is not null and exists (select 1 from chats where id = p_id) then
+    if exists (select 1 from chats where id = p_id and created_by = me and kind <> 'dm') then
+      return jsonb_build_object('chat', chat_summary(p_id, me), 'skipped', '[]'::jsonb);
+    end if;
+    raise exception 'id_taken';
+  end if;
   if not (has_role('student') or has_role('staff')) then raise exception 'verified_students_and_staff_only'; end if;
   if is_suspended(me) then raise exception 'suspended'; end if;
   if p_community is not null then
@@ -138,9 +146,9 @@ begin
   if cardinality(coalesce(p_members, '{}')) > 256 then raise exception 'too_many_people'; end if;
   v_add := chat_addable(me, coalesce(p_members, '{}'), v_campus);
   v_skipped := array(select distinct u.id from unnest(coalesce(p_members, '{}')) u(id) where u.id <> me and u.id <> all (v_add));
-  insert into chats (campus_id, kind, title, emoji, photo_url, community_id, description, created_by)
-  values (v_campus, case when p_announcements then 'announcement'::chat_kind else 'group'::chat_kind end, v_title, left(p_emoji, 16), p_photo,
-          p_community, left(nullif(btrim(p_description), ''), 500), me)
+  insert into chats (id, campus_id, kind, title, emoji, photo_url, community_id, description, created_by)
+  values (coalesce(p_id, gen_random_uuid()), v_campus, case when p_announcements then 'announcement'::chat_kind else 'group'::chat_kind end,
+          v_title, left(p_emoji, 16), p_photo, p_community, left(nullif(btrim(p_description), ''), 500), me)
   returning id into v_chat;
   insert into chat_members (chat_id, user_id, role) values (v_chat, me, 'admin');
   insert into chat_members (chat_id, user_id) select v_chat, u.id from unnest(v_add) u(id);
@@ -435,9 +443,12 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- A new interest group or organisation: you run it, with an announcements channel (admins post)
--- and a general group, as the app makes them.
-create function public.create_community(p_name text, p_kind text default 'Interest', p_emoji text default null, p_description text default null)
-returns jsonb
+-- and a general group, as the app makes them. The app may choose the three ids so they show at once;
+-- sending them again returns the same community.
+create function public.create_community(
+  p_name text, p_kind text default 'Interest', p_emoji text default null, p_description text default null,
+  p_id uuid default null, p_announcements_id uuid default null, p_general_id uuid default null
+) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   me uuid := auth.uid();
@@ -448,19 +459,31 @@ declare
   v_general uuid;
 begin
   if me is null then raise exception 'sign_in_required'; end if;
+  if p_id is not null and exists (select 1 from communities where id = p_id) then
+    select id into v_news from chats where community_id = p_id and kind = 'announcement' and created_by = me order by created_at limit 1;
+    select id into v_general from chats where community_id = p_id and kind = 'group' and created_by = me order by created_at limit 1;
+    if exists (select 1 from communities where id = p_id and created_by = me) then
+      return jsonb_build_object('id', p_id, 'announcements', v_news, 'general', v_general);
+    end if;
+    raise exception 'id_taken';
+  end if;
+  if exists (select 1 from chats where id in (p_announcements_id, p_general_id)) then raise exception 'id_taken'; end if;
   if not (has_role('student') or has_role('staff')) then raise exception 'verified_students_and_staff_only'; end if;
   if is_suspended(me) then raise exception 'suspended'; end if;
   if p_kind not in ('Interest', 'Organization') then raise exception 'bad_kind'; end if;
   if (select count(*) from communities where created_by = me and created_at > now() - interval '1 day') >= chat_limit('communities_per_day') then
     raise exception 'slow_down';
   end if;
-  insert into communities (campus_id, name, kind, emoji, description, created_by)
-  values (v_campus, v_name, p_kind, left(nullif(btrim(p_emoji), ''), 16), left(nullif(btrim(p_description), ''), 500), me)
+  insert into communities (id, campus_id, name, kind, emoji, description, created_by)
+  values (coalesce(p_id, gen_random_uuid()), v_campus, v_name, p_kind, left(nullif(btrim(p_emoji), ''), 16), left(nullif(btrim(p_description), ''), 500), me)
   returning id into v_id;
   insert into community_members (community_id, user_id, admin) values (v_id, me, true);
-  insert into chats (campus_id, kind, title, emoji, community_id, created_by) values (v_campus, 'announcement', v_name, left(nullif(btrim(p_emoji), ''), 16), v_id, me)
+  -- Named as the app names them: "Announcements" (📣) and "<Name> · General".
+  insert into chats (id, campus_id, kind, title, emoji, community_id, created_by)
+  values (coalesce(p_announcements_id, gen_random_uuid()), v_campus, 'announcement', 'Announcements', '📣', v_id, me)
   returning id into v_news;
-  insert into chats (campus_id, kind, title, emoji, community_id, created_by) values (v_campus, 'group', 'General', '💬', v_id, me)
+  insert into chats (id, campus_id, kind, title, emoji, community_id, created_by)
+  values (coalesce(p_general_id, gen_random_uuid()), v_campus, 'group', left(v_name, 88) || ' · General', coalesce(left(nullif(btrim(p_emoji), ''), 16), '💬'), v_id, me)
   returning id into v_general;
   insert into chat_members (chat_id, user_id, role) values (v_news, me, 'admin'), (v_general, me, 'admin');
   perform chat_system(v_news, me, 'community_created', 'Post updates here — only admins can.', jsonb_build_object('actor', me, 'title', v_name));
@@ -642,21 +665,21 @@ revoke execute on function public.chat_name(uuid), public.chat_names(uuid[]), pu
   from public, anon, authenticated;
 
 revoke execute on function
-  public.start_dm(uuid), public.create_group(text, uuid[], text, text, uuid, boolean, text), public.add_members(uuid, uuid[]),
+  public.start_dm(uuid), public.create_group(text, uuid[], text, text, uuid, boolean, text, uuid), public.add_members(uuid, uuid[]),
   public.remove_member(uuid, uuid), public.set_member_role(uuid, uuid, public.chat_role), public.leave_chat(uuid),
   public.join_group(uuid, text), public.chat_join_requests_of(uuid), public.decide_join_request(uuid, uuid, boolean),
   public.chat_invite_code(uuid, boolean), public.update_chat(uuid, text, text, text, text, text), public.set_group_settings(uuid, jsonb),
-  public.community_directory(), public.create_community(text, text, text, text), public.join_community(uuid),
+  public.community_directory(), public.create_community(text, text, text, text, uuid, uuid, uuid), public.join_community(uuid),
   public.leave_community(uuid), public.set_community_muted(uuid, boolean), public.set_community_admin(uuid, uuid, boolean),
   public.update_community(uuid, text, text, text), public.set_block(uuid, boolean), public.report_message(uuid, text, text),
   public.report_person(uuid, text, text, uuid), public.report_chat(uuid, text, text)
   from public, anon;
 grant execute on function
-  public.start_dm(uuid), public.create_group(text, uuid[], text, text, uuid, boolean, text), public.add_members(uuid, uuid[]),
+  public.start_dm(uuid), public.create_group(text, uuid[], text, text, uuid, boolean, text, uuid), public.add_members(uuid, uuid[]),
   public.remove_member(uuid, uuid), public.set_member_role(uuid, uuid, public.chat_role), public.leave_chat(uuid),
   public.join_group(uuid, text), public.chat_join_requests_of(uuid), public.decide_join_request(uuid, uuid, boolean),
   public.chat_invite_code(uuid, boolean), public.update_chat(uuid, text, text, text, text, text), public.set_group_settings(uuid, jsonb),
-  public.community_directory(), public.create_community(text, text, text, text), public.join_community(uuid),
+  public.community_directory(), public.create_community(text, text, text, text, uuid, uuid, uuid), public.join_community(uuid),
   public.leave_community(uuid), public.set_community_muted(uuid, boolean), public.set_community_admin(uuid, uuid, boolean),
   public.update_community(uuid, text, text, text), public.set_block(uuid, boolean), public.report_message(uuid, text, text),
   public.report_person(uuid, text, text, uuid), public.report_chat(uuid, text, text)

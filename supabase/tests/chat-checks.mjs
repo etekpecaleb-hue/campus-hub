@@ -131,6 +131,12 @@ export async function chatChecks({ exec, one, rows, as, fails, ok, U }) {
   const group = (await call(C.amaka, `select create_group('Study buddies', $1::uuid[]) as r`, [arr([C.bola, C.hana])])).chat.id;
   ok('the maker is the group’s admin, with the people picked', (await member(group, C.amaka))?.role === 'admin' && (await active(group, C.bola)) && (await active(group, C.hana)));
   ok('a runner who isn’t a student or staff can’t make groups', await as(C.gift, () => fails(() => one(`select create_group('Riders')`), 'verified_students_and_staff_only')));
+  const chosen = randomUUID();
+  const made1 = await call(C.bola, `select create_group('Quiz night', '{}'::uuid[], null, null, null, false, null, $1) as r`, [chosen]);
+  const made2 = await call(C.bola, `select create_group('Quiz night', '{}'::uuid[], null, null, null, false, null, $1) as r`, [chosen]);
+  ok('a group can take the id the app chose; sending it again doesn’t make two', made1.chat.id === chosen && made2.chat.id === chosen
+    && Number((await one(`select count(*) c from chats where id = $1`, [chosen])).c) === 1);
+  ok('…and nobody else can take that id', await as(C.amaka, () => fails(() => one(`select create_group('Mine', '{}'::uuid[], null, null, null, false, null, '${chosen}')`), 'id_taken')));
   const first = await send(C.amaka, group, 'First');
   ok('members read the group', (await bodies(C.bola, group)).includes('First'));
   ok('strangers can’t read it', (await bodies(C.chidi, group)).length === 0 && (await as(C.chidi, () => fails(() => one(`select chat_history('${group}')`), 'not_a_member'))));
@@ -387,7 +393,11 @@ export async function chatChecks({ exec, one, rows, as, fails, ok, U }) {
   ok('the last admin leaving hands the group over', (await member(tiny, C.hana))?.role === 'admin' && (await member(tiny, C.femi))?.left_reason === 'left');
   ok('a community’s channel goes with the community', await as(C.amaka, () => fails(() => one(`select leave_chat('${hostel.announcements}')`), 'leave_the_community')));
   ok('direct chats can’t be left (delete them instead)', await as(C.amaka, () => fails(() => one(`select leave_chat('${dm}')`), 'not_a_group')));
-  const club = await call(C.bola, `select create_community('Chess Club', 'Interest', '♟️') as r`);
+  const [clubId, newsId, generalId] = [randomUUID(), randomUUID(), randomUUID()];
+  const club = await call(C.bola, `select create_community('Chess Club', 'Interest', '♟️', null, $1, $2, $3) as r`, [clubId, newsId, generalId]);
+  ok('a community can take the ids the app chose (so it shows at once)', club.id === clubId && club.announcements === newsId && club.general === generalId);
+  ok('…sending it again returns the same community', (await call(C.bola, `select create_community('Chess Club', 'Interest', '♟️', null, $1, $2, $3) as r`, [clubId, newsId, generalId])).general === generalId);
+  ok('…named as the app names them', (await one(`select string_agg(title, ' | ' order by kind desc) t from chats where community_id = $1`, [clubId])).t === 'Announcements | Chess Club · General');
   await as(C.amaka, () => one(`select join_community('${club.id}')`));
   ok('joining a community brings its announcements', (await member(club.announcements, C.amaka))?.role === 'member');
   ok('…and its groups are open to members', (await call(C.amaka, `select join_group('${club.general}') as r`)).status === 'joined');
