@@ -13,7 +13,7 @@ import { Text } from '@/components/ui/text';
 import { VendorTile } from '@/components/vendor-tile';
 import { Page } from '@/components/web/page';
 import { campus } from '@/data/campus';
-import { vendors } from '@/data/vendors';
+import { useVendors } from '@/hooks/use-catalogue';
 import { useUpcomingEvents } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
 import { radius } from '@/theme/tokens';
@@ -32,8 +32,6 @@ const OTHER_WAYS: { label: string; href: Href }[] = [
   { label: 'Deliver and earn', href: '/join/runner' },
 ];
 
-const EATS = vendors.filter((v) => v.category === 'food' || v.category === 'drinks').slice(0, 4);
-
 /**
  * Home for guests (visitors, parents, people seeking admission): find your way, what's on, where to
  * eat, and what joining unlocks. Nothing here needs an account; chats, the feed and the library do.
@@ -42,6 +40,8 @@ export function GuestHome() {
   const t = useTheme();
   const { isDesktop, bottomSpace } = useLayout();
   const events = useUpcomingEvents().slice(0, isDesktop ? 3 : 4);
+  const vendors = useVendors();
+  const EATS = vendors.filter((v) => v.category === 'food' || v.category === 'drinks').slice(0, 4);
 
   const hero = (
     <View style={{ gap: 10 }}>

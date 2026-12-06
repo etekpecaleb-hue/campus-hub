@@ -23,14 +23,16 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { communityById, people } from '@/data/chat';
-import { eventById, type CampusEvent } from '@/data/events';
+import type { CampusEvent } from '@/data/events';
 import { me } from '@/data/user';
+import { useCatalogueEvent, useCatalogueReady } from '@/hooks/use-catalogue';
 import { useEventTiming } from '@/hooks/use-events';
 import { useLayout } from '@/hooks/use-layout';
 import { MAX_TICKETS_PER_ORDER, quoteTickets, type EventTiming } from '@/lib/events';
 import { compact, naira } from '@/lib/format';
 import { fmtTime } from '@/lib/hours';
-import { payments, reserveServerTickets } from '@/lib/payments';
+import { dbTierId, ordersLive } from '@/lib/catalogue';
+import { payments, PaymentError, reserveServerTickets } from '@/lib/payments';
 import { eventLink } from '@/lib/share';
 import { useEvents } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
@@ -41,8 +43,10 @@ import { useTheme } from '@/theme/use-theme';
 
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const event = eventById(id);
+  const event = useCatalogueEvent(id);
+  const ready = useCatalogueReady();
   const timing = useEventTiming(event);
+  if (!ready) return <Screen />;
   if (!event || !timing) {
     return (
       <Screen>
@@ -84,17 +88,35 @@ function EventDetail({ event, timing }: { event: CampusEvent; timing: EventTimin
 
   const get = async () => {
     setStage('processing');
+    const server: { id: string | null } = { id: null };
     // Mock: today's simulated confirmation. Paystack: the server books and prices the tickets first.
     const result = await payments.pay({
       amount: q.total,
       method: payment,
       simulateMs: q.total > 0 ? 1600 : 700,
       onStep: (step) => setStage(stageFor(step)),
-      target: () => reserveServerTickets(tier.id, qty),
+      target: async () => {
+        const dbTier = dbTierId(event.id, tier.id);
+        if (!dbTier) throw new PaymentError('not_available', 'Tickets for this event aren’t sold online yet.');
+        const target = await reserveServerTickets(dbTier, qty);
+        server.id = target.id;
+        return target;
+      },
     });
     if (!result.ok) {
       setStage('idle');
       toast(result.message, result.cancelled ? '↩️' : '⚠️');
+      return;
+    }
+    if (ordersLive && server.id) {
+      // The ticket is valid on the server now: show it with the code the gate scanner reads.
+      const booked = server.id;
+      const id = await useEvents
+        .getState()
+        .fetchTicket(booked)
+        .catch(() => null);
+      setStage('success');
+      setTimeout(() => router.replace(id ? { pathname: '/ticket/[id]', params: { id, fresh: '1' } } : '/tickets'), 1200);
       return;
     }
     const ticketId = buy({

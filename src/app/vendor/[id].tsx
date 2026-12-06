@@ -34,9 +34,10 @@ import { VendorMeta } from '@/components/vendor-card';
 import { Grid } from '@/components/web/grid';
 import { SideRail } from '@/components/web/side-rail';
 import { me } from '@/data/user';
-import { categories, isSoldOut, shelfById, vendorById, type Category, type MenuItem, type MenuSection, type Product, type Vendor } from '@/data/vendors';
+import { categories, isSoldOut, shelfById, type Category, type MenuItem, type MenuSection, type Product, type Vendor } from '@/data/vendors';
 import { useStoreMenu } from '@/hooks/use-store-menu';
 import { HoursList } from '@/components/hours-list';
+import { useCatalogueReady, useVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import type { OpenStatus } from '@/lib/hours';
@@ -91,11 +92,13 @@ const shareStore = (vendor: Vendor) => shareLink({ title: vendor.name, text: `${
 export default function VendorScreen() {
   // ?shelf= opens the store at that shelf (from a product page or a market link).
   const { id, preorder, shelf } = useLocalSearchParams<{ id: string; preorder?: string; shelf?: string }>();
-  const found = vendorById(id);
+  const found = useVendor(id);
+  const ready = useCatalogueReady();
   const { isDesktop } = useLayout();
   const statusOf = useOpenNow();
 
   if (!found) {
+    if (!ready) return <Screen />;
     return (
       <Screen style={{ alignItems: 'center', justifyContent: 'center' }}>
         <Text variant="h3">Vendor not found</Text>

@@ -27,7 +27,8 @@ import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { naira } from '@/lib/format';
-import { payments, placeServerOrder } from '@/lib/payments';
+import { dbProductId, dbVendorId, ordersLive } from '@/lib/catalogue';
+import { payments, PaymentError, placeServerOrder } from '@/lib/payments';
 import { quote } from '@/lib/pricing';
 import { walkLabel, walkRoute } from '@/lib/walk';
 import { useCart, useCartDetails, useCarts } from '@/store/cart';
@@ -109,26 +110,48 @@ export default function CheckoutScreen() {
 
   const pay = async () => {
     setStage('processing');
-    // Mock: today's simulated confirmation. Paystack: the server places and prices the order first.
+    const server: { id: string | null } = { id: null };
+    // Mock: today's simulated confirmation. Paystack: the server places and prices the order first,
+    // with the database's ids for the store and its products.
     const result = await payments.pay({
       amount: q.total,
       method: payment,
       simulateMs: 1700,
       onStep: (step) => setStage(stageFor(step)),
-      target: () =>
-        placeServerOrder({
-          vendorId: vendor.id,
-          lines: items.map((l) => ({ productId: l.id, qty: l.qty })),
+      target: async () => {
+        const vendorId = dbVendorId(vendor.id);
+        const lines = items.map((l) => ({ productId: dbProductId(l.id), qty: l.qty }));
+        if (!vendorId || lines.some((l) => !l.productId)) throw new PaymentError('not_available', 'This store isn’t taking orders online yet.');
+        const target = await placeServerOrder({
+          vendorId,
+          lines: lines.map((l) => ({ productId: l.productId!, qty: l.qty })),
           fulfillment,
           dropSpotId: dropSpot,
           schedule: slot,
           payment,
-          runnerChoice: fulfillment === 'delivery' ? runnerChoice : undefined,
-        }),
+          runnerChoice: fulfillment === 'delivery' ? (ordersLive ? 'auto' : runnerChoice) : undefined,
+        });
+        server.id = target.id;
+        return target;
+      },
     });
     if (!result.ok) {
       setStage('idle');
       toast(result.message, result.cancelled ? '↩️' : '⚠️');
+      return;
+    }
+    if (ordersLive && server.id) {
+      // The order exists on the server now: show it as the database has it (number, code, prices).
+      const placed = server.id;
+      const id = await useOrders
+        .getState()
+        .fetchOrder(placed)
+        .catch(() => null);
+      setStage('success');
+      setTimeout(() => {
+        clear(vendor.id);
+        router.replace({ pathname: '/order/[id]', params: { id: id ?? placed, fresh: '1' } });
+      }, 1300);
       return;
     }
     const id = place({
@@ -266,14 +289,17 @@ export default function CheckoutScreen() {
           <Text variant="smallStrong" color="textMuted" style={{ marginTop: 6 }}>
             Your runner
           </Text>
-          <Segmented<RunnerChoice>
-            value={runnerChoice}
-            onChange={setRunnerChoice}
-            options={[
-              { key: 'auto', label: 'Pick for me', sub: 'Best-rated nearby', icon: 'sparkles-outline' },
-              { key: 'choose', label: 'Let me choose', sub: 'See photos & ratings', icon: 'people-outline' },
-            ]}
-          />
+          {/* Live orders: we route the runner for now (choosing from live offers comes with the runner app). */}
+          {!ordersLive && (
+            <Segmented<RunnerChoice>
+              value={runnerChoice}
+              onChange={setRunnerChoice}
+              options={[
+                { key: 'auto', label: 'Pick for me', sub: 'Best-rated nearby', icon: 'sparkles-outline' },
+                { key: 'choose', label: 'Let me choose', sub: 'See photos & ratings', icon: 'people-outline' },
+              ]}
+            />
+          )}
           <InfoRow
             icon="bicycle"
             tone="violet"

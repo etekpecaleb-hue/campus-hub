@@ -1,6 +1,8 @@
-import { BUSINESS_VENDOR_ID } from '@/data/business';
-import { products, shelfById, vendorById, type MenuSection, type Product, type Vendor } from '@/data/vendors';
-import { applyEdits, type StoreEdits } from '@/lib/store-menu';
+import { useMemo } from 'react';
+
+import type { MenuSection, Product, Vendor } from '@/data/vendors';
+import { useBusinessVendorId, useVendors } from '@/hooks/use-catalogue';
+import { marketProducts, menuFor, toProducts, type StoreEdits } from '@/lib/catalogue';
 import { useBusiness } from '@/store/business';
 
 /** The vendor dashboard's edits, one stable selector each so nothing re-renders in a loop. */
@@ -20,20 +22,18 @@ function useStoreEdits(): StoreEdits {
 /** A store's sections as students see them right now, including the signed-in vendor's edits. */
 export function useStoreMenu(vendor: Vendor): MenuSection[] {
   const edits = useStoreEdits();
-  return vendor.id === BUSINESS_VENDOR_ID ? applyEdits(vendor.menu, edits) : vendor.menu;
+  return menuFor(vendor, useBusinessVendorId(), edits);
 }
 
-const toProducts = (vendor: Vendor, menu: MenuSection[]): Product[] =>
-  menu.flatMap((section) => {
-    const { dept, shelf } = shelfById(section.shelf);
-    return section.items.map((item) => ({ item, vendor, section, dept, shelf }));
-  });
-
-/** Everything on sale across the mall, with the signed-in vendor's edits applied. */
+/** Everything on sale across the mall (the catalogue's stores), with the signed-in vendor's edits applied. */
 export function useMarketProducts(): Product[] {
-  const edits = useStoreEdits();
-  const biz = vendorById(BUSINESS_VENDOR_ID)!;
-  return [...products.filter((p) => p.vendor.id !== BUSINESS_VENDOR_ID), ...toProducts(biz, applyEdits(biz.menu, edits))];
+  const { soldOut, prices, oldPrices, stock, photos, sectionShelves, extraSections, extraItems } = useStoreEdits();
+  const vendors = useVendors();
+  const bizId = useBusinessVendorId();
+  return useMemo(
+    () => marketProducts(vendors, bizId, { soldOut, prices, oldPrices, stock, photos, sectionShelves, extraSections, extraItems }),
+    [vendors, bizId, soldOut, prices, oldPrices, stock, photos, sectionShelves, extraSections, extraItems],
+  );
 }
 
 /** One store's products, in the store's own section order. */

@@ -25,9 +25,11 @@ import { Text } from '@/components/ui/text';
 import { placeById, spotById } from '@/data/campus';
 import { isEdible, rankRunners, runnerById, tierOf, type RunnerProfile } from '@/data/runners';
 import { me } from '@/data/user';
-import { vendorById } from '@/data/vendors';
+import type { Vendor } from '@/data/vendors';
+import { useCatalogueReady, useVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { isLive } from '@/lib/backend/config';
+import { isUuid, ordersLive } from '@/lib/catalogue';
 import { clockTime, naira } from '@/lib/format';
 import { walkRoute } from '@/lib/walk';
 import { useCall } from '@/store/calls';
@@ -42,14 +44,12 @@ import { useTheme } from '@/theme/use-theme';
 const RIDE_MS = 14000;
 const RUNNER_TAGS = ['On time', 'Seal intact', 'Polite', 'Careful with food', 'Found me fast'];
 
-const isFood = (order: Order) => {
-  const vendor = vendorById(order.vendorId);
-  return !!vendor && isEdible(vendor.category);
-};
-
 export default function OrderScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
-  const order = useOrders((s) => s.orders.find((o) => o.id === id));
+  // Live orders open by their number or by their database id (a link from a notification).
+  const order = useOrders((s) => s.orders.find((o) => o.id === id || o.dbId === id));
+  const vendor = useVendor(order?.vendorId);
+  const catalogueReady = useCatalogueReady();
   const advance = useOrders((s) => s.advance);
   const assignRunner = useOrders((s) => s.assignRunner);
   const arrive = useOrders((s) => s.arrive);
@@ -66,21 +66,32 @@ export default function OrderScreen() {
   const runnerId = order?.runnerId;
   const choice = order?.runnerChoice ?? 'auto';
   const arrived = !!order?.arrivedAt;
-  const food = order ? isFood(order) : false;
+  const food = !!vendor && isEdible(vendor.category);
   const bestRunner = rankRunners(food, favourites)[0]?.id;
+  /** A live order: the store, the runner and the server move it on, not this screen. */
+  const live = ordersLive && !!order?.dbId;
+
+  // Live: an order opened from a link may not be loaded yet.
+  const [looked, setLooked] = useState(!ordersLive);
+  const missing = !order;
+  useEffect(() => {
+    if (!ordersLive || !missing || !id) return;
+    const orders = useOrders.getState();
+    void (isUuid(id) ? orders.fetchOrder(id) : orders.sync()).catch(() => undefined).finally(() => setLooked(true));
+  }, [id, missing]);
 
   // "Pick for me": the best runner is routed as soon as the vendor accepts.
   useEffect(() => {
-    if (!orderId || !delivery || runnerId || choice !== 'auto' || status === 'placed' || !bestRunner) return;
+    if (live || !orderId || !delivery || runnerId || choice !== 'auto' || status === 'placed' || !bestRunner) return;
     assignRunner(orderId, bestRunner);
     const r = runnerById(bestRunner);
     if (r) toast(`${r.name} is your runner — ${tierOf(r) === 'legend' ? 'a Campus Legend' : `★ ${r.rating.toFixed(1)}`}`, '🛵');
-  }, [orderId, delivery, runnerId, choice, status, bestRunner, assignRunner]);
+  }, [live, orderId, delivery, runnerId, choice, status, bestRunner, assignRunner]);
 
   // Prototype simulation: the vendor and runner "act" on their own. The bag only leaves with a runner,
   // and only the student can finish a delivery (seal scan), so nothing auto-completes at the door.
   useEffect(() => {
-    if (!orderId) return;
+    if (live || !orderId) return;
     if (status === 'placed' || status === 'accepted') {
       const timer = setTimeout(() => advance(orderId), 3500);
       return () => clearTimeout(timer);
@@ -95,9 +106,10 @@ export default function OrderScreen() {
       const timer = setTimeout(() => arrive(orderId), RIDE_MS + 300);
       return () => clearTimeout(timer);
     }
-  }, [status, orderId, delivery, runnerId, arrived, advance, arrive, progress]);
+  }, [live, status, orderId, delivery, runnerId, arrived, advance, arrive, progress]);
 
-  if (!order) {
+  if (!order || !vendor) {
+    if ((!order && !looked) || (order && !catalogueReady)) return <Screen />;
     return (
       <Screen>
         <Header title="Order not found" />
@@ -105,7 +117,6 @@ export default function OrderScreen() {
     );
   }
 
-  const vendor = vendorById(order.vendorId)!;
   const spot = spotById(order.dropSpotId);
   const vendorPlace = placeById(vendor.placeId);
   const otherPlace = placeById(delivery ? (spot?.placeId ?? me.hostelPlaceId) : me.hostelPlaceId);
@@ -113,7 +124,7 @@ export default function OrderScreen() {
   const route = delivery ? walkRoute(vendorPlace.id, otherPlace.id) : walkRoute(otherPlace.id, vendorPlace.id);
   const done = order.status === 'delivered' || order.status === 'collected';
   const refunded = order.status === 'refunded';
-  const runner = runnerById(order.runnerId);
+  const runner = order.liveRunner ?? runnerById(order.runnerId);
 
   const skip = () => {
     if (delivery && order.status === 'preparing' && !runnerId && bestRunner) assignRunner(order.id, bestRunner);
@@ -157,7 +168,7 @@ export default function OrderScreen() {
       <View style={[styles.eta, { backgroundColor: t.surface }]}>
         {!done && !refunded && <PulseDot color={t.success} size={8} />}
         <Text variant="smallStrong">
-          {etaLabel(order)}
+          {etaLabel(order, vendor)}
           {!delivery && order.status === 'ready' ? ` · ${route.minutes} min walk` : ''}
         </Text>
       </View>
@@ -174,6 +185,8 @@ export default function OrderScreen() {
             : `${runner?.name ?? 'Your runner'} scanned the seal at pickup and is bringing it to ${spot?.label}.`
           : order.status === 'ready'
             ? `Head to ${vendor.location} and show your code.`
+            : order.status === 'refunded' && order.issue === 'declined'
+              ? `${vendor.name} couldn’t take this order, so every naira is on its way back to you.`
             : delivery && order.status === 'preparing' && !runner
               ? 'Choose a runner below — the bag leaves as soon as one has it.'
               : STATUS_COPY[order.status].detail}
@@ -182,7 +195,7 @@ export default function OrderScreen() {
   );
 
   const offers =
-    delivery && !runner && choice === 'choose' && (order.status === 'accepted' || order.status === 'preparing') ? (
+    !live && delivery && !runner && choice === 'choose' && (order.status === 'accepted' || order.status === 'preparing') ? (
       <RunnerOffers
         food={food}
         onChoose={(rid, auto) => {
@@ -241,16 +254,16 @@ export default function OrderScreen() {
   );
 
   const action = refunded ? (
-    <RefundCard order={order} />
+    <RefundCard order={order} vendor={vendor} />
   ) : done ? (
-    <RateCard order={order} />
+    <RateCard order={order} vendor={vendor} />
   ) : delivery ? (
     <DoorCard order={order} />
   ) : (
     <CodeCard order={order} />
   );
 
-  const showDemo = !done && !refunded && !(order.status === 'on_the_way' && arrived) && !offers;
+  const showDemo = !live && !done && !refunded && !(order.status === 'on_the_way' && arrived) && !offers;
   const demo = showDemo ? (
     <View style={[styles.demo, { borderColor: t.border }]}>
       <Text variant="caption" color="textMuted">
@@ -335,8 +348,7 @@ export default function OrderScreen() {
   );
 }
 
-function etaLabel(order: Order) {
-  const vendor = vendorById(order.vendorId)!;
+function etaLabel(order: Order, vendor: Vendor) {
   switch (order.status) {
     case 'placed':
       return 'Waiting for vendor…';
@@ -398,8 +410,10 @@ function DoorCard({ order }: { order: Order }) {
   const [scanning, setScanning] = useState(false);
   /** How the student is confirming: they scanned the seal, or their phone can't scan and they'll give the code. */
   const [checking, setChecking] = useState<false | 'scan' | 'code'>(false);
-  const runner = runnerById(order.runnerId);
-  const arrived = !!order.arrivedAt && order.status === 'on_the_way';
+  const runner = order.liveRunner ?? runnerById(order.runnerId);
+  // Live orders: the student scans as soon as the bag is with the runner (arrival isn't tracked yet).
+  const atDoor = !!order.arrivedAt;
+  const arrived = order.status === 'on_the_way' && (atDoor || (ordersLive && !!order.dbId));
 
   if (!arrived) {
     return (
@@ -444,8 +458,11 @@ function DoorCard({ order }: { order: Order }) {
               size="lg"
               full
               icon="lock-open"
-              onPress={() => {
-                confirmDelivery(order.id);
+              onPress={async () => {
+                if (!(await confirmDelivery(order.id))) {
+                  toast('Couldn’t confirm the delivery. Check your connection and try again.', '⚠️');
+                  return;
+                }
                 toast(`Enjoy! ${runner?.name ?? 'Your runner'} and the vendor have been paid`, '🎉');
               }}
             />
@@ -454,8 +471,16 @@ function DoorCard({ order }: { order: Order }) {
               variant="secondary"
               full
               icon="close-circle"
-              onPress={() => {
-                refuseDelivery(order.id);
+              onPress={async () => {
+                if (!(await refuseDelivery(order.id))) {
+                  toast('Couldn’t refuse the delivery. Check your connection and try again.', '⚠️');
+                  return;
+                }
+                if (ordersLive && order.dbId) {
+                  // The server refunded it, paid nobody and filed the report for the safety team.
+                  toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
+                  return;
+                }
                 // The team sees it in the ops console, and the runner can't take jobs until it's reviewed.
                 const { firstName, lastName } = useProfile.getState();
                 useOps.getState().addIncident({
@@ -474,7 +499,9 @@ function DoorCard({ order }: { order: Order }) {
           </View>
         ) : (
           <View style={{ gap: 12 }}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>{runner?.name ?? 'Your runner'} is at your drop spot</Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>
+              {atDoor ? `${runner?.name ?? 'Your runner'} is at your drop spot` : `When ${runner?.name ?? 'your runner'} reaches you`}
+            </Text>
             <View style={{ gap: 6 }}>
               {['Take the bag and look at the seal', 'Scan the seal with your phone', 'Confirm it’s unbroken — that pays the runner'].map((s, i) => (
                 <View key={s} style={styles.inline}>
@@ -514,15 +541,15 @@ function DoorCard({ order }: { order: Order }) {
   );
 }
 
-function RefundCard({ order }: { order: Order }) {
+function RefundCard({ order, vendor }: { order: Order; vendor: Vendor }) {
   const t = useTheme();
-  const vendor = vendorById(order.vendorId)!;
   const openSupport = useChats((s) => s.openSupport);
   const [sealPhoto, setSealPhoto] = useState<string>();
   const [unwell, setUnwell] = useState(false);
 
-  // Refunded by support (late, wrong item, charged twice) — not a broken seal at the door.
-  if (order.issue === 'ops_refund') {
+  // Refunded by support (late, wrong item, charged twice) or declined by the store — not a broken seal at the door.
+  if (order.issue === 'ops_refund' || order.issue === 'declined') {
+    const declined = order.issue === 'declined';
     return (
       <Animated.View entering={FadeInDown.duration(220)}>
         <Card style={{ gap: 12, borderColor: t.success, borderWidth: 1.5 }}>
@@ -531,9 +558,10 @@ function RefundCard({ order }: { order: Order }) {
               <Icon name="return-down-back" size={24} color="success" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="h3">Refunded by Campus Hub support</Text>
+              <Text variant="h3">{declined ? `${vendor.name} couldn’t take this order` : 'Refunded by Campus Hub support'}</Text>
               <Text variant="small" color="textMuted">
-                {naira(order.quote.total)} is on its way back to you — 1 to 3 working days to your bank. {vendor.name} and the runner aren’t paid for this order.
+                {naira(order.quote.total)} is on its way back to you — 1 to 3 working days to your bank.{' '}
+                {declined ? 'Nobody was paid for this order.' : `${vendor.name} and the runner aren’t paid for this order.`}
               </Text>
             </View>
           </View>
@@ -709,11 +737,10 @@ function Stars({ value, onRate, size = 32 }: { value: number; onRate: (n: number
   );
 }
 
-function RateCard({ order }: { order: Order }) {
+function RateCard({ order, vendor }: { order: Order; vendor: Vendor }) {
   const rate = useOrders((s) => s.rate);
   const rateRunner = useOrders((s) => s.rateRunner);
-  const vendor = vendorById(order.vendorId)!;
-  const runner = runnerById(order.runnerId);
+  const runner = order.liveRunner ?? runnerById(order.runnerId);
   const [tags, setTags] = useState<string[]>(order.runnerTags ?? []);
 
   return (

@@ -33,7 +33,8 @@ import { docs } from '@/data/library';
 import { photos } from '@/data/photos';
 import { mySpaces } from '@/data/social';
 import { me } from '@/data/user';
-import { categories, vendors, type Vendor } from '@/data/vendors';
+import { categories, type Vendor } from '@/data/vendors';
+import { useVendors } from '@/hooks/use-catalogue';
 import { useUpcomingEvents } from '@/hooks/use-events';
 import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
@@ -81,6 +82,7 @@ export default function HomeScreen() {
 
 function HomeMobile() {
   const t = useTheme();
+  const vendors = useVendors();
   const active = useActiveOrder();
   const unreadNotifs = useUnreadNotifications();
   const dataSaver = useSettings((s) => s.dataSaver);
@@ -233,6 +235,7 @@ function HomeMobile() {
 
 function HomeDesktop() {
   const t = useTheme();
+  const vendors = useVendors();
   const { isWide } = useLayout();
   const rail = useRail('home');
   const active = useActiveOrder();
@@ -481,6 +484,7 @@ function LivePollTile() {
 /** "Order again" from the student's most recent completed order. */
 function ReorderCard() {
   const t = useTheme();
+  const vendors = useVendors();
   const last = useOrders((s) => s.orders.find((o) => !isActive(o)));
   const add = useCart((s) => s.add);
   const vendor = last ? vendors.find((v) => v.id === last.vendorId) : undefined;
@@ -531,6 +535,7 @@ function ReorderCard() {
 
 function CategoryTile({ id, label, emoji, gradient }: { id: string; label: string; emoji: string; gradient: keyof typeof gradients }) {
   const t = useTheme();
+  const vendors = useVendors();
   const count = vendors.filter((v) => v.category === id).length;
   return (
     <Tap

@@ -10,7 +10,7 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
-import { vendorById } from '@/data/vendors';
+import { useVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { clockTime, naira } from '@/lib/format';
 import { isActive, STATUS_COPY, useOrders, type Order } from '@/store/orders';
@@ -52,8 +52,9 @@ export default function OrdersScreen() {
 
 function OrderCard({ order: o }: { order: Order }) {
   const t = useTheme();
-  const vendor = vendorById(o.vendorId)!;
+  const vendor = useVendor(o.vendorId);
   const live = isActive(o);
+  if (!vendor) return null;
   return (
     <Tap
       hoverLift
@@ -70,7 +71,17 @@ function OrderCard({ order: o }: { order: Order }) {
         </Text>
         <View style={styles.row}>
           <Badge
-            label={live ? STATUS_COPY[o.status].title : o.status === 'refunded' ? 'Refunded · seal broken' : o.fulfillment === 'delivery' ? 'Delivered' : 'Collected'}
+            label={
+              live
+                ? STATUS_COPY[o.status].title
+                : o.status === 'refunded'
+                  ? o.issue === 'declined'
+                    ? 'Refunded · the store declined'
+                    : 'Refunded · seal broken'
+                  : o.fulfillment === 'delivery'
+                    ? 'Delivered'
+                    : 'Collected'
+            }
             tone={live ? 'primary' : o.status === 'refunded' ? 'warning' : 'success'}
           />
           <Text variant="small" color="textFaint">

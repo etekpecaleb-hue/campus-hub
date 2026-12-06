@@ -87,6 +87,8 @@ export type Vendor = {
   opensAt?: string;
   sponsored?: boolean;
   promo?: string;
+  /** The store switched on "busy" (longer waits); live mode only, from the database. */
+  busy?: boolean;
   verified: boolean;
   menu: MenuSection[];
 };

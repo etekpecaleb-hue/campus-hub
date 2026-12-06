@@ -14,19 +14,15 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { COMMISSION_RATE } from '@/data/business';
+import { tierOf } from '@/data/runners';
+import { ordersLive } from '@/lib/catalogue';
 import { toTrusted } from '@/lib/clock';
 import { naira } from '@/lib/format';
+import { sealFor } from '@/lib/seals';
 import { useBusiness, type VendorOrder } from '@/store/business';
 import { runnerProfile as runner, runnerTier } from '@/store/runner';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
-
-/** Prototype: the next numbered seal from the vendor's roll (C3 supplies the tamper-evident stickers). */
-function sealFor(id: string) {
-  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const n = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1_000_003, 7);
-  return `${L[n % 24]}${L[Math.floor(n / 24) % 24]}${L[Math.floor(n / 576) % 24]}-${String(n % 1000).padStart(3, '0')}`;
-}
 
 function ago(now: number, at: number) {
   const m = Math.max(0, Math.round((now - at) / 60_000));
@@ -172,20 +168,30 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
  */
 export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose: () => void }) {
   const t = useTheme();
-  const setStatus = useBusiness((s) => s.setStatus);
+  const collectPickup = useBusiness((s) => s.collectPickup);
   const handToRunner = useBusiness((s) => s.handToRunner);
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
+  const [checking, setChecking] = useState(false);
   const net = naira(order.total * (1 - COMMISSION_RATE));
-  const seal = sealFor(order.id);
-  const first = runner.name.split(' ')[0];
+  const seal = order.seal ?? sealFor(order.id);
+  // Live orders: the runner who accepted the delivery, if one has yet. Prototype: the sample runner.
+  const courier = ordersLive ? order.runner : runner;
+  const first = courier?.name.split(' ')[0] ?? 'The runner';
 
-  const confirm = () => {
-    if (code !== order.code) {
+  const confirm = async () => {
+    if (checking) return;
+    setChecking(true);
+    const result = await collectPickup(order.id, code);
+    setChecking(false);
+    if (result === 'wrong_code') {
       setError(true);
       return;
     }
-    setStatus(order.id, 'completed');
+    if (result === 'failed') {
+      toast('Couldn’t confirm the pickup. Check your connection and try again.', '⚠️');
+      return;
+    }
     toast(`${net} released to your balance`, '💰');
     onClose();
   };
@@ -197,16 +203,25 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
         <Animated.View entering={FadeInUp.duration(220)} style={styles.sheet}>
           <Glass variant="sheet" bare style={StyleSheet.absoluteFill} />
           <Text variant="h2">Hand to runner</Text>
-          <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
-            <RunnerAvatar runner={runner} size={44} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={styles.row}>
-                <Text variant="bodyStrong">{runner.name}</Text>
-                <RunnerBadge tier={runnerTier} />
+          {courier ? (
+            <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
+              <RunnerAvatar runner={courier} size={44} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <View style={styles.row}>
+                  <Text variant="bodyStrong">{courier.name}</Text>
+                  <RunnerBadge tier={ordersLive ? tierOf(courier) : runnerTier} />
+                </View>
+                <RunnerStats runner={courier} />
               </View>
-              <RunnerStats runner={runner} />
             </View>
-          </View>
+          ) : (
+            <View style={[styles.runner, { backgroundColor: t.surfaceAlt }]}>
+              <Icon name="bicycle-outline" size={22} color="textMuted" />
+              <Text color="textMuted" style={{ flex: 1 }}>
+                Waiting for a runner to accept. Seal the bag now so it’s ready when they arrive.
+              </Text>
+            </View>
+          )}
           <View style={[styles.seal, { borderColor: t.border }]}>
             <View style={styles.sticker}>
               <QrCode value={seal} size={72} />
@@ -227,12 +242,18 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
           <View style={styles.row}>
             <Button title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} full />
             <Button
-              title="Sealed & handed over"
+              title={ordersLive ? 'Bag is sealed' : 'Sealed & handed over'}
               variant="brand"
-              icon="bicycle"
+              icon={ordersLive ? 'shield-checkmark' : 'bicycle'}
               style={{ flex: 2 }}
               full
               onPress={() => {
+                if (ordersLive) {
+                  // The runner's scan of this seal is what moves the order on (runner_pickup).
+                  toast(`${order.id} moves to “With runner” when ${first === 'The runner' ? 'the runner' : first} scans seal ${seal}`, '🛵');
+                  onClose();
+                  return;
+                }
                 handToRunner(order.id, (o) => toast(`${o.customer.name.split(' ')[0]} confirmed the seal — ${net} released to your balance`, '💰'));
                 toast(`${order.id} is with ${first} — you’re paid when the student scans the seal`, '🛵');
                 onClose();
@@ -259,7 +280,7 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
             setCode(v.replace(/\D/g, '').slice(0, 4));
             setError(false);
           }}
-          onSubmitEditing={confirm}
+          onSubmitEditing={() => void confirm()}
           keyboardType="number-pad"
           maxLength={4}
           placeholder="• • • •"
@@ -272,15 +293,17 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
             That code doesn’t match. Check the student’s screen again.
           </Text>
         )}
-        <Tap onPress={() => setCode(order.code)} style={styles.hint}>
-          <Icon name="flask-outline" size={14} color="textFaint" />
-          <Text variant="small" color="textFaint">
-            Prototype: the code is {order.code} — tap to fill
-          </Text>
-        </Tap>
+        {!!order.code && (
+          <Tap onPress={() => setCode(order.code)} style={styles.hint}>
+            <Icon name="flask-outline" size={14} color="textFaint" />
+            <Text variant="small" color="textFaint">
+              Prototype: the code is {order.code} — tap to fill
+            </Text>
+          </Tap>
+        )}
         <View style={styles.row}>
           <Button title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} full />
-          <Button title="Confirm & release" variant="brand" icon="lock-open" disabled={code.length < 4} onPress={confirm} style={{ flex: 1.4 }} full />
+          <Button title="Confirm & release" variant="brand" icon="lock-open" disabled={code.length < 4 || checking} onPress={() => void confirm()} style={{ flex: 1.4 }} full />
         </View>
       </Animated.View>
     </Animated.View>

@@ -23,7 +23,8 @@ import { Page, PageHeader } from '@/components/web/page';
 import { officeSpots, spotById } from '@/data/campus';
 import { firstName, people } from '@/data/chat';
 import { myCourses, staffMe, staffName, type Course } from '@/data/staff';
-import { prepLabel, vendorById, vendors } from '@/data/vendors';
+import { prepLabel } from '@/data/vendors';
+import { useVendor, useVendors } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
@@ -141,6 +142,8 @@ function OrderPanel() {
   const setOffice = useStaff((s) => s.setOffice);
   const statusOf = useOpenNow();
   const active = useActiveOrder();
+  const activeVendor = useVendor(active?.vendorId);
+  const vendors = useVendors();
   const spot = spotById(office);
   const open = vendors.filter((v) => (v.category === 'food' || v.category === 'drinks') && statusOf(v).open).slice(0, 4);
 
@@ -179,7 +182,7 @@ function OrderPanel() {
         <Tap onPress={() => router.push({ pathname: '/order/[id]', params: { id: active.id } })} accessibilityRole="button" style={[styles.live, { backgroundColor: t.successSoft }]}>
           <Icon name="bicycle" size={20} color="success" />
           <Text variant="bodyStrong" style={{ flex: 1 }}>
-            Order {active.id} from {vendorById(active.vendorId)?.name} — track it
+            Order {active.id} from {activeVendor?.name} — track it
           </Text>
           <Icon name="chevron-forward" size={18} color="success" />
         </Tap>

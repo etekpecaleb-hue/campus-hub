@@ -1,8 +1,26 @@
 import { create } from 'zustand';
 
+import { toast } from '@/components/ui/toast';
 import { BUSINESS_VENDOR_ID, customers, type AdPlanId } from '@/data/business';
-import { vendorById, type MenuItem, type MenuSection } from '@/data/vendors';
-import { DEFAULT_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/lib/hours';
+import type { RunnerProfile } from '@/data/runners';
+import { vendorById, type MenuItem, type MenuSection, type Vendor } from '@/data/vendors';
+import { isLive } from '@/lib/backend';
+import {
+  CatalogueError,
+  catalogueWriter,
+  dbVendorId,
+  isProductPhotoRef,
+  orderQueries,
+  ordersLive,
+  toDevice,
+  vendorDatabase,
+  vendorOrderFromRow,
+  type CatalogueWriter,
+  type DbOrderStatus,
+} from '@/lib/catalogue';
+import { DEFAULT_HOURS, FALLBACK_HOURS, type DayHours, type DayKey, type WeeklyHours } from '@/lib/hours';
+import { sealFor } from '@/lib/seals';
+import { businessVendorId, findVendor, useCatalogue, writeThrough } from '@/store/catalogue';
 
 /**
  * Pickups: ready → completed when the vendor enters the student's code.
@@ -17,6 +35,7 @@ export type StaffInvite = { id: string; name: string; phone: string; role: Staff
 
 export type VendorOrder = {
   id: string;
+  /** The student's pickup code (prototype only: live, only the student can read it). */
   code: string;
   customer: { name: string; hostel: string };
   lines: { name: string; emoji: string; qty: number; price: number }[];
@@ -26,7 +45,14 @@ export type VendorOrder = {
   note?: string;
   placedAt: number;
   status: VendorOrderStatus;
+  /** Live mode: the order's database id and status, the seal on its bag and the runner taking it. */
+  dbId?: string;
+  dbStatus?: DbOrderStatus;
+  seal?: string;
+  runner?: RunnerProfile;
 };
+
+export type PickupResult = 'done' | 'wrong_code' | 'failed';
 
 const min = (m: number) => Date.now() - m * 60_000;
 const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
@@ -105,8 +131,70 @@ const seed: VendorOrder[] = [
   })),
 ];
 
+// ── Live mode ────────────────────────────────────────────────────────────────────────────────
+// The dashboard edits the catalogue itself: each change shows at once (every screen reads the
+// catalogue store) and is saved under the member's role. A refusal or a failed save reloads the
+// catalogue, which puts the change back, and says so. The edit maps below stay empty, except
+// photos that aren't uploads (a picture only on this device; uploads are saved, see setPhoto).
+
+/** The store this dashboard runs, as the catalogue has it. */
+function myStore(): Vendor | undefined {
+  const id = businessVendorId();
+  return id ? findVendor(id) : undefined;
+}
+
+/** Runs a dashboard change against the live store (nothing until the store has loaded). */
+function liveEdit(change: (writer: CatalogueWriter, store: Vendor) => void) {
+  const store = myStore();
+  if (catalogueWriter && store) change(catalogueWriter, store);
+}
+
+const itemIn = (store: Vendor, itemId: string) => store.menu.flatMap((s) => s.items).find((i) => i.id === itemId);
+
+function patchItem(vendorId: string, itemId: string, change: (item: MenuItem) => MenuItem) {
+  useCatalogue.getState().patchVendor(vendorId, (v) => ({
+    ...v,
+    menu: v.menu.map((s) => (s.items.some((i) => i.id === itemId) ? { ...s, items: s.items.map((i) => (i.id === itemId ? change(i) : i)) } : s)),
+  }));
+}
+
+function save(job: () => Promise<unknown>) {
+  void writeThrough(job).catch((e: unknown) => {
+    const refused = e instanceof CatalogueError && e.code === 'not_allowed';
+    toast(refused ? 'Your role in this store can’t change that. Ask the owner.' : 'Couldn’t save that change. Check your connection.', '⚠️');
+  });
+}
+
+function saveHours(vendorId: string, change: (hours: WeeklyHours) => WeeklyHours) {
+  liveEdit((writer) => {
+    const hours = change(useCatalogue.getState().hours[vendorId] ?? FALLBACK_HOURS);
+    useCatalogue.getState().patchHours(vendorId, hours);
+    save(() => writer.setHours(vendorId, hours));
+  });
+}
+
+/** The database steps that take an order from where it is to what the dashboard asked for. */
+type Step = 'accepted' | 'preparing' | 'ready';
+const PATH: Step[] = ['accepted', 'preparing', 'ready'];
+const RANK: Partial<Record<DbOrderStatus, number>> = { placed: 0, accepted: 1, preparing: 2, ready: 3 };
+const TARGET: Partial<Record<VendorOrderStatus, number>> = { preparing: 2, ready: 3 };
+function stepsTo(from: DbOrderStatus | undefined, to: VendorOrderStatus): (Step | 'cancelled')[] {
+  if (to === 'declined') return from === 'placed' ? ['cancelled'] : [];
+  const at = from ? (RANK[from] ?? PATH.length) : PATH.length;
+  return PATH.slice(at, TARGET[to] ?? 0);
+}
+
+/** The prototype's Eba starts the day sold out; live stores keep sold-out on the product. */
+const sampleSoldOut: Record<string, boolean> = isLive ? {} : { 'ib-eba': true };
+
+/** Bumped by every order change made here, so a load that started before it doesn't undo it. */
+let orderEdits = 0;
+let stepping = 0;
+
 type BusinessState = {
   orders: VendorOrder[];
+  /** Live mode: the store whose orders are loaded (null until the first load). */
+  ordersFor: string | null;
   storeOpen: boolean;
   busy: boolean;
   /**
@@ -129,14 +217,18 @@ type BusinessState = {
   extraItems: { item: MenuItem; section: string }[];
   adPlan: AdPlanId | null;
   boosts: { itemName: string; days: number }[];
-  /** Weekly opening hours shown to students. */
+  /** Weekly opening hours shown to students (prototype; live, they're in the catalogue). */
   hours: WeeklyHours;
   setDay: (day: DayKey, patch: Partial<DayHours>) => void;
   /** Copy one day's hours onto other days. */
   copyDay: (from: DayKey, to: DayKey[]) => void;
   setStatus: (id: string, status: VendorOrderStatus) => void;
-  /** Delivery handed to the runner; in the prototype the student "confirms" a few seconds later. */
+  /** Delivery handed to the runner; in the prototype the student "confirms" a few seconds later. Live, the runner's seal scan does this. */
   handToRunner: (id: string, onDelivered: (order: VendorOrder) => void) => void;
+  /** At the counter: the student's code completes a pickup and releases the money. */
+  collectPickup: (id: string, code: string) => Promise<PickupResult>;
+  /** Live mode: reloads the store's orders from the database. */
+  syncOrders: () => Promise<void>;
   toggleOpen: () => void;
   toggleBusy: () => void;
   toggleSoldOut: (itemId: string) => void;
@@ -151,17 +243,18 @@ type BusinessState = {
   addBoost: (itemName: string, days: number) => void;
   staffInvites: StaffInvite[];
   inviteStaff: (invite: Omit<StaffInvite, 'id'>) => void;
-  /** Simulates a student placing an order (prototype heartbeat). */
+  /** Simulates a student placing an order (prototype heartbeat; nothing in live mode). */
   simulateOrder: () => VendorOrder | null;
-  /** Mirrors an order the student placed in the student app. */
+  /** Mirrors an order the student placed in the student app (while orders aren't live). */
   receive: (order: VendorOrder) => void;
 };
 
 export const useBusiness = create<BusinessState>((set, get) => ({
-  orders: seed,
+  orders: isLive ? [] : seed,
+  ordersFor: null,
   storeOpen: true,
   busy: false,
-  soldOut: { 'ib-eba': true },
+  soldOut: sampleSoldOut,
   prices: {},
   oldPrices: {},
   stock: {},
@@ -172,15 +265,50 @@ export const useBusiness = create<BusinessState>((set, get) => ({
   adPlan: 'boost',
   boosts: [],
   hours: DEFAULT_HOURS[BUSINESS_VENDOR_ID],
-  setDay: (day, patch) => set((s) => ({ hours: { ...s.hours, [day]: { ...s.hours[day], ...patch } } })),
-  copyDay: (from, to) =>
-    set((s) => {
-      const next = { ...s.hours };
-      for (const d of to) next[d] = { ...s.hours[from] };
-      return { hours: next };
-    }),
-  setStatus: (id, status) => set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) })),
+  setDay: (day, patch) => {
+    if (isLive) {
+      const id = businessVendorId();
+      if (id) saveHours(id, (hours) => ({ ...hours, [day]: { ...hours[day], ...patch } }));
+      return;
+    }
+    set((s) => ({ hours: { ...s.hours, [day]: { ...s.hours[day], ...patch } } }));
+  },
+  copyDay: (from, to) => {
+    const copy = (hours: WeeklyHours) => {
+      const next = { ...hours };
+      for (const d of to) next[d] = { ...hours[from] };
+      return next;
+    };
+    if (isLive) {
+      const id = businessVendorId();
+      if (id) saveHours(id, copy);
+      return;
+    }
+    set((s) => ({ hours: copy(s.hours) }));
+  },
+  setStatus: (id, status) => {
+    const before = get().orders.find((o) => o.id === id);
+    orderEdits++;
+    set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) }));
+    if (!ordersLive || !before?.dbId) return;
+    const { dbId, fulfillment } = before;
+    const steps = stepsTo(before.dbStatus, status);
+    if (!steps.length) return;
+    stepping++;
+    void (async () => {
+      const db = await vendorDatabase();
+      // A delivery is sealed when it's ready: the runner and the student scan this number.
+      for (const step of steps) await orderQueries.vendorStep(db, dbId, step, step === 'ready' && fulfillment === 'delivery' ? sealFor(id) : undefined);
+    })()
+      .catch(() => toast(`Couldn’t update ${id}. Check your connection.`, '⚠️'))
+      .finally(() => {
+        stepping--;
+        orderEdits++;
+        void get().syncOrders();
+      });
+  },
   handToRunner: (id, onDelivered) => {
+    if (ordersLive) return;
     get().setStatus(id, 'with_runner');
     setTimeout(() => {
       const order = get().orders.find((o) => o.id === id);
@@ -189,22 +317,132 @@ export const useBusiness = create<BusinessState>((set, get) => ({
       onDelivered(order);
     }, 8000);
   },
-  toggleOpen: () => set((s) => ({ storeOpen: !s.storeOpen })),
-  toggleBusy: () => set((s) => ({ busy: !s.busy })),
-  toggleSoldOut: (itemId) => set((s) => ({ soldOut: { ...s.soldOut, [itemId]: !s.soldOut[itemId] } })),
-  setPrice: (itemId, price) => set((s) => ({ prices: { ...s.prices, [itemId]: price } })),
-  setOldPrice: (itemId, price) => set((s) => ({ oldPrices: { ...s.oldPrices, [itemId]: price } })),
-  setStock: (itemId, units) => set((s) => ({ stock: { ...s.stock, [itemId]: Math.max(0, units) } })),
-  setPhoto: (itemId, photo) => set((s) => ({ photos: { ...s.photos, [itemId]: photo } })),
-  moveSection: (title, shelf) => set((s) => ({ sectionShelves: { ...s.sectionShelves, [title]: shelf } })),
-  addSection: (title, shelf) => set((s) => ({ extraSections: [...s.extraSections, { title, shelf, items: [] }] })),
-  addItem: (item, section) => set((s) => ({ extraItems: [...s.extraItems, { item, section }] })),
+  collectPickup: async (id, code) => {
+    const order = get().orders.find((o) => o.id === id);
+    if (!order) return 'failed';
+    if (!ordersLive || !order.dbId) {
+      if (code !== order.code) return 'wrong_code';
+      get().setStatus(id, 'completed');
+      return 'done';
+    }
+    try {
+      await orderQueries.collectPickup(await vendorDatabase(), order.dbId, code);
+    } catch (e) {
+      return e instanceof Error && e.message.startsWith('wrong_code') ? 'wrong_code' : 'failed';
+    }
+    orderEdits++;
+    set((s) => ({ orders: s.orders.map((o): VendorOrder => (o.id === id ? { ...o, status: 'completed', dbStatus: 'collected' } : o)) }));
+    void get().syncOrders();
+    return 'done';
+  },
+  syncOrders: async () => {
+    const appId = ordersLive ? businessVendorId() : null;
+    const storeId = appId ? dbVendorId(appId) : null;
+    if (!storeId) return;
+    const startedAt = orderEdits;
+    const rows = await orderQueries.vendorOrders(await vendorDatabase(), storeId);
+    // A change made here while loading: its own reload follows, so don't undo it with this one.
+    if (startedAt !== orderEdits || stepping > 0) return;
+    const orders = rows.map((r) => vendorOrderFromRow(r, toDevice)).filter((o): o is VendorOrder => o !== null);
+    set({ orders, ordersFor: storeId });
+  },
+  toggleOpen: () => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        const isOpen = !store.isOpen;
+        useCatalogue.getState().patchVendor(store.id, (v) => ({ ...v, isOpen }));
+        save(() => writer.updateStore(store.id, { isOpen }));
+      });
+    set((s) => ({ storeOpen: !s.storeOpen }));
+  },
+  toggleBusy: () => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        const busy = !store.busy;
+        useCatalogue.getState().patchVendor(store.id, (v) => ({ ...v, busy }));
+        save(() => writer.updateStore(store.id, { busy }));
+      });
+    set((s) => ({ busy: !s.busy }));
+  },
+  toggleSoldOut: (itemId) => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        const item = itemIn(store, itemId);
+        if (!item) return;
+        const soldOut = !item.soldOut;
+        patchItem(store.id, itemId, (i) => ({ ...i, soldOut }));
+        save(() => writer.updateProduct(itemId, { soldOut }));
+      });
+    set((s) => ({ soldOut: { ...s.soldOut, [itemId]: !s.soldOut[itemId] } }));
+  },
+  setPrice: (itemId, price) => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        patchItem(store.id, itemId, (i) => ({ ...i, price }));
+        save(() => writer.updateProduct(itemId, { price }));
+      });
+    set((s) => ({ prices: { ...s.prices, [itemId]: price } }));
+  },
+  setOldPrice: (itemId, price) => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        patchItem(store.id, itemId, (i) => ({ ...i, oldPrice: price ?? undefined }));
+        save(() => writer.updateProduct(itemId, { oldPrice: price }));
+      });
+    set((s) => ({ oldPrices: { ...s.oldPrices, [itemId]: price } }));
+  },
+  setStock: (itemId, units) => {
+    const stock = Math.max(0, units);
+    if (isLive)
+      // The database marks an item sold out when orders use up its stock, so restocking puts it back on sale.
+      return liveEdit((writer, store) => {
+        patchItem(store.id, itemId, (i) => ({ ...i, stock, soldOut: stock === 0 }));
+        save(() => writer.updateProduct(itemId, { stock, soldOut: stock === 0 }));
+      });
+    set((s) => ({ stock: { ...s.stock, [itemId]: stock } }));
+  },
+  setPhoto: (itemId, photo) => {
+    // Live: an uploaded photo (the reference media.upload returns) is saved with the product, in
+    // front of its other uploads. Any other picture stays on this device, as in the prototype.
+    if (isLive && isProductPhotoRef(photo))
+      return liveEdit((writer, store) => {
+        const photos = [photo, ...(itemIn(store, itemId)?.photos ?? []).filter((p) => p !== photo && isProductPhotoRef(p))];
+        patchItem(store.id, itemId, (i) => ({ ...i, photos }));
+        save(() => writer.updateProduct(itemId, { photos }));
+      });
+    set((s) => ({ photos: { ...s.photos, [itemId]: photo } }));
+  },
+  moveSection: (title, shelf) => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        useCatalogue.getState().patchVendor(store.id, (v) => ({ ...v, menu: v.menu.map((s) => (s.title === title ? { ...s, shelf } : s)) }));
+        save(() => writer.moveSection(store.id, title, shelf));
+      });
+    set((s) => ({ sectionShelves: { ...s.sectionShelves, [title]: shelf } }));
+  },
+  addSection: (title, shelf) => {
+    if (isLive)
+      return liveEdit((writer, store) => {
+        useCatalogue.getState().patchVendor(store.id, (v) => ({ ...v, menu: [...v.menu, { title, shelf, items: [] }] }));
+        save(() => writer.addSection(store.id, title, shelf));
+      });
+    set((s) => ({ extraSections: [...s.extraSections, { title, shelf, items: [] }] }));
+  },
+  addItem: (item, section) => {
+    if (isLive)
+      // Shows under a temporary id until the reload brings the database's.
+      return liveEdit((writer, store) => {
+        useCatalogue.getState().patchVendor(store.id, (v) => ({ ...v, menu: v.menu.map((s) => (s.title === section ? { ...s, items: [...s.items, item] } : s)) }));
+        save(() => writer.addProduct(store.id, section, item));
+      });
+    set((s) => ({ extraItems: [...s.extraItems, { item, section }] }));
+  },
   setAdPlan: (adPlan) => set({ adPlan }),
   addBoost: (itemName, days) => set((s) => ({ boosts: [...s.boosts, { itemName, days }] })),
   staffInvites: [],
   inviteStaff: (invite) => set((s) => ({ staffInvites: [...s.staffInvites, { ...invite, id: `inv-${s.staffInvites.length + 1}` }] })),
   simulateOrder: () => {
-    if (!get().storeOpen) return null;
+    if (isLive || !get().storeOpen) return null;
     const vendor = vendorById(BUSINESS_VENDOR_ID)!;
     const soldOut = get().soldOut;
     const items = vendor.menu.flatMap((sec) => sec.items).filter((i) => !i.soldOut && !soldOut[i.id]);

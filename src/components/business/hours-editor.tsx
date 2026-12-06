@@ -10,6 +10,7 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
+import { useMyStoreHours, useMyStoreSwitches } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
 import { zonedDate } from '@/lib/clock';
 import { ALL_DAYS, dayLabel, fmtTime, isOvernight, openStatus, TIME_OPTIONS, todayKey, WEEK, WEEKDAYS, type DayKey } from '@/lib/hours';
@@ -25,8 +26,8 @@ type Picking = { day: DayKey; field: 'from' | 'to' } | null;
  */
 export function HoursEditor({ collapsible }: { collapsible?: boolean }) {
   const t = useTheme();
-  const hours = useBusiness((s) => s.hours);
-  const accepting = useBusiness((s) => s.storeOpen);
+  const hours = useMyStoreHours();
+  const { open: accepting } = useMyStoreSwitches();
   const setDay = useBusiness((s) => s.setDay);
   const copyDay = useBusiness((s) => s.copyDay);
   const now = useNow(60_000);

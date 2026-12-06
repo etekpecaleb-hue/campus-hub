@@ -16,8 +16,8 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import { BUSINESS_VENDOR_ID } from '@/data/business';
-import { categories, CONDITION_LABEL, isSoldOut, shelfById, vendorById, type CategoryId, type Condition, type MenuItem, type MenuSection } from '@/data/vendors';
+import { categories, CONDITION_LABEL, isSoldOut, shelfById, type CategoryId, type Condition, type MenuItem, type MenuSection } from '@/data/vendors';
+import { useBusinessVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useStoreMenu } from '@/hooks/use-store-menu';
 import { naira } from '@/lib/format';
@@ -40,7 +40,7 @@ const shelfLabel = (id: string) => {
  */
 export default function BusinessMenu() {
   const { isDesktop } = useLayout();
-  const vendor = vendorById(BUSINESS_VENDOR_ID)!;
+  const vendor = useBusinessVendor()!;
   const menu = useStoreMenu(vendor);
   const [adding, setAdding] = useState<'product' | 'shelf' | null>(null);
 
@@ -201,7 +201,7 @@ function useProductPhoto() {
 
 function ItemRow({ item }: { item: MenuItem }) {
   const t = useTheme();
-  const vendor = vendorById(BUSINESS_VENDOR_ID)!;
+  const vendor = useBusinessVendor()!;
   const toggleSoldOut = useBusiness((s) => s.toggleSoldOut);
   const setPrice = useBusiness((s) => s.setPrice);
   const setOldPrice = useBusiness((s) => s.setOldPrice);
@@ -390,7 +390,7 @@ function AddShelfForm({ onDone }: { onDone: () => void }) {
 
 function AddProductForm({ sections, onDone }: { sections: MenuSection[]; onDone: () => void }) {
   const t = useTheme();
-  const vendor = vendorById(BUSINESS_VENDOR_ID)!;
+  const vendor = useBusinessVendor()!;
   const addItem = useBusiness((s) => s.addItem);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');

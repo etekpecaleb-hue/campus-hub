@@ -12,7 +12,8 @@ import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
-import { eventById } from '@/data/events';
+import type { CampusEvent } from '@/data/events';
+import { useCatalogueEvents } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
 import { zonedDate } from '@/lib/clock';
@@ -24,10 +25,11 @@ import { useTheme } from '@/theme/use-theme';
 export default function TicketsScreen() {
   const { isDesktop } = useLayout();
   const tickets = useEvents((s) => s.tickets);
+  const events = useCatalogueEvents();
   const now = zonedDate(useNow(60_000));
   const rows = tickets
     .map((ticket) => {
-      const event = eventById(ticket.eventId);
+      const event = events.find((e) => e.id === ticket.eventId);
       return event ? { ticket, event, timing: eventTiming(event, now) } : undefined;
     })
     .filter((r) => r !== undefined)
@@ -78,7 +80,7 @@ export default function TicketsScreen() {
   );
 }
 
-function TicketRow({ ticket, event, timing }: { ticket: Ticket; event: NonNullable<ReturnType<typeof eventById>>; timing: ReturnType<typeof eventTiming> }) {
+function TicketRow({ ticket, event, timing }: { ticket: Ticket; event: CampusEvent; timing: ReturnType<typeof eventTiming> }) {
   const t = useTheme();
   const tier = event.tiers.find((x) => x.id === ticket.tierId);
   return (
