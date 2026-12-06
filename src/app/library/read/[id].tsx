@@ -1,14 +1,18 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { BookCover } from '@/components/library/book-cover';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Header, Screen } from '@/components/ui/layout';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
-import { docById, readerPages } from '@/data/library';
+import { readerPages } from '@/data/library';
 import { useLayout } from '@/hooks/use-layout';
+import { openLiveDoc, useLibraryDoc, useLibrarySync, useSetProgress } from '@/hooks/use-library';
+import { isLiveDoc, type LiveDoc } from '@/lib/library';
 import { useLibrary } from '@/store/library';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -18,25 +22,30 @@ const SIZES = [14, 16, 18];
 /** Distraction-free reader: paper pages, adjustable text size, progress saved as you scroll. */
 export default function ReaderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const doc = docById(id);
+  useLibrarySync();
+  const { doc, ready } = useLibraryDoc(id);
   const t = useTheme();
   const { isDesktop } = useLayout();
   const offline = useLibrary((s) => !!s.downloaded[id]);
   const setProgress = useLibrary((s) => s.setProgress);
+  const saveProgress = useSetProgress();
   const [size, setSize] = useState(1);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
-    if (doc) setProgress(doc.id, 0.05);
+    // Live files open outside the app, so their progress starts when you open one.
+    if (doc && !isLiveDoc(doc)) setProgress(doc.id, 0.05);
   }, [doc, setProgress]);
 
   if (!doc) {
     return (
       <Screen>
-        <Header title="Not found" />
+        <Header title={ready ? 'Not found' : 'Loading…'} />
       </Screen>
     );
   }
+
+  if (isLiveDoc(doc)) return <LiveReader doc={doc} offline={offline} onOpen={() => saveProgress(doc.id, 0.05)} />;
 
   const pages = readerPages(doc);
   const fontSize = SIZES[size];
@@ -87,7 +96,49 @@ export default function ReaderScreen() {
   );
 }
 
+/** Live: the file opens in the phone's viewer (its saved copy) or the browser; this page says how. */
+function LiveReader({ doc, offline, onOpen }: { doc: LiveDoc; offline: boolean; onOpen: () => void }) {
+  const t = useTheme();
+  const [opening, setOpening] = useState(false);
+  const open = async () => {
+    onOpen();
+    setOpening(true);
+    try {
+      await openLiveDoc(doc);
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <Screen>
+      <Header title={doc.title} subtitle={`${doc.type} · ${doc.course}`} right={offline ? <Badge label="Offline" tone="success" icon="cloud-done" /> : undefined} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={FadeInDown.duration(220)} style={[styles.live, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <BookCover doc={doc} width={150} />
+          <Text variant="h3" center>
+            {doc.title}
+          </Text>
+          <Text variant="small" color="textMuted" center>
+            {offline
+              ? 'Saved on this phone — it opens with no data.'
+              : Platform.OS === 'web'
+                ? 'Opens in a new tab.'
+                : 'Opens in your browser. Download it on the document page to read it without data.'}
+          </Text>
+          <Button title="Open the file" icon="book" variant="brand" loading={opening} onPress={open} />
+          {doc.pages > 0 && (
+            <Text variant="small" color="textFaint" center>
+              {doc.pages} pages{doc.sizeMB > 0 ? ` · ${doc.sizeMB} MB` : ''}
+            </Text>
+          )}
+        </Animated.View>
+      </ScrollView>
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
+  live: { width: '100%', maxWidth: 480, alignItems: 'center', gap: 12, padding: 24, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   aa: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   paper: {

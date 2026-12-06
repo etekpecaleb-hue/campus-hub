@@ -7,19 +7,25 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { ChatPicker } from '@/components/chat/chat-picker';
 import { BookCover } from '@/components/library/book-cover';
 import { BookTile } from '@/components/library/book-tile';
-import { Badge } from '@/components/ui/badge';
+import { ReportSheet } from '@/components/library/report-sheet';
+import { StudyHelp } from '@/components/library/study-help';
+import { Badge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { Header, Screen } from '@/components/ui/layout';
 import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Page } from '@/components/web/page';
-import { docById, docs, readerPages } from '@/data/library';
+import { readerPages, type LibraryDoc } from '@/data/library';
+import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
+import { useDownload, useLibraryDoc, useLibrarySync, useShelf, useToggleSave } from '@/hooks/use-library';
+import { isLive } from '@/lib/backend/config';
 import { compact } from '@/lib/format';
+import { isLiveDoc } from '@/lib/library';
 import { useChats } from '@/store/chats';
 import { useLibrary } from '@/store/library';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -27,28 +33,38 @@ import { useTheme } from '@/theme/use-theme';
 
 export default function DocScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const doc = docById(id);
+  useLibrarySync();
+  // Mock: the prototype's sample. Live: from the shelf, or loaded by id (a link, a chat, an alert).
+  const { doc, ready } = useLibraryDoc(id);
   const t = useTheme();
   const { isDesktop } = useLayout();
   const downloaded = useLibrary((s) => !!s.downloaded[id]);
   const saved = useLibrary((s) => !!s.saved[id]);
   const download = useLibrary((s) => s.download);
-  const toggleSave = useLibrary((s) => s.toggleSave);
+  const toggleSave = useToggleSave();
+  const shelf = useShelf();
+  const live = useDownload();
+  // The prototype shows the study assistant to everyone; live mode follows HQ's switch for the campus.
+  const aiStudy = useFeature('aiStudy');
   const send = useChats((s) => s.send);
   const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   if (!doc) {
     return (
       <Screen>
-        <Header title="Not found" />
+        <Header title={ready ? 'Not found' : 'Loading…'} />
       </Screen>
     );
   }
 
-  const related = docs.filter((d) => d.id !== doc.id && (d.course === doc.course || d.department === doc.department)).slice(0, 6);
-  const pages = readerPages(doc);
+  const liveDoc = isLiveDoc(doc) ? doc : null;
+  const related = shelf.filter((d) => d.id !== doc.id && (d.course === doc.course || (!!doc.department && d.department === doc.department))).slice(0, 6);
+  const pages = liveDoc ? [] : readerPages(doc);
+  const mark = statusMark(doc);
 
   const onDownload = () => {
+    if (liveDoc) return void live.download(liveDoc);
     if (downloaded) return toast('Already on your phone — read it anytime, no data needed', '✅');
     download(doc.id);
     toast(`Downloaded ${doc.sizeMB} MB — available offline`, '📥');
@@ -59,24 +75,38 @@ export default function DocScreen() {
       <View style={[styles.inline, { flexWrap: 'wrap' }]}>
         <Badge label={doc.type} tone="primary" icon="document-text" />
         <Badge label={doc.level} tone="neutral" />
-        {doc.verified ? <Badge label="Verified" tone="trust" icon="shield-checkmark" /> : <Badge label="Awaiting review" tone="warning" icon="time" />}
+        <Badge label={mark.label} tone={mark.tone} icon={mark.icon} />
       </View>
       <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 34 : 26, lineHeight: isDesktop ? 38 : 30, color: t.text }}>{doc.title}</Text>
-      <Text color="textMuted">
-        {doc.course} · {doc.courseTitle} · {doc.department}
-      </Text>
+      <Text color="textMuted">{[doc.course, doc.courseTitle, doc.department].filter(Boolean).join(' · ')}</Text>
       <View style={styles.stats}>
-        <Stat label="Rating" value={`★ ${doc.rating}`} />
+        {/* Live documents have no ratings yet, and older uploads may not know their pages or size. */}
+        {doc.rating > 0 && <Stat label="Rating" value={`★ ${doc.rating}`} />}
         <Stat label="Downloads" value={compact(doc.downloads)} />
-        <Stat label="Pages" value={`${doc.pages}`} />
-        <Stat label="Size" value={`${doc.sizeMB} MB`} />
+        {doc.pages > 0 && <Stat label="Pages" value={`${doc.pages}`} />}
+        {doc.sizeMB > 0 && <Stat label="Size" value={`${doc.sizeMB} MB`} />}
       </View>
+      {liveDoc && liveDoc.status !== 'live' && (
+        <View style={[styles.uploader, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <Icon name="information-circle-outline" size={18} color="textMuted" />
+          <Text variant="small" style={{ flex: 1 }}>
+            {liveDoc.status === 'review'
+              ? 'Only you and the reviewers can see this until a lecturer or class rep approves it.'
+              : liveDoc.reviewNote
+                ? `${liveDoc.status === 'removed' ? 'Taken down' : 'Not approved'}: “${liveDoc.reviewNote}”`
+                : liveDoc.status === 'removed'
+                  ? 'This file was taken down and students can’t see it.'
+                  : 'This file wasn’t approved. You can upload a cleaner copy.'}
+          </Text>
+        </View>
+      )}
       <View style={[styles.inline, { gap: 10, flexWrap: 'wrap' }]}>
         <Button title="Read now" icon="book" variant="brand" onPress={() => router.push(`/library/read/${doc.id}`)} />
         <Button
-          title={downloaded ? 'Downloaded ✓' : `Download · ${doc.sizeMB} MB`}
+          title={downloaded ? 'Downloaded ✓' : doc.sizeMB > 0 ? `Download · ${doc.sizeMB} MB` : 'Download'}
           icon={downloaded ? 'cloud-done' : 'cloud-download-outline'}
           variant={downloaded ? 'secondary' : 'inverse'}
+          loading={live.busy}
           onPress={onDownload}
         />
         <Button title="Send to a chat" icon="paper-plane-outline" variant="secondary" onPress={() => setSharing(true)} />
@@ -93,9 +123,17 @@ export default function DocScreen() {
       <View style={[styles.uploader, { backgroundColor: t.surface, borderColor: t.border }]}>
         <Icon name={doc.uploader.role === 'Lecturer' ? 'school' : doc.uploader.role === 'Library' ? 'library' : 'person'} size={18} color="primary" />
         <Text variant="small" style={{ flex: 1 }}>
-          Uploaded by <Text variant="smallStrong">{doc.uploader.name}</Text> ({doc.uploader.role}) · {doc.session}
+          Uploaded by <Text variant="smallStrong">{doc.uploader.name}</Text> ({doc.uploader.role}){doc.session ? ` · ${doc.session}` : ''}
         </Text>
       </View>
+      {liveDoc?.status === 'live' && (
+        <Tap onPress={() => setReporting(true)} hitSlop={8} accessibilityRole="button" style={[styles.inline, { alignSelf: 'flex-start' }]}>
+          <Icon name="flag-outline" size={14} color="textMuted" />
+          <Text variant="small" color="textMuted">
+            Report this file
+          </Text>
+        </Tap>
+      )}
     </View>
   );
 
@@ -111,8 +149,8 @@ export default function DocScreen() {
       <View style={[styles.cols, !isDesktop && { flexDirection: 'column' }]}>
         <View style={{ flex: 1.3, gap: 14 }}>
           <Text variant="h2">About this {doc.type === 'Past questions' ? 'pack' : 'document'}</Text>
-          <Text color="textMuted">{doc.summary}</Text>
-          <Text variant="h3">Inside</Text>
+          <Text color="textMuted">{doc.summary || describe(doc)}</Text>
+          {doc.contents.length > 0 && <Text variant="h3">Inside</Text>}
           {doc.contents.map((c, i) => (
             <View key={c} style={styles.inline}>
               <View style={[styles.num, { backgroundColor: t.primarySoft }]}>
@@ -123,26 +161,31 @@ export default function DocScreen() {
               <Text variant="bodyStrong">{c}</Text>
             </View>
           ))}
-          <Text variant="h3" style={{ marginTop: 6 }}>
-            Preview
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-            {pages.map((p, i) => (
-              <Tap key={i} hoverLift scaleTo={0.98} onPress={() => router.push(`/library/read/${doc.id}`)} style={styles.page}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 9, color: '#6E6672' }} numberOfLines={2}>
-                  {p.heading}
-                </Text>
-                {p.lines.slice(0, 9).map((line, j) => (
-                  <Text key={j} numberOfLines={2} style={{ fontFamily: fonts.medium, fontSize: 8, lineHeight: 11, color: '#3A3340' }}>
-                    {line || ' '}
+          {pages.length > 0 && (
+            <Text variant="h3" style={{ marginTop: 6 }}>
+              Preview
+            </Text>
+          )}
+          {/* The prototype's sample pages; live files open in the reader instead. */}
+          {pages.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              {pages.map((p, i) => (
+                <Tap key={i} hoverLift scaleTo={0.98} onPress={() => router.push(`/library/read/${doc.id}`)} style={styles.page}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 9, color: '#6E6672' }} numberOfLines={2}>
+                    {p.heading}
                   </Text>
-                ))}
-              </Tap>
-            ))}
-          </ScrollView>
+                  {p.lines.slice(0, 9).map((line, j) => (
+                    <Text key={j} numberOfLines={2} style={{ fontFamily: fonts.medium, fontSize: 8, lineHeight: 11, color: '#3A3340' }}>
+                      {line || ' '}
+                    </Text>
+                  ))}
+                </Tap>
+              ))}
+            </ScrollView>
+          )}
         </View>
         <View style={{ flex: 1, gap: 14 }}>
-          <StudyAssistant title={doc.title} />
+          {!isLive ? <StudyAssistant title={doc.title} /> : liveDoc?.status === 'live' && aiStudy ? <StudyHelp docId={doc.id} title={doc.title} /> : null}
         </View>
       </View>
 
@@ -158,6 +201,8 @@ export default function DocScreen() {
       )}
     </>
   );
+
+  const report = reporting ? <ReportSheet docId={doc.id} onClose={() => setReporting(false)} /> : null;
 
   const picker = sharing ? (
     <ChatPicker
@@ -186,6 +231,7 @@ export default function DocScreen() {
           {body}
         </Page>
         {picker}
+        {report}
       </View>
     );
   }
@@ -196,8 +242,25 @@ export default function DocScreen() {
         {body}
       </ScrollView>
       {picker}
+      {report}
     </Screen>
   );
+}
+
+/** The review badge: the prototype's Verified / Awaiting review, plus live documents' other states. */
+function statusMark(doc: LibraryDoc): { label: string; tone: Tone; icon: IconName } {
+  const status = isLiveDoc(doc) ? doc.status : doc.verified ? 'live' : 'review';
+  if (status === 'review') return { label: 'Awaiting review', tone: 'warning', icon: 'time' };
+  if (status === 'declined') return { label: 'Not approved', tone: 'danger', icon: 'close-circle-outline' };
+  if (status === 'removed') return { label: 'Taken down', tone: 'neutral', icon: 'flag-outline' };
+  // Approved by staff (or the library team) is Verified; by a student rep, checked.
+  return doc.verified ? { label: 'Verified', tone: 'trust', icon: 'shield-checkmark' } : { label: 'Checked by a class rep', tone: 'success', icon: 'checkmark-circle' };
+}
+
+/** Live uploads often have no summary: say what it is instead. */
+function describe(doc: LibraryDoc) {
+  const course = [doc.course, doc.courseTitle].filter(Boolean).join(' ');
+  return `${doc.type} for ${course}${doc.level ? ` (${doc.level})` : ''}${doc.pages ? `, ${doc.pages} pages` : ''}.`;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

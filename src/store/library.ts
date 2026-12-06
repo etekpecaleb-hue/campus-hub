@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 
-import type { DocType } from '@/data/library';
+import { docs as sampleDocs, type DocType, type LibraryDoc } from '@/data/library';
+import { isLive } from '@/lib/backend/config';
+import type { DocStatus, LibraryCourse } from '@/lib/library/types';
 
 /** Something you shared — a file or scanned pages — waiting for your class rep or department to check it. */
 export type Upload = {
@@ -13,10 +15,24 @@ export type Upload = {
   source: 'file' | 'scan';
   pages?: number;
   sizeMB?: number;
-  status: 'review' | 'live';
+  /** The prototype only has 'review' and 'live'; live uploads can also be declined or taken down. */
+  status: DocStatus;
+  /** Live: the reviewer's note when it wasn't approved. */
+  note?: string | null;
 };
 
 type LibraryState = {
+  /**
+   * Documents to browse. Mock: the prototype's samples. Live: the campus shelf, plus any document
+   * opened by link (hooks/use-library loads them; screens never fetch on their own).
+   */
+  docs: LibraryDoc[];
+  /** Live: false until the shelf first loads (or fails). Always true in mock mode. */
+  ready: boolean;
+  /** Live: courses with documents on your campus. */
+  courses: LibraryCourse[];
+  /** Live: documents asked for by id that aren't available (taken down, or not on your campus). */
+  missing: Record<string, true>;
   downloaded: Record<string, boolean>;
   saved: Record<string, boolean>;
   /** Reading progress 0–1 per document. */
@@ -36,11 +52,22 @@ type LibraryState = {
 
 let seq = 0;
 
+/** The prototype's starting point. Live mode starts empty and fills from the server. */
+const start: Pick<LibraryState, 'docs' | 'ready' | 'downloaded' | 'saved' | 'progress' | 'downloadsThisMonth'> = isLive
+  ? { docs: [], ready: false, downloaded: {}, saved: {}, progress: {}, downloadsThisMonth: 0 }
+  : {
+      docs: sampleDocs,
+      ready: true,
+      downloaded: { 'csc305-notes': true, 'gst301-text': true },
+      saved: { 'csc301-notes': true },
+      progress: { 'csc301-notes': 0.42, 'gst301-text': 0.12, 'csc305-notes': 0.68 },
+      downloadsThisMonth: 2,
+    };
+
 export const useLibrary = create<LibraryState>((set, get) => ({
-  downloaded: { 'csc305-notes': true, 'gst301-text': true },
-  saved: { 'csc301-notes': true },
-  progress: { 'csc301-notes': 0.42, 'gst301-text': 0.12, 'csc305-notes': 0.68 },
-  downloadsThisMonth: 2,
+  ...start,
+  courses: [],
+  missing: {},
   download: (docId) => {
     const { downloaded, downloadsThisMonth } = get();
     if (downloaded[docId]) return true;

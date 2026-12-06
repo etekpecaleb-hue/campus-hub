@@ -1,5 +1,5 @@
 // The web keeps no offline library: a download there saves a copy through the browser instead
-// (see useOfflineDownload). Phones use offline-files.native.ts.
+// (useDownload in hooks/use-library). Phones use offline-files.native.ts.
 import type { OfflineFiles, OfflineIndexStore } from './offline';
 import { LibraryError } from './types';
 

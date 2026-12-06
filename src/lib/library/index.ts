@@ -18,9 +18,9 @@ import { useSession } from '@/store/session';
 import { createLibraryApi } from './api';
 import { libraryToken } from './auth';
 import { createMockLibrary } from './mock';
-import { createOfflineManager } from './offline';
+import { createOfflineManager, type OfflineFiles, type OfflineIndexStore } from './offline';
 import { offlineFiles, offlineIndex } from './offline-files';
-import type { LibraryService } from './types';
+import { LibraryError, type LibraryService } from './types';
 
 export { setLibraryAuth } from './auth';
 export { coverFor, courseCode, megabytes } from './map';
@@ -39,10 +39,20 @@ function owner(): string | null {
   return s.accounts[s.as]?.userId ?? null;
 }
 
+/** Mock builds touch no files: the prototype's store keeps their downloads. */
+const NO_FILES: OfflineFiles = {
+  supported: false,
+  save: () => Promise.reject(new LibraryError('download_failed')),
+  remove: async () => {},
+  exists: () => false,
+  freeBytes: () => null,
+};
+const NO_INDEX: OfflineIndexStore = { read: () => null, write: () => {} };
+
 /** Offline copies on phones (live mode). On the web and in mock mode `supported` is false. */
 export const offline = createOfflineManager({
-  files: isLive ? offlineFiles : { ...offlineFiles, supported: false },
-  index: offlineIndex,
+  files: isLive ? offlineFiles : NO_FILES,
+  index: isLive ? offlineIndex : NO_INDEX,
   link: (doc) => media.link(`library/${doc.filePath}`),
   owner,
   record: (id) => library.recordDownload(id, true),

@@ -27,9 +27,11 @@ export function BookTile({ doc, width = 140 }: { doc: LibraryDoc; width?: number
         {doc.title}
       </Text>
       <View style={styles.meta}>
-        <Icon name="star" size={11} tint={t.warning} />
+        {/* Live documents have no ratings yet (0): show downloads alone. */}
+        {doc.rating > 0 && <Icon name="star" size={11} tint={t.warning} />}
         <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-          {doc.rating} · {compact(doc.downloads)} downloads
+          {doc.rating > 0 ? `${doc.rating} · ` : ''}
+          {compact(doc.downloads)} downloads
         </Text>
       </View>
     </Tap>

@@ -1,8 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BookCover } from '@/components/library/book-cover';
@@ -22,9 +22,12 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Grid } from '@/components/web/grid';
 import { Page } from '@/components/web/page';
-import { DOC_TYPES, docs, myCourses, upcomingExams, type DocType } from '@/data/library';
+import { DOC_TYPES, myCourses, upcomingExams, type DocType, type LibraryDoc } from '@/data/library';
 import { useLayout } from '@/hooks/use-layout';
+import { useLibrarySearch, useLibrarySync, useShelf } from '@/hooks/use-library';
+import { isLive } from '@/lib/backend/config';
 import { compact } from '@/lib/format';
+import { isLiveDoc, type DocStatus } from '@/lib/library';
 import { fromDocument, media, type LocalFile } from '@/lib/media';
 import { useLibrary } from '@/store/library';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -38,29 +41,29 @@ export default function LibraryScreen() {
   const [course, setCourse] = useState<string | null>(null);
   const progress = useLibrary((s) => s.progress);
   const downloaded = useLibrary((s) => s.downloaded);
+  const liveCourses = useLibrary((s) => s.courses);
+  const ready = useLibrary((s) => s.ready);
   const [downloadsOpen, setDownloadsOpen] = useState(false);
   const filtering = !!query.trim() || type !== 'All' || !!course;
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return docs.filter(
-      (d) =>
-        (type === 'All' || d.type === type) &&
-        (!course || d.course === course) &&
-        (!q || `${d.title} ${d.course} ${d.courseTitle}`.toLowerCase().includes(q)),
-    );
-  }, [query, type, course]);
+  useLibrarySync();
+  // Mock: the prototype's samples. Live: approved documents on your campus (hooks/use-library).
+  const docs = useShelf();
+  const { results, searching, failed } = useLibrarySearch({ query, type, course });
 
   const mineCodes = new Set(myCourses.map((c) => c.code));
-  const forYou = docs.filter((d) => mineCodes.has(d.course));
+  // Live data has no class lists yet, so the shelf shows the newest approved files instead.
+  const forYou = isLive ? newest(docs) : docs.filter((d) => mineCodes.has(d.course));
   const reading = docs.filter((d) => (progress[d.id] ?? 0) > 0).sort((a, b) => (progress[b.id] ?? 0) - (progress[a.id] ?? 0));
-  const popular = [...docs].sort((a, b) => b.downloads - a.downloads).slice(0, 5);
+  const popular = (isLive ? docs.filter((d) => d.downloads > 0) : [...docs]).sort((a, b) => b.downloads - a.downloads).slice(0, 5);
   const offline = docs.filter((d) => downloaded[d.id]);
   const coverW = isDesktop ? 150 : 128;
+  const courseTiles = isLive
+    ? liveCourses.map((c) => ({ code: c.code, title: c.title, count: c.docs }))
+    : myCourses.map((c) => ({ code: c.code, title: c.title, count: docs.filter((d) => d.course === c.code).length }));
 
   const content = (
     <>
-      <Hero query={query} setQuery={setQuery} />
+      <Hero query={query} setQuery={setQuery} docs={docs} />
 
       <View style={{ gap: 12 }}>
         <View style={styles.wrapRow}>
@@ -70,28 +73,29 @@ export default function LibraryScreen() {
         </View>
       </View>
 
-      <Block title="Your courses this semester" subtitle="CSC 300L · Second semester">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-          {myCourses.map((c) => {
-            const on = course === c.code;
-            const count = docs.filter((d) => d.course === c.code).length;
-            return (
-              <Tap key={c.code} haptic scaleTo={0.96} onPress={() => setCourse(on ? null : c.code)} style={[styles.course, { borderColor: on ? 'transparent' : t.border, backgroundColor: t.surface }]}>
-                {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
-                <Text style={{ fontFamily: fonts.display, fontSize: 18, color: on ? '#fff' : t.text }}>{c.code}</Text>
-                <Text variant="small" numberOfLines={1} style={{ color: on ? 'rgba(255,255,255,0.85)' : t.textMuted, fontSize: 12 }}>
-                  {c.title}
-                </Text>
-                <Text variant="caption" style={{ color: on ? '#fff' : t.primary, fontSize: 10 }}>
-                  {count} {count === 1 ? 'file' : 'files'}
-                </Text>
-              </Tap>
-            );
-          })}
-        </ScrollView>
-      </Block>
+      {courseTiles.length > 0 && (
+        <Block title={isLive ? 'Courses in the library' : 'Your courses this semester'} subtitle={isLive ? 'Tap a course to see its files' : 'CSC 300L · Second semester'}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {courseTiles.map((c) => {
+              const on = course === c.code;
+              return (
+                <Tap key={c.code} haptic scaleTo={0.96} onPress={() => setCourse(on ? null : c.code)} style={[styles.course, { borderColor: on ? 'transparent' : t.border, backgroundColor: t.surface }]}>
+                  {on && <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+                  <Text style={{ fontFamily: fonts.display, fontSize: 18, color: on ? '#fff' : t.text }}>{c.code}</Text>
+                  <Text variant="small" numberOfLines={1} style={{ color: on ? 'rgba(255,255,255,0.85)' : t.textMuted, fontSize: 12 }}>
+                    {c.title}
+                  </Text>
+                  <Text variant="caption" style={{ color: on ? '#fff' : t.primary, fontSize: 10 }}>
+                    {c.count} {c.count === 1 ? 'file' : 'files'}
+                  </Text>
+                </Tap>
+              );
+            })}
+          </ScrollView>
+        </Block>
+      )}
 
-      {!filtering && (
+      {!isLive && !filtering && (
         <Block title="Exams coming up" subtitle="Past questions for each, ready to read offline">
           <View style={{ gap: 10 }}>
             {upcomingExams.map((e) => {
@@ -121,19 +125,29 @@ export default function LibraryScreen() {
       )}
 
       {filtering ? (
-        <Block title={`${results.length} result${results.length === 1 ? '' : 's'}`} subtitle={[course, type !== 'All' ? type : null, query ? `“${query}”` : null].filter(Boolean).join(' · ')}>
+        <Block
+          title={searching && !results.length ? 'Searching…' : `${results.length} result${results.length === 1 ? '' : 's'}`}
+          subtitle={[course, type !== 'All' ? type : null, query ? `“${query}”` : null].filter(Boolean).join(' · ')}>
           {results.length ? (
             <Grid minItemWidth={coverW} gap={18} maxColumns={8}>
               {results.map((d) => (
                 <BookTile key={d.id} doc={d} width={coverW} />
               ))}
             </Grid>
+          ) : searching ? null : failed ? (
+            <View style={styles.empty}>
+              <Text style={{ fontSize: 40 }}>📡</Text>
+              <Text variant="title">Couldn’t search just now</Text>
+              <Text variant="small" color="textMuted" center>
+                Check your connection and try again.
+              </Text>
+            </View>
           ) : (
             <View style={styles.empty}>
               <Text style={{ fontSize: 40 }}>📭</Text>
               <Text variant="title">Nothing here yet</Text>
               <Text variant="small" color="textMuted" center>
-                Ask your class rep to upload it — or upload your own notes and earn.
+                {isLive ? 'Ask your class rep to upload it — or share your own notes.' : 'Ask your class rep to upload it — or upload your own notes and earn.'}
               </Text>
             </View>
           )}
@@ -163,17 +177,28 @@ export default function LibraryScreen() {
             </Block>
           )}
 
-          <Block title="For your courses" subtitle="Verified by your department and class reps">
-            <Grid minItemWidth={coverW} gap={18} maxColumns={8}>
-              {forYou.map((d) => (
-                <BookTile key={d.id} doc={d} width={coverW} />
-              ))}
-            </Grid>
+          <Block title={isLive ? 'New in the library' : 'For your courses'} subtitle={isLive ? 'Checked by lecturers and class reps' : 'Verified by your department and class reps'}>
+            {forYou.length ? (
+              <Grid minItemWidth={coverW} gap={18} maxColumns={8}>
+                {forYou.map((d) => (
+                  <BookTile key={d.id} doc={d} width={coverW} />
+                ))}
+              </Grid>
+            ) : (
+              <Text variant="small" color="textMuted">
+                {ready ? 'No files yet. Share your notes below — a lecturer or class rep checks them before they go live.' : 'Loading the library…'}
+              </Text>
+            )}
           </Block>
 
           <View style={[styles.twoCol, !isDesktop && { flexDirection: 'column' }]}>
             <View style={{ flex: 1, gap: 12 }}>
-              <Text variant="h2">Most downloaded this week</Text>
+              <Text variant="h2">{isLive ? 'Most downloaded' : 'Most downloaded this week'}</Text>
+              {!popular.length && (
+                <Text variant="small" color="textMuted">
+                  The files students download most show here.
+                </Text>
+              )}
               {popular.map((d, i) => (
                 <Tap key={d.id} scaleTo={0.99} onPress={() => router.push(`/library/${d.id}`)} style={[styles.rankRow, { backgroundColor: t.surface, borderColor: t.border }]}>
                   <Text style={{ fontFamily: fonts.display, fontSize: 26, width: 26, color: i < 3 ? t.primary : t.textFaint }}>{i + 1}</Text>
@@ -208,7 +233,9 @@ export default function LibraryScreen() {
                 ))
               ) : (
                 <Text variant="small" color="textMuted">
-                  Download files to read them without data.
+                  {isLive && Platform.OS === 'web'
+                    ? 'Files you download here save to this computer. On your phone, the Campus Hub app keeps copies you can read without data.'
+                    : 'Download files to read them without data.'}
                 </Text>
               )}
               <UploadCard />
@@ -240,20 +267,22 @@ export default function LibraryScreen() {
   );
 }
 
-function Hero({ query, setQuery }: { query: string; setQuery: (q: string) => void }) {
+function Hero({ query, setQuery, docs }: { query: string; setQuery: (q: string) => void; docs: LibraryDoc[] }) {
   const t = useTheme();
   const { isDesktop } = useLayout();
+  // Three covers fanned out on desktop: the prototype's picks, or the top of the live shelf.
+  const covers = docs.length >= 6 ? [docs[1], docs[0], docs[5]] : docs.length >= 3 ? [docs[1], docs[0], docs[2]] : null;
   return (
     <Animated.View entering={FadeInDown.duration(400)}>
       <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, isDesktop && { padding: 32 }]}>
         <View style={[styles.glow, { backgroundColor: palette.ember, width: 380, height: 380, right: -120, top: -170, opacity: 0.45 }]} />
         <View style={[styles.glow, { backgroundColor: palette.raspberry, width: 220, height: 220, left: -80, bottom: -130, opacity: 0.25 }]} />
         <Stripes color="rgba(255,255,255,0.045)" />
-        {isDesktop && (
+        {isDesktop && covers && (
           <View style={styles.heroBooks} pointerEvents="none">
-            <BookCover doc={docs[1]} width={96} style={{ transform: [{ rotate: '-8deg' }], marginRight: -26 }} />
-            <BookCover doc={docs[0]} width={116} style={{ zIndex: 2 }} />
-            <BookCover doc={docs[5]} width={96} style={{ transform: [{ rotate: '8deg' }], marginLeft: -26 }} />
+            <BookCover doc={covers[0]} width={96} style={{ transform: [{ rotate: '-8deg' }], marginRight: -26 }} />
+            <BookCover doc={covers[1]} width={116} style={{ zIndex: 2 }} />
+            <BookCover doc={covers[2]} width={96} style={{ transform: [{ rotate: '8deg' }], marginLeft: -26 }} />
           </View>
         )}
         <View style={{ gap: 10, maxWidth: isDesktop ? '58%' : '100%' }}>
@@ -320,35 +349,65 @@ function UploadCard() {
 
   return (
     <View style={[styles.upload, { borderColor: t.primary, backgroundColor: t.primarySoft }]}>
-      <Text variant="title">Share your notes, earn on Campus Hub 💸</Text>
-      <Text variant="small" color="textMuted">
-        Upload clean notes or past questions — or scan a handout with your camera. Once your class rep or department verifies them, you earn credit every time
-        they’re downloaded.
-      </Text>
+      {isLive ? (
+        // Live: no payouts for uploads yet, and scanned pages can't be sent until they're saved as one file.
+        <>
+          <Text variant="title">Share your notes with your course 📚</Text>
+          <Text variant="small" color="textMuted">
+            Upload clean notes or past questions — a PDF, Word or PowerPoint file, or a photo, up to {MAX_UPLOAD_MB} MB. A lecturer or your class rep checks each
+            file before it goes live.
+          </Text>
+        </>
+      ) : (
+        <>
+          <Text variant="title">Share your notes, earn on Campus Hub 💸</Text>
+          <Text variant="small" color="textMuted">
+            Upload clean notes or past questions — or scan a handout with your camera. Once your class rep or department verifies them, you earn credit every time
+            they’re downloaded.
+          </Text>
+        </>
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button title="Scan notes" icon="scan" variant="brand" size="sm" onPress={() => setScanning(true)} />
-        <Button title="Upload a document" icon="cloud-upload-outline" variant="secondary" size="sm" onPress={pickFile} />
+        {!isLive && <Button title="Scan notes" icon="scan" variant="brand" size="sm" onPress={() => setScanning(true)} />}
+        <Button title="Upload a document" icon="cloud-upload-outline" variant={isLive ? 'brand' : 'secondary'} size="sm" onPress={pickFile} />
       </View>
       {uploads.length > 0 && (
         <View style={{ gap: 10, marginTop: 4 }}>
           <Text variant="caption" color="textMuted">
             Your uploads
           </Text>
-          {uploads.map((u) => (
-            <View key={u.id} style={styles.uploadRow}>
-              <Icon name={u.source === 'scan' ? 'scan' : 'document-text-outline'} size={20} color="primary" />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text variant="bodyStrong" numberOfLines={1}>
-                  {u.title}
-                </Text>
-                <Text variant="small" color="textMuted" numberOfLines={1}>
-                  {u.course} · {u.type}
-                  {u.pages ? ` · ${u.pages} page${u.pages === 1 ? '' : 's'}` : ''}
-                </Text>
+          {uploads.map((u) => {
+            const row = (
+              <>
+                <Icon name={u.source === 'scan' ? 'scan' : 'document-text-outline'} size={20} color="primary" />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {u.title}
+                  </Text>
+                  <Text variant="small" color="textMuted" numberOfLines={1}>
+                    {u.course} · {u.type}
+                    {u.pages ? ` · ${u.pages} page${u.pages === 1 ? '' : 's'}` : ''}
+                  </Text>
+                  {!!u.note && (
+                    <Text variant="small" color="textMuted" numberOfLines={2}>
+                      “{u.note}”
+                    </Text>
+                  )}
+                </View>
+                <Badge label={UPLOAD_STATUS[u.status].label} tone={UPLOAD_STATUS[u.status].tone} />
+              </>
+            );
+            // Live uploads are real documents: open them to see where they stand.
+            return isLive ? (
+              <Tap key={u.id} scaleTo={0.99} onPress={() => router.push(`/library/${u.id}`)} style={styles.uploadRow} accessibilityLabel={u.title}>
+                {row}
+              </Tap>
+            ) : (
+              <View key={u.id} style={styles.uploadRow}>
+                {row}
               </View>
-              <Badge label={u.status === 'live' ? 'Live' : 'In review'} tone={u.status === 'live' ? 'success' : 'warning'} />
-            </View>
-          ))}
+            );
+          })}
         </View>
       )}
       <CampusCamera
@@ -367,6 +426,22 @@ function UploadCard() {
 
 /** Bigger files are slow and costly to download on campus data. */
 const MAX_UPLOAD_MB = 25;
+
+/** The prototype only shows In review and Live; live uploads can also be declined or taken down. */
+const UPLOAD_STATUS: Record<DocStatus, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
+  review: { label: 'In review', tone: 'warning' },
+  live: { label: 'Live', tone: 'success' },
+  declined: { label: 'Not approved', tone: 'danger' },
+  removed: { label: 'Taken down', tone: 'neutral' },
+};
+
+/** Live: the newest approved files on the shelf. */
+function newest(docs: LibraryDoc[]): LibraryDoc[] {
+  return docs
+    .filter(isLiveDoc)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 12);
+}
 
 function Block({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (

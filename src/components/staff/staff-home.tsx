@@ -5,6 +5,8 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusBanner } from '@/components/campus-banner';
+import { ReviewList } from '@/components/library/review-list';
+import { UploadSheet } from '@/components/library/upload-sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -28,7 +30,9 @@ import { useVendor, useVendors } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
+import { isLive } from '@/lib/backend/config';
 import { zonedDate } from '@/lib/clock';
+import { fromDocument, type LocalFile } from '@/lib/media';
 import { useChats } from '@/store/chats';
 import { useLibrary } from '@/store/library';
 import { useNotifications } from '@/store/notifications';
@@ -255,6 +259,8 @@ function TeachingPanel({ onPost }: { onPost: (course: Course) => void }) {
   const hours = useStaff((s) => s.hours);
   const setHours = useStaff((s) => s.setHours);
   const addUpload = useLibrary((s) => s.addUpload);
+  // Live: the picked file goes through the upload sheet to the E-Library (staff uploads go live at once).
+  const [sharing, setSharing] = useState<{ file: { name: string; sizeMB?: number }; local: LocalFile; course: string } | null>(null);
 
   const share = async (course: Course) => {
     const res = await DocumentPicker.getDocumentAsync({
@@ -269,6 +275,10 @@ function TeachingPanel({ onPost }: { onPost: (course: Course) => void }) {
     });
     const asset = res.canceled ? undefined : res.assets[0];
     if (!asset) return;
+    if (isLive) {
+      setSharing({ file: { name: asset.name, sizeMB: asset.size ? asset.size / 1_048_576 : undefined }, local: fromDocument(asset), course: course.code });
+      return;
+    }
     // A lecturer's own material needs no checking: it goes live at once.
     addUpload({ title: asset.name.replace(/\.[a-z0-9]+$/i, ''), course: course.code, type: 'Lecture notes', source: 'file', sizeMB: asset.size ? asset.size / 1_048_576 : undefined }, 'live');
     toast(`Shared with ${course.code} in the E-Library`, '📚');
@@ -362,9 +372,12 @@ function TeachingPanel({ onPost }: { onPost: (course: Course) => void }) {
       <Section title="Notes to check">
         <Card style={{ gap: 12 }}>
           <Text variant="small" color="textMuted">
-            Students upload notes for your courses. Approved notes go live in the E-Library, and the student earns credit when classmates download them.
+            {isLive
+              ? 'Students upload notes for your courses. Approved notes go live in the E-Library; files students report show here too.'
+              : 'Students upload notes for your courses. Approved notes go live in the E-Library, and the student earns credit when classmates download them.'}
           </Text>
-          {reviews.map((r) => {
+          {isLive && <ReviewList />}
+          {!isLive && reviews.map((r) => {
             const person = people[r.personId];
             return (
               <View key={r.id} style={[styles.request, { borderTopColor: t.border }]}>
@@ -407,6 +420,7 @@ function TeachingPanel({ onPost }: { onPost: (course: Course) => void }) {
           })}
         </Card>
       </Section>
+      {sharing && <UploadSheet file={sharing.file} local={sharing.local} initialCourse={sharing.course} as="staff" onClose={() => setSharing(null)} />}
     </>
   );
 }

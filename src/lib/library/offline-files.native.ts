@@ -1,12 +1,11 @@
 // Phones: offline copies live in the app's documents folder (kept until removed, not cleared like
-// the cache), and the index in expo-sqlite's localStorage. Only loaded in live mode.
-import 'expo-sqlite/localStorage/install';
-
+// the cache), with a small JSON index beside them. Nothing here runs until live mode uses it: mock
+// builds hand the offline manager no files and no index (lib/library/index.ts).
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { OfflineFiles, OfflineIndexStore } from './offline';
 
-const INDEX_KEY = 'campus-hub-library-offline-v1';
+const INDEX_FILE = 'index-v1.json';
 
 function folder() {
   const dir = new Directory(Paths.document, 'library');
@@ -35,8 +34,11 @@ export const offlineFiles: OfflineFiles = {
 };
 
 export const offlineIndex: OfflineIndexStore = {
-  read: () => globalThis.localStorage?.getItem(INDEX_KEY) ?? null,
-  write: (value) => globalThis.localStorage?.setItem(INDEX_KEY, value),
+  read: () => {
+    const file = new File(Paths.document, 'library', INDEX_FILE);
+    return file.exists ? file.textSync() : null;
+  },
+  write: (value) => new File(folder(), INDEX_FILE).writeSync(value),
 };
 
 /** Opens a saved copy in the phone's own viewer (Quick Look on iPhone, an app that reads PDFs on Android). */
