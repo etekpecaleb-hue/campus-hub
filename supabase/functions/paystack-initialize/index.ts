@@ -1,4 +1,4 @@
-// POST { purpose: 'order' | 'ticket', id, method?: 'card' | 'transfer' | 'ussd' } with the user's
+// POST { purpose: 'order' | 'ticket' | 'dues', id, method?: 'card' | 'transfer' | 'ussd' } with the user's
 // access token → { reference, accessCode, authorizationUrl, amountKobo }.
 // Creates the payment row (amount from the database) and starts a Paystack transaction.
 

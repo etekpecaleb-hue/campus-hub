@@ -50,6 +50,9 @@ const DB_ERRORS: Record<string, number> = {
   not_yours: 403,
   owners_only: 403,
   nothing_to_pay: 409,
+  // A ticket booking whose seats went while it waited, or whose event was called off.
+  sold_out: 409,
+  event_cancelled: 409,
   not_supported_yet: 400,
   bad_party: 400,
   more_than_available: 400,

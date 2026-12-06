@@ -10,10 +10,13 @@ export type ChargeDeps = { db: PaymentsDb; paystack: PaystackApi; log: Log; call
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A unique Paystack reference: CH-ORD-… or CH-TKT-… (Paystack allows letters, digits, - . =). */
+const REFERENCE_PREFIX: Record<Purpose, string> = { order: 'ORD', ticket: 'TKT', dues: 'DUE' };
+const isPurpose = (v: unknown): v is Purpose => typeof v === 'string' && Object.hasOwn(REFERENCE_PREFIX, v);
+
+/** A unique Paystack reference: CH-ORD-…, CH-TKT-… or CH-DUE-… (Paystack allows letters, digits, - . =). */
 export function newReference(purpose: Purpose, now = Date.now()): string {
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
-  return `CH-${purpose === 'order' ? 'ORD' : 'TKT'}-${now.toString(36)}-${rand}`.toUpperCase();
+  return `CH-${REFERENCE_PREFIX[purpose]}-${now.toString(36)}-${rand}`.toUpperCase();
 }
 
 /** Paystack needs an email. Phone sign-ins get a stable address on our own domain instead. */
@@ -42,8 +45,8 @@ export function slimCharge(raw: Record<string, unknown>): Record<string, unknown
 export async function initializePayment(user: AuthUser, body: Record<string, unknown>, deps: ChargeDeps) {
   const purpose = body.purpose;
   const id = body.id;
-  if (purpose !== 'order' && purpose !== 'ticket') throw new HttpError(400, 'bad_purpose', 'purpose must be "order" or "ticket"');
-  if (typeof id !== 'string' || !UUID.test(id)) throw new HttpError(400, 'bad_id', 'id must be the order or ticket id');
+  if (!isPurpose(purpose)) throw new HttpError(400, 'bad_purpose', 'purpose must be "order", "ticket" or "dues"');
+  if (typeof id !== 'string' || !UUID.test(id)) throw new HttpError(400, 'bad_id', 'id must be the order, ticket or dues charge id');
   const method = typeof body.method === 'string' && body.method in CHANNELS ? (body.method as PaymentMethod) : undefined;
   const email = payerEmail(user, deps.emailDomain);
 
