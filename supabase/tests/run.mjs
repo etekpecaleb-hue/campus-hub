@@ -18,6 +18,7 @@ import { hqChecks } from './hq-checks.mjs';
 import { notifyChecks } from './notify-checks.mjs';
 import { mediaChecks } from './media-checks.mjs';
 import { catalogueChecks } from './catalogue-checks.mjs';
+import { feedChecks } from './feed-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -245,6 +246,9 @@ await mediaChecks({ exec, one, rows, as, fails, ok });
 
 // ── The catalogue: seeded stores and events, store staff, hours, seeded orders (tests/catalogue-checks.mjs) ─
 await catalogueChecks({ exec, one, rows, as, fails, ok, U });
+
+// ── Feed and Trends: posts, polls, comments, follows, stories, reports, ranking (tests/feed-checks.mjs) ─
+await feedChecks({ exec, one, rows, as, fails, ok });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
