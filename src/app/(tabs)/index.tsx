@@ -28,7 +28,6 @@ import { Grid } from '@/components/web/grid';
 import { Page, PageHeader } from '@/components/web/page';
 import { RailToggle, useRail } from '@/components/web/side-rail';
 import { campus, placeById } from '@/data/campus';
-import { trending } from '@/data/feed';
 import { docs } from '@/data/library';
 import { photos } from '@/data/photos';
 import { mySpaces } from '@/data/social';
@@ -39,6 +38,7 @@ import { useUpcomingEvents } from '@/hooks/use-events';
 import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { isLive } from '@/lib/backend/config';
+import { useTrendingTags } from '@/lib/feed';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { zonedDate } from '@/lib/clock';
 import { compact, greeting, naira } from '@/lib/format';
@@ -90,6 +90,9 @@ function HomeMobile() {
   // Switched per campus in CaChi HQ (Feature flags): the Market's sections and the Data Saver switch.
   const market = useFeature('market');
   const saverOffered = useFeature('dataSaver');
+  // Live: the campus's trending hashtags (no photos of their own yet); mock: the sample cards.
+  const tags = useTrendingTags();
+  const trendCards: { tag: string; posts: number; photo?: string }[] = isLive ? tags.slice(0, 4) : TRENDING_CARDS;
   const { bottomSpace } = useLayout();
   const firstName = useProfile((s) => s.firstName);
   const hostel = placeById(useProfile((s) => s.hostelPlaceId));
@@ -155,16 +158,18 @@ function HomeMobile() {
           <SmartPreorderCard />
         </Animated.View>
 
-        <View style={{ gap: 14 }}>
-          <SectionHeader title="Trending on campus 🔥" action="Open feed" onAction={() => router.navigate('/feed')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={232} decelerationRate="fast" contentContainerStyle={styles.hList}>
-            {TRENDING_CARDS.map((c, i) => (
-              <Animated.View key={c.tag} entering={FadeInRight.delay(160 + i * 60).duration(220)}>
-                <TrendingPhotoCard {...c} />
-              </Animated.View>
-            ))}
-          </ScrollView>
-        </View>
+        {trendCards.length > 0 && (
+          <View style={{ gap: 14 }}>
+            <SectionHeader title="Trending on campus 🔥" action="Open feed" onAction={() => router.navigate('/feed')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={232} decelerationRate="fast" contentContainerStyle={styles.hList}>
+              {trendCards.map((c, i) => (
+                <Animated.View key={c.tag} entering={FadeInRight.delay(160 + i * 60).duration(220)}>
+                  <TrendingPhotoCard {...c} />
+                </Animated.View>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         <EventsStrip />
 
@@ -408,6 +413,7 @@ function SmartPreorderCard({ tall }: { tall?: boolean }) {
 }
 
 function TrendingNowCard() {
+  const tags = useTrendingTags();
   return (
     <Tap hoverLift scaleTo={0.98} onPress={() => router.navigate('/feed')} style={styles.trendNow} accessibilityRole="link" accessibilityLabel="Open the campus feed">
       <Photo id={photos.dance} requestWidth={420} requestHeight={280} style={StyleSheet.absoluteFill} fallbackGradient="dusk" />
@@ -415,7 +421,7 @@ function TrendingNowCard() {
       <Stripes color="rgba(255,255,255,0.05)" />
       <Badge label="Trending now" tone="accent" icon="flame" />
       <View style={{ gap: 10 }}>
-        {trending.slice(0, 3).map((tr, i) => (
+        {tags.slice(0, 3).map((tr, i) => (
           <View key={tr.tag} style={styles.trendLine}>
             <Text style={{ fontFamily: fonts.display, fontSize: 26, color: i === 0 ? palette.volt : 'rgba(255,255,255,0.55)', width: 24 }}>{i + 1}</Text>
             <View style={{ flex: 1 }}>
@@ -436,10 +442,10 @@ function TrendingNowCard() {
   );
 }
 
-function TrendingPhotoCard({ tag, photo, posts }: { tag: string; photo: string; posts: number }) {
+function TrendingPhotoCard({ tag, photo, posts }: { tag: string; photo?: string; posts: number }) {
   return (
     <Tap scaleTo={0.97} onPress={() => router.navigate('/feed')} style={styles.trendCard} accessibilityLabel={`${tag} on the feed`}>
-      <Photo id={photo} requestWidth={220} requestHeight={140} style={StyleSheet.absoluteFill} fallbackGradient="dusk" />
+      <Photo id={photo ?? ''} requestWidth={220} requestHeight={140} style={StyleSheet.absoluteFill} fallbackGradient="dusk" />
       <LinearGradient colors={['transparent', 'rgba(13,12,29,0.85)']} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', left: 12, right: 12, bottom: 10 }}>
         <Text variant="title" style={{ color: '#fff' }} numberOfLines={1}>

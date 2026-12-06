@@ -59,6 +59,7 @@ const LIVE_PREF_ROWS: { key: LivePrefKey | 'account'; title: string; detail: str
   { key: 'announcements', title: 'Notices', detail: 'From the school, your faculty and the union', icon: 'megaphone-outline' },
   { key: 'events', title: 'Events', detail: 'Tickets, changes and reminders', icon: 'calendar-outline' },
   { key: 'chats', title: 'Chats', detail: 'Messages and mentions', icon: 'chatbubbles-outline' },
+  { key: 'social', title: 'Feed', detail: 'Likes, comments, mentions and new followers', icon: 'heart-outline' },
   { key: 'account', title: 'Account & security', detail: 'Sign-ins and payments — always on', icon: 'shield-checkmark-outline' },
   { key: 'quietHours', title: 'Quiet hours', detail: '11 PM – 6 AM: silent, except urgent notices and your order arriving', icon: 'moon-outline' },
 ];

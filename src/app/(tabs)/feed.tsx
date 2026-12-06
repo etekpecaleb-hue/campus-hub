@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Composer } from '@/components/feed/composer';
@@ -10,6 +10,7 @@ import { FollowCard, HotNowCard, TrendingCard, TrendingChips } from '@/component
 import type { Capture } from '@/components/camera/campus-camera';
 import { ProfileButton } from '@/components/profile-button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { CircleButton, Screen } from '@/components/ui/layout';
@@ -22,6 +23,8 @@ import { SideRail } from '@/components/web/side-rail';
 import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
+import { isLive } from '@/lib/backend';
+import { listKey, liveFeed, mockFeedList, useLivePosts, type FeedPost } from '@/lib/feed';
 import { useFeed } from '@/store/feed';
 import { useOps } from '@/store/ops';
 import { radius } from '@/theme/tokens';
@@ -63,19 +66,49 @@ export default function FeedScreen() {
   const [story, setStory] = useState<number | null>(null);
   const closeStory = useCallback(() => setStory(null), []);
 
-  const list = useMemo(() => {
-    let all = [...mine, ...posts].filter((p) => !muted[p.authorId] && !removed[p.id]);
-    if (savedOnly) return all.filter((p) => savedIds[p.id]);
-    if (tab === 'trending') all = all.filter((p) => p.trendingRank).sort((a, b) => a.trendingRank! - b.trendingRank!);
-    if (tab === 'spaces') all = all.filter((p) => p.space);
-    if (tab === 'following') all = all.filter((p) => following.has(p.authorId));
-    if (tag) all = all.filter((p) => p.text.toLowerCase().includes(tag.toLowerCase()));
-    return all;
-  }, [tab, tag, mine, muted, removed, savedOnly, savedIds]);
+  // Live: the database ranks and pages each list (lib/feed). Mock: the prototype's sample feed.
+  const live = useLivePosts(isLive ? listKey({ tab, tag, savedOnly }) : null);
+  const list: FeedPost[] = useMemo(
+    () =>
+      isLive
+        ? live.items.filter((p) => !muted[p.authorId] && (!savedOnly || p.saved))
+        : mockFeedList({ mine, posts, muted, removed, saved: savedIds, savedOnly, tab, tag, following }),
+    [live.items, tab, tag, mine, muted, removed, savedOnly, savedIds],
+  );
+  // Live: what to show while a list loads, fails or is switched off by CaChi HQ.
+  const liveNote = !isLive
+    ? null
+    : list.length === 0 && (live.list.loading || !live.list.loaded)
+      ? 'loading'
+      : list.length === 0 && live.list.off
+        ? 'off'
+        : list.length === 0 && live.list.error
+          ? 'error'
+          : list.length > 0 && live.list.next
+            ? 'more'
+            : null;
+  // Live: the next page loads as you near the end (or with Show more).
+  const onScroll = isLive
+    ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+        if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 800) live.more();
+      }
+    : undefined;
 
   const onTag = (next: string) => setTag((prev) => (prev === next ? undefined : next));
   const onPost = (text: string, photo?: Capture) => {
     const tags = photo?.stickers.map((s) => s.label).join('  ');
+    if (isLive) {
+      // The photo is already uploaded (the composer hands over its media ref).
+      const body = [text, tags].filter(Boolean).join('\n');
+      return liveFeed.createPost({ text: body, photos: photo ? [photo.uri] : undefined, filter: photo?.filter }).then((made) => {
+        if (!made) return false;
+        setTab('foryou');
+        setTag(undefined);
+        toast('Posted to the campus feed', '🎉');
+        return true;
+      });
+    }
     addPost({
       text: [text, tags].filter(Boolean).join('\n') || '📸',
       media: photo
@@ -138,10 +171,44 @@ export default function FeedScreen() {
     <>
       {list.map((p, i) => (
         <Animated.View key={`${savedOnly ? 'saved' : tab}-${tag}-${p.id}`} entering={FadeInDown.delay(Math.min(i, 5) * 60).duration(220)}>
-          {hidden[p.id] ? <HiddenPostCard reason={hidden[p.id]} onUndo={() => unhide(p.id)} /> : <PostCard post={p} onTag={onTag} />}
+          {hidden[p.id] ? (
+            <HiddenPostCard
+              reason={hidden[p.id]}
+              onUndo={() => {
+                unhide(p.id);
+                if (isLive) void liveFeed.hidePost(p.id, false);
+              }}
+            />
+          ) : (
+            <PostCard post={p} onTag={onTag} />
+          )}
         </Animated.View>
       ))}
-      {list.length === 0 && savedOnly ? (
+      {liveNote === 'loading' || (liveNote === 'more' && live.list.loading) ? (
+        <View style={styles.end}>
+          <Text variant="small" color="textFaint">
+            {liveNote === 'loading' ? 'Loading the feed…' : 'Loading more…'}
+          </Text>
+        </View>
+      ) : liveNote === 'more' ? (
+        <View style={styles.end}>
+          <Button title="Show more" size="sm" variant="secondary" onPress={live.more} />
+        </View>
+      ) : liveNote === 'off' ? (
+        <View style={styles.end}>
+          <Text style={{ fontSize: 40 }}>🌙</Text>
+          <Text variant="title">The feed is resting</Text>
+          <Text variant="small" color="textMuted" center>
+            It’s switched off on your campus for now.
+          </Text>
+        </View>
+      ) : liveNote === 'error' ? (
+        <View style={styles.end}>
+          <Text style={{ fontSize: 40 }}>📡</Text>
+          <Text variant="title">Couldn’t load the feed</Text>
+          <Button title="Try again" size="sm" variant="secondary" onPress={live.refresh} />
+        </View>
+      ) : list.length === 0 && savedOnly ? (
         <View style={styles.end}>
           <Text style={{ fontSize: 40 }}>🔖</Text>
           <Text variant="title">Nothing saved yet</Text>
@@ -172,7 +239,7 @@ export default function FeedScreen() {
   if (isDesktop) {
     return (
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.deskScroll}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.deskScroll} onScroll={onScroll} scrollEventThrottle={isLive ? 200 : undefined}>
           <View style={styles.deskColumn}>
             <View style={styles.titleRow}>
               <View style={{ gap: 2 }}>
@@ -196,7 +263,8 @@ export default function FeedScreen() {
         </ScrollView>
         {isWide && (
           <SideRail id="feed" title="Trending at RSU" icon="flame">
-            <HotNowCard onPress={() => onTag('#CultureNight')} />
+            {/* A sample event: live mode leaves it out rather than show something that isn't on. */}
+            {!isLive && <HotNowCard onPress={() => onTag('#CultureNight')} />}
             <TrendingCard onTag={onTag} />
             <FollowCard />
           </SideRail>
@@ -225,7 +293,11 @@ export default function FeedScreen() {
         <CircleButton icon={savedOnly ? 'bookmark' : 'bookmark-outline'} label="Saved posts" onPress={() => setSavedOnly(!savedOnly)} />
         <CircleButton icon="heart-outline" label="Activity" dot onPress={() => router.push('/notifications')} />
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace, gap: 14 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomSpace, gap: 14 }}
+        showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={isLive ? 200 : undefined}>
         {!savedOnly && <StoriesRow onOpen={setStory} />}
         {!savedOnly && <TrendingChips onTag={onTag} active={tag} />}
         <View style={{ paddingHorizontal: 12, gap: 14 }}>

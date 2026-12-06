@@ -92,7 +92,7 @@ test('marking read, settings and the phone’s registration go through the datab
     [
       ['/rest/v1/rpc/mark_notifications_read', { p_ids: ['n1'], p_portal: 'staff' }],
       ['/rest/v1/rpc/mark_notifications_read', { p_ids: null, p_portal: 'student' }],
-      ['/rest/v1/notification_prefs?select=orders,announcements,chats,events,quiet_hours&limit=1', undefined],
+      ['/rest/v1/notification_prefs?select=orders,announcements,chats,events,social,quiet_hours&limit=1', undefined],
       ['/rest/v1/rpc/set_notification_prefs', { p_orders: null, p_announcements: null, p_chats: null, p_events: false, p_quiet_hours: null }],
       ['/rest/v1/rpc/register_push_device', { p_portal: 'runner', p_platform: 'android', p_token: 'ExponentPushToken[abc]', p_app_version: '1.0.0' }],
     ],
@@ -100,8 +100,22 @@ test('marking read, settings and the phone’s registration go through the datab
 });
 
 test('saved settings are read back', async () => {
-  const { notify } = api({ reply: () => Response.json([{ orders: true, announcements: false, chats: true, events: false, quiet_hours: true }]) });
-  assert.deepEqual(await notify.prefs('student'), { orders: true, announcements: false, chats: true, events: false, quietHours: true });
+  const { notify } = api({ reply: () => Response.json([{ orders: true, announcements: false, chats: true, events: false, social: false, quiet_hours: true }]) });
+  assert.deepEqual(await notify.prefs('student'), { orders: true, announcements: false, chats: true, events: false, social: false, quietHours: true });
+});
+
+test('the feed’s likes-and-follows switch is saved through its own function', async () => {
+  const { seen, notify } = api({ reply: () => Response.json(true) });
+  await notify.savePrefs('student', { social: false });
+  await notify.savePrefs('staff', { social: true, orders: false });
+  assert.deepEqual(
+    seen.map((s) => [s.url.replace('https://db.example', ''), s.body]),
+    [
+      ['/rest/v1/rpc/set_social_alerts', { p_on: false }],
+      ['/rest/v1/rpc/set_social_alerts', { p_on: true }],
+      ['/rest/v1/rpc/set_notification_prefs', { p_orders: false, p_announcements: null, p_chats: null, p_events: null, p_quiet_hours: null }],
+    ],
+  );
 });
 
 test('forgetting the phone needs no sign-in (it runs as the sign-in ends)', async () => {

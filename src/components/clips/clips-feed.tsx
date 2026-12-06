@@ -20,11 +20,13 @@ import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
-import { clipAsPost, clips, type Clip, type ClipTopic } from '@/data/clips';
-import { authors, following } from '@/data/feed';
-import { vendorById } from '@/data/vendors';
+import { clipAsPost, clips, type ClipTopic } from '@/data/clips';
+import { following } from '@/data/feed';
+import { useVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
+import { isLive } from '@/lib/backend';
+import { isMine, liveFeed, mockClipList, useAuthor, useLiveFeed, useLiveFollows, useLiveReel, withMine, type FeedClip } from '@/lib/feed';
 import { compact } from '@/lib/format';
 import { uploadError, video, VIDEO_MODE } from '@/lib/media';
 import '@/lib/web-video';
@@ -64,7 +66,11 @@ async function shareClip(uri: string, caption: string) {
   try {
     const sent = await video.upload({ uri, name: uri.split('/').pop() }, { caption, topics: ['campus'] });
     const done = await video.waitUntilReady(sent.id);
-    if (done.status === 'ready') toast('Your clip is live for everyone', '🎬');
+    if (done.status === 'ready') {
+      toast('Your clip is live for everyone', '🎬');
+      // Live: the reel comes back from the database with your new clip at the top.
+      if (isLive) void liveFeed.loadReel('all', 'fresh');
+    }
     else if (done.status === 'failed') toast('Your clip couldn’t be processed. Try recording it again.', '⚠️');
   } catch (e) {
     toast(uploadError(e), '⚠️');
@@ -98,12 +104,20 @@ export function ClipsFeed({ start }: { start?: string }) {
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
 
-  const list = useMemo(
+  // Live: the database ranks the reel (campus first, by how much people watch); a shared link's
+  // clip leads For you. Mock: the prototype's sample clips.
+  const reel = useLiveReel(isLive ? topic : null);
+  useLiveFollows(isLive);
+  const startClip = useLiveFeed((s) => (isLive && start ? s.clips[start] : undefined));
+  useEffect(() => {
+    if (isLive && start) void liveFeed.loadClip(start);
+  }, [start]);
+  const list: FeedClip[] = useMemo(
     () =>
-      [...mine, ...clips].filter(
-        (c) => !hidden[c.id] && !removed[c.id] && (topic === 'all' || (topic === 'following' ? following.has(c.authorId) || !!follows[c.authorId] : c.topics.includes(topic))),
-      ),
-    [mine, hidden, removed, follows, topic],
+      isLive
+        ? [...(startClip && topic === 'all' && !reel.items.some((c) => c.id === startClip.id) ? [startClip] : []), ...reel.items].filter((c) => !hidden[c.id])
+        : mockClipList({ mine, clips, hidden, removed, follows, following, topic }),
+    [reel.items, startClip, mine, hidden, removed, follows, topic],
   );
   const startAt = Math.max(0, list.findIndex((c) => c.id === start));
   const [index, setIndex] = useState(startAt);
@@ -117,10 +131,10 @@ export function ClipsFeed({ start }: { start?: string }) {
   // Open at the clip you tapped (once the page knows its size).
   const placed = useRef(false);
   useEffect(() => {
-    if (!box || placed.current) return;
+    if (!box || placed.current || list.length === 0) return;
     placed.current = true;
     if (startAt > 0) scroll.current?.scrollTo({ y: startAt * box.h, animated: false });
-  }, [box, startAt]);
+  }, [box, startAt, list.length]);
 
   const pickTopic = (next: Topic) => {
     setTopic(next);
@@ -149,6 +163,8 @@ export function ClipsFeed({ start }: { start?: string }) {
             onScroll={(e) => {
               const i = Math.round(e.nativeEvent.contentOffset.y / pageH);
               if (i !== index) setIndex(i);
+              // Live: the next page loads a few clips before the end.
+              if (isLive && i >= list.length - 3) reel.more();
             }}>
             {list.map((clip, i) => (
               <View key={clip.id} style={{ height: pageH, alignItems: 'center', justifyContent: 'center' }}>
@@ -171,7 +187,13 @@ export function ClipsFeed({ start }: { start?: string }) {
                 />
               </View>
             ))}
-            {list.length === 0 && (
+            {list.length === 0 && isLive && (reel.list.loading || !reel.list.loaded) ? (
+              <View style={[styles.empty, { height: pageH }]}>
+                <Text variant="small" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                  Loading videos…
+                </Text>
+              </View>
+            ) : list.length === 0 && (
               <View style={[styles.empty, { height: pageH }]}>
                 <Text style={{ fontSize: 40 }}>🎬</Text>
                 <Text variant="title" style={{ color: '#fff' }}>
@@ -214,13 +236,13 @@ export function ClipsFeed({ start }: { start?: string }) {
 
       {commentsClip && wide && (
         <Animated.View entering={FadeIn.duration(220)} style={[styles.side, { backgroundColor: t.surfaceSolid, borderLeftColor: t.border }]}>
-          <Comments post={clipAsPost(commentsClip)} onClose={() => setCommentsFor(null)} />
+          <Comments post={clipAsPost(commentsClip)} on="clip" onClose={() => setCommentsFor(null)} />
         </Animated.View>
       )}
       {commentsClip && under && (
         <Animated.View entering={SlideInDown.duration(220)} style={[styles.under, { height: underH, backgroundColor: t.surfaceSolid }]}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-            <Comments post={clipAsPost(commentsClip)} onClose={() => setCommentsFor(null)} grabber />
+            <Comments post={clipAsPost(commentsClip)} on="clip" onClose={() => setCommentsFor(null)} grabber />
           </KeyboardAvoidingView>
         </Animated.View>
       )}
@@ -232,8 +254,19 @@ export function ClipsFeed({ start }: { start?: string }) {
         onDone={(capture) => {
           setRecording(false);
           if (capture.kind !== 'video') {
-            addPost({ text: capture.caption || '📸', media: { kind: 'photo', photos: [capture.uri], filter: capture.filter } });
+            // Live posts need the photo uploaded first, which the feed's composer does.
+            if (!isLive) addPost({ text: capture.caption || '📸', media: { kind: 'photo', photos: [capture.uri], filter: capture.filter } });
             toast('Photos go to Posts — switch the camera to Video for a clip', '📸');
+            return;
+          }
+          if (isLive) {
+            // Live: the clip reaches everyone (you included) once the video provider has it ready.
+            if (VIDEO_MODE !== 'stream') {
+              toast('Video uploads aren’t switched on for your campus yet', '🎬');
+              return;
+            }
+            toast('Uploading your clip — it goes live for everyone once it’s ready', '🎬');
+            void shareClip(capture.uri, capture.caption);
             return;
           }
           addClip({ caption: capture.caption, video: { low: capture.uri, high: capture.uri } });
@@ -265,7 +298,7 @@ function ClipPage({
   onComments,
   shrinkTo,
 }: {
-  clip: Clip;
+  clip: FeedClip;
   active: boolean;
   /** The clip on screen and its neighbours load their video; the rest show a still. */
   near: boolean;
@@ -284,14 +317,20 @@ function ClipPage({
   /** Phones with the comments open: the height the clip shrinks into, above them (0 = full size). */
   shrinkTo: number;
 }) {
-  const author = authors[clip.authorId];
-  const vendor = clip.vendorId ? vendorById(clip.vendorId) : undefined;
-  const saved = useFeed((s) => !!s.saved[clip.id]);
-  const liked = useFeed((s) => !!s.liked[clip.id]);
+  const author = useAuthor(clip.authorId);
+  const vendor = useVendor(clip.vendorId);
+  // Mock keeps your taps in store/feed; a live clip carries them, and liveFeed settles them.
+  const savedHere = useFeed((s) => !!s.saved[clip.id]);
+  const likedHere = useFeed((s) => !!s.liked[clip.id]);
+  const saved = isLive ? !!clip.saved : savedHere;
+  const liked = isLive ? !!clip.liked : likedHere;
   const followedHere = useFeed((s) => !!s.follows[clip.authorId]);
+  const followedLive = useLiveFeed((s) => isLive && !!s.follows?.[clip.authorId]);
   const myComments = useFeed((s) => s.comments[clip.id]);
-  const toggleSave = useFeed((s) => s.toggleSave);
-  const toggleLike = useFeed((s) => s.toggleLike);
+  const toggleSaveHere = useFeed((s) => s.toggleSave);
+  const toggleLikeHere = useFeed((s) => s.toggleLike);
+  const toggleSave = (id: string) => (isLive ? void liveFeed.saveClip(id, !saved) : toggleSaveHere(id));
+  const toggleLike = (id: string) => (isLive ? void liveFeed.likeClip(id, !liked) : toggleLikeHere(id));
   const follow = useFeed((s) => s.follow);
   const hide = useFeed((s) => s.hide);
   const send = useChats((s) => s.send);
@@ -302,8 +341,15 @@ function ClipPage({
   const [flash, setFlash] = useState<{ key: number; icon: IconName } | null>(null);
   const [sheet, setSheet] = useState<'menu' | 'send' | 'report' | null>(null);
   const lastTap = useRef(0);
-  const followed = clip.authorId === 'me' || following.has(clip.authorId) || followedHere;
-  const comments = clip.comments + (myComments?.length ?? 0);
+  const followed = isLive ? isMine(clip) || followedLive : clip.authorId === 'me' || following.has(clip.authorId) || followedHere;
+  const comments = isLive ? clip.comments : clip.comments + (myComments?.length ?? 0);
+  // Live: how long you watched, for Trends' ranking (sent when the clip leaves the screen).
+  const durationMs = useRef(0);
+  useEffect(() => {
+    if (!isLive || !active || !started) return;
+    const began = Date.now();
+    return () => liveFeed.viewClip(clip.id, Date.now() - began, durationMs.current || undefined);
+  }, [active, started, clip.id]);
   const uri = quality === 'high' ? clip.video.high : clip.video.low;
   const shrunk = shrinkTo > 0;
 
@@ -340,18 +386,31 @@ function ClipPage({
       label: 'Copy link',
       onPress: () => {
         Clipboard.setStringAsync(postLink(clip.id));
+        if (isLive) void liveFeed.shareClip(clip.id);
         toast('Link copied', '🔗');
       },
     },
-    ...(clip.authorId === 'me'
+    ...(isMine(clip)
       ? []
       : [
-          { icon: 'eye-off-outline' as IconName, label: 'Not interested', detail: 'You’ll see fewer videos like this', onPress: () => hide(clip.id, 'not-interested') },
+          {
+            icon: 'eye-off-outline' as IconName,
+            label: 'Not interested',
+            detail: 'You’ll see fewer videos like this',
+            onPress: () => {
+              hide(clip.id, 'not-interested');
+              if (isLive) void liveFeed.hideClip(clip.id);
+            },
+          },
           { icon: 'flag-outline' as IconName, label: 'Report', danger: true, onPress: () => setTimeout(() => setSheet('report'), 250) },
         ]),
   ];
   const openMenu = () => setSheet('menu');
   const followNow = () => {
+    if (isLive) {
+      void liveFeed.follow(clip.authorId, true).then((ok) => ok && toast(`Following ${author.name}`, '✨'));
+      return;
+    }
     follow(clip.authorId);
     toast(`Following ${author.name}`, '✨');
   };
@@ -366,7 +425,7 @@ function ClipPage({
           </Tap>
         )}
       </View>
-      <Action boxed={desktop} icon="heart" tint={liked ? '#FF3B5C' : '#fff'} label={compact(clip.likes + (liked ? 1 : 0))} a11y={liked ? 'Unlike' : 'Like'} onPress={() => toggleLike(clip.id)} />
+      <Action boxed={desktop} icon="heart" tint={liked ? '#FF3B5C' : '#fff'} label={compact(withMine(clip.likes, clip.liked, liked))} a11y={liked ? 'Unlike' : 'Like'} onPress={() => toggleLike(clip.id)} />
       <Action boxed={desktop} on={commentsOpen} icon="chatbubble-ellipses" label={compact(comments)} a11y={commentsOpen ? 'Hide comments' : 'Comments'} onPress={onComments} />
       <Action
         boxed={desktop}
@@ -396,7 +455,18 @@ function ClipPage({
           <View style={[StyleSheet.absoluteFill, { backgroundColor: '#111' }]} />
         )}
         {/* Keyed by file: on the web a source swap (replace) would start every loaded clip playing. */}
-        {near && started && <ClipVideo key={uri} uri={uri} active={active} muted={muted} onReady={() => setReady(true)} />}
+        {near && started && (
+          <ClipVideo
+            key={uri}
+            uri={uri}
+            active={active}
+            muted={muted}
+            onReady={() => setReady(true)}
+            onDuration={(ms) => {
+              durationMs.current = ms;
+            }}
+          />
+        )}
         {/* The still covers the player until its first frame is ready. */}
         {near && started && !ready && clip.poster && (
           <Photo id={clip.poster} requestWidth={Math.round(width)} requestHeight={Math.round(height)} style={StyleSheet.absoluteFill} fallbackGradient="ember" />
@@ -461,7 +531,7 @@ function ClipPage({
             <View style={[styles.info, { bottom: 14 + insetBottom, right: desktop ? 14 : 72 }]} pointerEvents="box-none">
               <View style={styles.inline}>
                 <Text numberOfLines={1} style={styles.handle}>
-                  {clip.authorId === 'me' ? 'You' : author.handle}
+                  {isMine(clip) ? 'You' : author.handle || author.name}
                 </Text>
                 <AuthorMark author={author} size={13} />
                 {!followed && desktop && (
@@ -502,6 +572,7 @@ function ClipPage({
           onClose={() => setSheet(null)}
           onPick={(chatId) => {
             send(chatId, { kind: 'text', text: `🎬 ${author.name}: “${snippet(clip.caption)}”\n${postLink(clip.id)}` });
+            if (isLive) void liveFeed.shareClip(clip.id);
             setSheet(null);
             toast('Sent', '📨');
           }}
@@ -513,8 +584,9 @@ function ClipPage({
         onClose={() => setSheet(null)}
         who={author.name}
         target={{ kind: 'clip', targetId: clip.id, excerpt: `“${snippet(clip.caption)}”` }}
-        onReport={() => {
+        onReport={(reason) => {
           hide(clip.id, 'reported');
+          if (isLive) void liveFeed.reportClip(clip.id, reason);
           toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');
         }}
       />
@@ -528,7 +600,7 @@ function setMuted(player: VideoPlayer, muted: boolean) {
 }
 
 /** The player itself, only mounted for clips on or next to the screen. */
-function ClipVideo({ uri, active, muted, onReady }: { uri: string; active: boolean; muted: boolean; onReady: () => void }) {
+function ClipVideo({ uri, active, muted, onReady, onDuration }: { uri: string; active: boolean; muted: boolean; onReady: () => void; onDuration?: (ms: number) => void }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = muted;
@@ -541,6 +613,10 @@ function ClipVideo({ uri, active, muted, onReady }: { uri: string; active: boole
   useEffect(() => setMuted(player, muted), [muted, player]);
   const time = useEvent(player, 'timeUpdate');
   const progress = time && player.duration > 0 ? Math.min(1, time.currentTime / player.duration) : 0;
+  const known = time && player.duration > 0 ? Math.round(player.duration * 1000) : 0;
+  useEffect(() => {
+    if (known) onDuration?.(known);
+  }, [known, onDuration]);
   return (
     <>
       <VideoView player={player} style={styles.video} contentFit="cover" nativeControls={false} playsInline onFirstFrameRender={onReady} />

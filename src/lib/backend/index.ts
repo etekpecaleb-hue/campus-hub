@@ -67,6 +67,17 @@ if (isLive) {
   );
 }
 
+/** Live mode: the feed and Trends act as whoever the shared student/staff app is showing (`session.as`). */
+if (isLive) {
+  void import('@/lib/feed/api').then(({ setFeedAuth }) =>
+    setFeedAuth(async () => {
+      const portal: Portal = (await import('@/store/session')).useSession.getState().as;
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
+
 export const auth: AuthService = isLive
   ? createLiveAuth({
       // Loaded on first use, so mock builds never bundle-execute Supabase or expo-sqlite.

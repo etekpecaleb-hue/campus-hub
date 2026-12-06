@@ -9,18 +9,22 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { authors, suggestions, trending } from '@/data/feed';
+import { suggestions } from '@/data/feed';
 import { photos } from '@/data/photos';
+import { isLive } from '@/lib/backend';
+import { liveFeed, useAuthor, useLiveFollows, useLiveSuggestions, useTrendingTags } from '@/lib/feed';
 import { compact } from '@/lib/format';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export function TrendingCard({ onTag }: { onTag: (tag: string) => void }) {
   const t = useTheme();
+  const list = useTrendingTags();
+  if (list.length === 0) return null;
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
       <Text variant="h3">Trending at RSU</Text>
-      {trending.map((tr, i) => (
+      {list.map((tr, i) => (
         <Tap key={tr.tag} scaleTo={0.98} onPress={() => onTag(tr.tag)} style={styles.trendRow}>
           <Text style={[styles.rank, { color: i < 3 ? t.primary : t.textFaint }]}>{i + 1}</Text>
           <View style={{ flex: 1 }}>
@@ -64,35 +68,47 @@ export function HotNowCard({ onPress }: { onPress: () => void }) {
 export function FollowCard() {
   const t = useTheme();
   const [following, setFollowing] = useState<Record<string, boolean>>({});
+  // Live: suggestions and who you follow come from the database.
+  const liveIds = useLiveSuggestions(isLive);
+  const liveFollows = useLiveFollows(isLive);
+  const ids = isLive ? (liveIds ?? []) : suggestions;
+  if (ids.length === 0) return null;
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
       <Text variant="h3">Who to follow</Text>
-      {suggestions.map((id) => {
-        const a = authors[id];
-        const on = following[id];
-        return (
-          <View key={id} style={styles.followRow}>
-            <Avatar photo={a.avatar} initials={a.initials} size={42} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="smallStrong" numberOfLines={1}>
-                {a.name}
-              </Text>
-              <Text variant="small" color="textMuted" numberOfLines={1} style={{ fontSize: 12 }}>
-                {a.meta}
-              </Text>
-            </View>
-            <Button
-              title={on ? 'Following' : 'Follow'}
-              size="sm"
-              variant={on ? 'secondary' : 'inverse'}
-              onPress={() => {
-                setFollowing({ ...following, [id]: !on });
-                if (!on) toast(`You’re following ${a.name}`, '✨');
-              }}
-            />
-          </View>
-        );
-      })}
+      {ids.map((id) => (
+        <FollowRow
+          key={id}
+          id={id}
+          on={isLive ? !!liveFollows?.[id] : !!following[id]}
+          onToggle={(on, name) => {
+            if (isLive) {
+              void liveFeed.follow(id, !on).then((ok) => ok && !on && toast(`You’re following ${name}`, '✨'));
+              return;
+            }
+            setFollowing({ ...following, [id]: !on });
+            if (!on) toast(`You’re following ${name}`, '✨');
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+function FollowRow({ id, on, onToggle }: { id: string; on: boolean; onToggle: (on: boolean, name: string) => void }) {
+  const a = useAuthor(id);
+  return (
+    <View style={styles.followRow}>
+      <Avatar photo={a.avatar} initials={a.initials} size={42} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="smallStrong" numberOfLines={1}>
+          {a.name}
+        </Text>
+        <Text variant="small" color="textMuted" numberOfLines={1} style={{ fontSize: 12 }}>
+          {a.meta}
+        </Text>
+      </View>
+      <Button title={on ? 'Following' : 'Follow'} size="sm" variant={on ? 'secondary' : 'inverse'} onPress={() => onToggle(on, a.name)} />
     </View>
   );
 }
@@ -100,9 +116,11 @@ export function FollowCard() {
 /** Horizontal trending hashtags for the mobile feed. */
 export function TrendingChips({ onTag, active }: { onTag: (tag: string) => void; active?: string }) {
   const t = useTheme();
+  const list = useTrendingTags();
+  if (list.length === 0) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-      {trending.map((tr, i) => {
+      {list.map((tr, i) => {
         const on = active === tr.tag;
         return (
           <Tap key={tr.tag} haptic onPress={() => onTag(tr.tag)} style={[styles.chip, { borderColor: on ? 'transparent' : t.border, backgroundColor: t.surface }]}>

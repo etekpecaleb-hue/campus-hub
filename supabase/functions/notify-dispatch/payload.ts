@@ -9,7 +9,8 @@
  * payload.test.ts fails if any `build*` export lets a code through.
  */
 
-export type Category = 'orders' | 'announcements' | 'chats' | 'events' | 'account';
+/** `social`: likes, comments, follows and mentions from the feed (batched by the database, never urgent). */
+export type Category = 'orders' | 'announcements' | 'chats' | 'events' | 'account' | 'social';
 export type Priority = 'normal' | 'urgent' | 'critical';
 export type Device = { id: string; token: string; platform: 'ios' | 'android' };
 
