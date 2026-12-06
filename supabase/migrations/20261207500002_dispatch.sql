@@ -29,8 +29,8 @@
 alter table public.campuses
   add column order_hold_minutes int not null default 30 check (order_hold_minutes between 5 and 1440);
 
--- Every default here is a placeholder for the user to confirm. max_jobs is mirrored in
--- src/data/runners.ts (JOB_LIMITS); a unit test keeps the two in step.
+-- Every default here is a placeholder for the user to confirm (supabase/README.md → Delivery
+-- dispatch). The app reads the runner's own limit from runner_me(), never a copy of max_jobs.
 create table public.dispatch_settings (
   campus_id            text primary key references public.campuses (id) on delete cascade,
   choose_seconds       int not null default 60 check (choose_seconds between 15 and 600),       -- "let me choose": from the first offer

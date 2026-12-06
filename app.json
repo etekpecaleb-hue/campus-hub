@@ -50,7 +50,13 @@
       "expo-sharing",
       "expo-video",
       "expo-sqlite",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "While you deliver an order, Campus Hub shares your location with that student so they can see you coming. It isn't stored, and it stops when the delivery ends."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

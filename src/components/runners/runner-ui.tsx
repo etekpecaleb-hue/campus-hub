@@ -49,7 +49,7 @@ export function RunnerStats({ runner }: { runner: RunnerProfile }) {
         {runner.rating.toFixed(2)}
       </Text>
       <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
-        · {runner.drops} drops · {runner.minutesAway} min away
+        · {runner.drops} drops{runner.minutesAway > 0 ? ` · ${runner.minutesAway} min away` : ''}
       </Text>
     </View>
   );
