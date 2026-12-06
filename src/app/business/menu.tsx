@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
@@ -20,7 +21,9 @@ import { categories, CONDITION_LABEL, isSoldOut, shelfById, vendorById, type Cat
 import { useLayout } from '@/hooks/use-layout';
 import { useStoreMenu } from '@/hooks/use-store-menu';
 import { naira } from '@/lib/format';
+import { fromPicker, media, uploadError, uploadLabel, useUpload } from '@/lib/media';
 import { useBusiness } from '@/store/business';
+import { useSession } from '@/store/session';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -173,6 +176,29 @@ function SectionPanel({ section }: { section: MenuSection }) {
   );
 }
 
+/**
+ * Live: a photo from the phone, compressed and uploaded to the store's product photos (as the
+ * signed-in store account). Returns its media ref, or undefined if cancelled or refused.
+ */
+function useProductPhoto() {
+  const storeId = useSession((s) => s.accounts.vendor?.vendorIds[0]);
+  const { upload, progress } = useUpload();
+  const pick = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const asset = res.canceled ? undefined : res.assets[0];
+    if (!asset) return undefined;
+    try {
+      const up = await upload('product', fromPicker(asset), { storeId });
+      toast(up.bytes ? `Photo added — compressed to ${Math.max(1, Math.round(up.bytes / 1024))} KB` : 'Photo added', '📸');
+      return up.ref;
+    } catch (e) {
+      toast(uploadError(e), '⚠️');
+      return undefined;
+    }
+  };
+  return { pick, progress };
+}
+
 function ItemRow({ item }: { item: MenuItem }) {
   const t = useTheme();
   const vendor = vendorById(BUSINESS_VENDOR_ID)!;
@@ -181,6 +207,7 @@ function ItemRow({ item }: { item: MenuItem }) {
   const setOldPrice = useBusiness((s) => s.setOldPrice);
   const setStock = useBusiness((s) => s.setStock);
   const setPhoto = useBusiness((s) => s.setPhoto);
+  const productPhoto = useProductPhoto();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(`${item.price}`);
   const [wasDraft, setWasDraft] = useState(item.oldPrice ? `${item.oldPrice}` : '');
@@ -258,13 +285,19 @@ function ItemRow({ item }: { item: MenuItem }) {
         )}
         {!photo && (
           <Tap
-            onPress={() => {
-              setPhoto(item.id, vendor.cover);
-              toast('Photo added — compressed to 84 KB before upload', '📸');
+            onPress={async () => {
+              if (!media.live) {
+                setPhoto(item.id, vendor.cover);
+                toast('Photo added — compressed to 84 KB before upload', '📸');
+                return;
+              }
+              if (productPhoto.progress !== null) return;
+              const ref = await productPhoto.pick();
+              if (ref) setPhoto(item.id, ref);
             }}
             style={styles.inline}>
             <Text variant="smallStrong" color="primary" style={{ fontSize: 12 }}>
-              + Add photo
+              {uploadLabel(productPhoto.progress, '+ Add photo')}
             </Text>
           </Tap>
         )}
@@ -365,6 +398,7 @@ function AddProductForm({ sections, onDone }: { sections: MenuSection[]; onDone:
   const [section, setSection] = useState(sections[0]?.title ?? '');
   const [emoji, setEmoji] = useState(EMOJIS[0]);
   const [photo, setPhoto] = useState<string>();
+  const productPhoto = useProductPhoto();
   const [count, setCount] = useState(false);
   const [stock, setStock] = useState('');
   const [condition, setCondition] = useState<Condition>('new');
@@ -434,13 +468,19 @@ function AddProductForm({ sections, onDone }: { sections: MenuSection[]; onDone:
           )}
           <View style={{ flex: 1, gap: 6 }}>
             <Button
-              title={photo ? 'Photo added' : 'Add a photo'}
+              title={photo ? 'Photo added' : uploadLabel(productPhoto.progress, 'Add a photo')}
               icon={photo ? 'checkmark-circle' : 'camera'}
               size="sm"
               variant="secondary"
-              onPress={() => {
-                setPhoto(vendor.cover);
-                toast('Photo added — compressed to 84 KB before upload', '📸');
+              disabled={productPhoto.progress !== null}
+              onPress={async () => {
+                if (!media.live) {
+                  setPhoto(vendor.cover);
+                  toast('Photo added — compressed to 84 KB before upload', '📸');
+                  return;
+                }
+                const ref = await productPhoto.pick();
+                if (ref) setPhoto(ref);
               }}
             />
             {!photo && (

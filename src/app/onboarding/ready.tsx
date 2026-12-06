@@ -102,7 +102,7 @@ export default function ReadyStep() {
     let access = null;
     if (isLive) {
       // Match the student against the university's records: verified now, or queued for the ICTC.
-      const { method, matric, email } = useOnboarding.getState();
+      const { method, matric, email, idCardPath } = useOnboarding.getState();
       setEntering(true);
       const result = await auth.submitStudentClaim({
         method,
@@ -112,6 +112,7 @@ export default function ReadyStep() {
         lastName,
         level,
         department,
+        idCardPath: method === 'matric' ? idCardPath : undefined,
       });
       setEntering(false);
       if (!result.ok) {

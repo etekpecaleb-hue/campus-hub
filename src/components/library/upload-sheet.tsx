@@ -9,7 +9,9 @@ import { Sheet, SheetSection } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { DOC_TYPES, myCourses, type DocType } from '@/data/library';
+import { media, uploadError, uploadLabel, useUpload, type LocalFile } from '@/lib/media';
 import { useLibrary } from '@/store/library';
+import { useSession } from '@/store/session';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -17,11 +19,27 @@ const COURSE = /^([A-Za-z]{3})\s?(\d{3})$/;
 
 /**
  * Sharing notes: name it, tag the course and type, and send it to the class rep or department to
- * check. Used for picked files and for pages scanned with the camera.
+ * check. Used for picked files and for pages scanned with the camera. Live mode: a picked file
+ * (`local`) is uploaded to the library's private files and a document goes to the reviewers.
  */
-export function UploadSheet({ file, pages, initialTitle, onClose }: { file?: { name: string; sizeMB?: number }; pages?: number; initialTitle?: string; onClose: () => void }) {
+export function UploadSheet({
+  file,
+  local,
+  pages,
+  initialTitle,
+  onClose,
+}: {
+  file?: { name: string; sizeMB?: number };
+  local?: LocalFile;
+  pages?: number;
+  initialTitle?: string;
+  onClose: () => void;
+}) {
   const t = useTheme();
   const addUpload = useLibrary((s) => s.addUpload);
+  const lecturer = useSession((s) => s.as === 'staff');
+  const { upload, progress, uploading } = useUpload();
+  const [sending, setSending] = useState(false);
   const [title, setTitle] = useState(initialTitle || (file ? file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') : 'Scanned notes'));
   // "CSC305_scheduling_notes.pdf" → CSC 305; otherwise your first course.
   const [course, setCourse] = useState(() => {
@@ -32,9 +50,36 @@ export function UploadSheet({ file, pages, initialTitle, onClose }: { file?: { n
   const match = course.trim().match(COURSE);
   const courseError = course.trim() && !match ? 'Use the course code, like CSC 305' : undefined;
 
-  const submit = () => {
-    if (!match) return;
-    addUpload({ title: title.trim(), course: `${match[1].toUpperCase()} ${match[2]}`, type, source: pages ? 'scan' : 'file', pages, sizeMB: file?.sizeMB });
+  /** Live: the file to the library's private files, then the document reviewers check. */
+  const send = async (courseCode: string, picked: LocalFile) => {
+    const up = await upload('library', picked);
+    await media.submitLibraryDoc({
+      path: up.path!,
+      title: title.trim(),
+      courseCode,
+      type,
+      // CSC 305 → 300L
+      level: `${courseCode.match(/\d/)?.[0] ?? '1'}00L`,
+      uploaderRole: lecturer ? 'Lecturer' : 'Student',
+      sizeBytes: up.bytes ?? picked.size,
+    });
+  };
+
+  const submit = async () => {
+    if (!match || sending) return;
+    const courseCode = `${match[1].toUpperCase()} ${match[2]}`;
+    if (media.live && local) {
+      setSending(true);
+      try {
+        await send(courseCode, local);
+      } catch (e) {
+        toast(uploadError(e), '⚠️');
+        return;
+      } finally {
+        setSending(false);
+      }
+    }
+    addUpload({ title: title.trim(), course: courseCode, type, source: pages ? 'scan' : 'file', pages, sizeMB: file?.sizeMB });
     toast('Sent for review — your class rep checks it before it goes live', '📤');
     onClose();
   };
@@ -43,7 +88,17 @@ export function UploadSheet({ file, pages, initialTitle, onClose }: { file?: { n
     <Sheet
       title={pages ? `Share ${pages} scanned page${pages === 1 ? '' : 's'}` : 'Upload a document'}
       onClose={onClose}
-      footer={<Button title="Send for review" icon="cloud-upload" variant="brand" full disabled={!match || !title.trim()} onPress={submit} />}>
+      footer={
+        <Button
+          title={uploadLabel(progress, 'Send for review')}
+          icon="cloud-upload"
+          variant="brand"
+          full
+          disabled={!match || !title.trim() || sending}
+          loading={sending && !uploading}
+          onPress={submit}
+        />
+      }>
       {file && (
         <View style={[styles.file, { backgroundColor: t.surfaceAlt }]}>
           <Icon name="document-attach-outline" size={22} color="primary" />

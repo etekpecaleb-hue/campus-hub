@@ -1,7 +1,8 @@
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { ChoiceCard, OnboardingFrame } from '@/components/onboarding/frame';
@@ -17,6 +18,7 @@ import { toast } from '@/components/ui/toast';
 import { campus } from '@/data/campus';
 import { photos } from '@/data/photos';
 import { auth } from '@/lib/backend';
+import { fromPicker, media, toRef, uploadError, uploadLabel, useUpload } from '@/lib/media';
 import { useOnboarding } from '@/store/onboarding';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -31,14 +33,44 @@ type Stage = 'idle' | 'sending' | 'sent' | 'confirming';
 
 export default function SchoolStep() {
   const t = useTheme();
-  const { method, email, matric, idCaptured, set } = useOnboarding();
+  const { method, email, matric, idCaptured, idCardPath, set } = useOnboarding();
   const [stage, setStage] = useState<Stage>('idle');
+  // Live: the card photo taken on this device (shown while and after it uploads).
+  const [idPhoto, setIdPhoto] = useState<string>();
+  const { upload, progress } = useUpload();
   /** The link couldn't be sent (live mode): address taken, too many tries, offline. */
   const [problem, setProblem] = useState<string>();
   const inbox = method === 'email' && (stage === 'sent' || stage === 'confirming');
   const address = `${email}@${DOMAIN}`;
 
   const ready = method === 'email' ? validLocalPart(email) : validMatric(matric) && idCaptured;
+
+  /** Live: photograph the card (or pick it, on the web) and upload it to your own private folder. */
+  const captureCard = async () => {
+    if (!media.live) {
+      set({ idCaptured: true });
+      return;
+    }
+    const camera = Platform.OS !== 'web' && (await ImagePicker.requestCameraPermissionsAsync()).granted;
+    const res = camera ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    const asset = res.canceled ? undefined : res.assets[0];
+    if (!asset) return;
+    setIdPhoto(asset.uri);
+    try {
+      const up = await upload('id-card', fromPicker(asset), { as: 'student' });
+      set({ idCaptured: true, idCardPath: up.path });
+    } catch (e) {
+      setIdPhoto(undefined);
+      toast(uploadError(e), '⚠️');
+    }
+  };
+
+  const retake = () => {
+    // Live: the replaced photo is removed (allowed until the claim is under review).
+    if (media.live && idCardPath) void media.remove(toRef('id-cards', idCardPath), 'student');
+    setIdPhoto(undefined);
+    set({ idCaptured: false, idCardPath: undefined });
+  };
 
   const next = () => {
     router.push('/onboarding/profile');
@@ -192,7 +224,13 @@ export default function SchoolStep() {
           <Field label="Matric number" value={matric} onChangeText={(v) => set({ matric: v.toUpperCase().replace(/\s/g, '') })} placeholder={`${campus.short}/2023/CSC/0142`} autoFocus />
           <View style={{ gap: 6 }}>
             <Text variant="smallStrong">Student ID card</Text>
-            {idCaptured ? <IdPreview onRetake={() => set({ idCaptured: false })} /> : <CaptureTile onPress={() => set({ idCaptured: true })} />}
+            {media.live && idPhoto ? (
+              <CardPhoto uri={idPhoto} progress={progress} onRetake={retake} />
+            ) : idCaptured ? (
+              <IdPreview onRetake={retake} />
+            ) : (
+              <CaptureTile onPress={captureCard} />
+            )}
           </View>
         </View>
       )}
@@ -221,6 +259,33 @@ function CaptureTile({ onPress }: { onPress: () => void }) {
         </Text>
       </View>
     </Tap>
+  );
+}
+
+/** Live: the photo of the card that was taken, while it uploads and once it's sent. */
+function CardPhoto({ uri, progress, onRetake }: { uri: string; progress: number | null; onRetake: () => void }) {
+  return (
+    <Animated.View entering={FadeIn.duration(220)}>
+      <Photo id={uri} requestWidth={640} requestHeight={404} width="100%" aspectRatio={1.586} radius={radius.xl} fallbackGradient="night">
+        <View style={styles.cardShade}>
+          <View style={styles.idFoot}>
+            <View style={styles.inline}>
+              {progress === null ? <Icon name="checkmark-circle" size={14} tint={palette.volt} /> : <ActivityIndicator size="small" color="#fff" />}
+              <Text variant="small" style={{ color: '#fff' }}>
+                {progress === null ? 'Sent securely for the ICTC to check' : uploadLabel(progress, '')}
+              </Text>
+            </View>
+            {progress === null && (
+              <Tap onPress={onRetake} style={styles.retake}>
+                <Text variant="smallStrong" style={{ color: '#fff' }}>
+                  Retake
+                </Text>
+              </Tap>
+            )}
+          </View>
+        </View>
+      </Photo>
+    </Animated.View>
   );
 }
 
@@ -273,6 +338,7 @@ const styles = StyleSheet.create({
   idCard: { borderRadius: radius.xl, padding: 16, paddingTop: 22, gap: 14, overflow: 'hidden' },
   idBand: { position: 'absolute', top: 0, left: 0, right: 0, height: 6 },
   idFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  cardShade: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', padding: 12, backgroundColor: 'rgba(0,0,0,0.28)' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   retake: { paddingHorizontal: 12, height: 30, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.14)', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.lg, alignItems: 'flex-start' },

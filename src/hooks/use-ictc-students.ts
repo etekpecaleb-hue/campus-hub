@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { verificationQueue, type VerificationCase } from '@/data/ictc';
 import { database, isLive } from '@/lib/backend';
 import { fromServer, trustedNow } from '@/lib/clock';
+import { toRef } from '@/lib/media';
 import { useOffice } from '@/store/office';
 
 /**
@@ -69,6 +70,8 @@ type QueueRow = {
   reason: string | null;
   created_at: string;
   decided_at: string | null;
+  /** The ID card photo's path in the id-cards bucket (matric sign-ups). */
+  id_card_path: string | null;
 };
 
 type Overview = { roster: number; linked: number; waiting: number; last_run: { status: RecordsSync['lastStatus']; finished_at: string | null; started_at: string } | null };
@@ -97,7 +100,7 @@ const useLiveRecords = create<LiveState>((set) => ({
       const [queue, overview] = await Promise.all([
         db
           .from('verification_queue')
-          .select('id, name, matric_no, email, level, department, status, reason, created_at, decided_at')
+          .select('id, name, matric_no, email, level, department, status, reason, created_at, decided_at, id_card_path')
           .or(`status.in.(pending,needs_review),decided_at.gte.${since}`)
           .order('created_at', { ascending: true })
           .limit(500),
@@ -127,6 +130,7 @@ function toCase(r: QueueRow): VerificationCase {
     level: r.level ?? '—',
     reason: r.reason ?? (r.status === 'pending' ? 'Waiting for the link in the school email to be tapped' : ''),
     at: fromServer(Date.parse(r.created_at)),
+    idCard: r.id_card_path ? toRef('id-cards', r.id_card_path) : undefined,
   };
 }
 

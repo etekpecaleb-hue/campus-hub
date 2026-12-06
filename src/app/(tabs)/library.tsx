@@ -25,6 +25,7 @@ import { Page } from '@/components/web/page';
 import { DOC_TYPES, docs, myCourses, upcomingExams, type DocType } from '@/data/library';
 import { useLayout } from '@/hooks/use-layout';
 import { compact } from '@/lib/format';
+import { fromDocument, media, type LocalFile } from '@/lib/media';
 import { useLibrary } from '@/store/library';
 import { brandGlow, fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -291,7 +292,8 @@ function UploadCard() {
   const t = useTheme();
   const [scanning, setScanning] = useState(false);
   // What's being shared: a picked file, or pages from the scanner.
-  const [sharing, setSharing] = useState<{ file?: { name: string; sizeMB?: number }; pages?: number; title?: string } | null>(null);
+  // Live mode also keeps the picked file itself (`local`), uploaded when it's sent for review.
+  const [sharing, setSharing] = useState<{ file?: { name: string; sizeMB?: number }; local?: LocalFile; pages?: number; title?: string } | null>(null);
   const uploads = useLibrary((s) => s.uploads);
 
   const pickFile = async () => {
@@ -313,7 +315,7 @@ function UploadCard() {
       toast(`That file is over ${MAX_UPLOAD_MB} MB — compress it or split it first`, '📦');
       return;
     }
-    setSharing({ file: { name: asset.name, sizeMB } });
+    setSharing({ file: { name: asset.name, sizeMB }, local: media.live ? fromDocument(asset) : undefined });
   };
 
   return (
@@ -358,7 +360,7 @@ function UploadCard() {
           setSharing({ pages: capture.pages?.length ?? 1, title: capture.caption });
         }}
       />
-      {sharing && <UploadSheet file={sharing.file} pages={sharing.pages} initialTitle={sharing.title} onClose={() => setSharing(null)} />}
+      {sharing && <UploadSheet file={sharing.file} local={sharing.local} pages={sharing.pages} initialTitle={sharing.title} onClose={() => setSharing(null)} />}
     </View>
   );
 }

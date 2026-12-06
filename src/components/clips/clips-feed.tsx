@@ -26,6 +26,7 @@ import { vendorById } from '@/data/vendors';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
 import { compact } from '@/lib/format';
+import { uploadError, video, VIDEO_MODE } from '@/lib/media';
 import '@/lib/web-video';
 import { postLink, snippet } from '@/lib/share';
 import { useChats } from '@/store/chats';
@@ -54,6 +55,21 @@ const RAIL_GAP = 14;
 const SIDE_W = 380;
 
 const backToFeed = () => (router.canGoBack() ? router.back() : router.replace('/feed'));
+
+/**
+ * Stream mode (lib/media/video): sends a recorded clip to the video provider in the background and
+ * says when it's live for everyone. The author already sees it, playing from this phone.
+ */
+async function shareClip(uri: string, caption: string) {
+  try {
+    const sent = await video.upload({ uri, name: uri.split('/').pop() }, { caption, topics: ['campus'] });
+    const done = await video.waitUntilReady(sent.id);
+    if (done.status === 'ready') toast('Your clip is live for everyone', '🎬');
+    else if (done.status === 'failed') toast('Your clip couldn’t be processed. Try recording it again.', '⚠️');
+  } catch (e) {
+    toast(uploadError(e), '⚠️');
+  }
+}
 
 /**
  * Trends: short campus videos, one per screen, laid out like TikTok — slim tabs on top, the actions
@@ -222,7 +238,10 @@ export function ClipsFeed({ start }: { start?: string }) {
           }
           addClip({ caption: capture.caption, video: { low: capture.uri, high: capture.uri } });
           pickTopic('all');
-          toast('Your clip is live', '🎬');
+          if (VIDEO_MODE === 'stream') {
+            toast('Uploading your clip — it goes live for everyone once it’s ready', '🎬');
+            void shareClip(capture.uri, capture.caption);
+          } else toast('Your clip is live', '🎬');
         }}
       />
     </View>

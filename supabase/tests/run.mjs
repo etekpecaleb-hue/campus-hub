@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { testRecords } from './records.mjs';
 import { hqChecks } from './hq-checks.mjs';
 import { notifyChecks } from './notify-checks.mjs';
+import { mediaChecks } from './media-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -65,6 +66,7 @@ process.on('unhandledRejection', (e) => {
 
 // ── Set up ───────────────────────────────────────────────────────────────────────────────────
 await exec(readFileSync(join(here, 'auth-stub.sql'), 'utf8'));
+await exec(readFileSync(join(here, 'storage-stub.sql'), 'utf8'));
 for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql')).sort()) {
   try {
     await exec(readFileSync(join(migrations, f), 'utf8'));
@@ -236,6 +238,9 @@ await hqChecks({ exec, one, rows, as, fails, ok, U });
 
 // ── Notifications (tests/notify-checks.mjs) ──────────────────────────────────────────────────
 await notifyChecks({ exec, one, rows, as, fails, ok, U });
+
+// ── Media and storage (buckets, file rules, ID cards, Trends uploads) ───────────────────────
+await mediaChecks({ exec, one, rows, as, fails, ok });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

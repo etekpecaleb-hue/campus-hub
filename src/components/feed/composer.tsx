@@ -10,7 +10,9 @@ import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { media, uploadError, uploadLabel, useUpload } from '@/lib/media';
 import { initialsOf, useProfile } from '@/store/profile';
+import { useSettings } from '@/store/settings';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -29,11 +31,23 @@ export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) =
   const initials = useProfile((s) => initialsOf(s.firstName, s.lastName));
   const [camera, setCamera] = useState(false);
   const [photo, setPhoto] = useState<Capture>();
+  const saver = useSettings((s) => s.dataSaver);
+  const { upload, progress, uploading } = useUpload();
 
-  const post = () => {
+  const post = async () => {
     const value = text.trim();
     if (!value && !photo) return;
-    onPost(value, photo);
+    let attached = photo;
+    // Live: the photo goes to the campus's private post photos first; the post keeps its media ref.
+    if (media.live && photo?.kind === 'photo') {
+      try {
+        attached = { ...photo, uri: (await upload('post', { uri: photo.uri }, { saver })).ref };
+      } catch (e) {
+        toast(uploadError(e), '⚠️');
+        return;
+      }
+    }
+    onPost(value, attached);
     setText('');
     setPhoto(undefined);
   };
@@ -65,7 +79,7 @@ export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) =
           </Tap>
         ))}
         <View style={{ flex: 1 }} />
-        <Button title="Post" variant="brand" size="sm" disabled={!text.trim() && !photo} onPress={post} />
+        <Button title={uploadLabel(progress, 'Post')} variant="brand" size="sm" disabled={(!text.trim() && !photo) || uploading} onPress={post} />
       </View>
       {photo && (
         <View style={styles.attached}>

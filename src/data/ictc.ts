@@ -48,6 +48,8 @@ export type VerificationCase = {
   level: string;
   reason: string;
   at: number;
+  /** Live: the photo of their student ID card (a media ref in the private id-cards bucket). */
+  idCard?: string;
 };
 export const verificationQueue: VerificationCase[] = [
   { id: 'v1', name: 'Blessing Amadi', matric: 'RSU/2023/CSC/0412', department: 'Computer Science', level: '200L', reason: 'Name on ID card differs from records (middle name)', at: now - 2 * hr },
