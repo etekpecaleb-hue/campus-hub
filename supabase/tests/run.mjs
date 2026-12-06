@@ -18,6 +18,7 @@ import { hqChecks } from './hq-checks.mjs';
 import { notifyChecks } from './notify-checks.mjs';
 import { mediaChecks } from './media-checks.mjs';
 import { catalogueChecks } from './catalogue-checks.mjs';
+import { dispatchChecks } from './dispatch-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -68,6 +69,7 @@ process.on('unhandledRejection', (e) => {
 // ── Set up ───────────────────────────────────────────────────────────────────────────────────
 await exec(readFileSync(join(here, 'auth-stub.sql'), 'utf8'));
 await exec(readFileSync(join(here, 'storage-stub.sql'), 'utf8'));
+await exec(readFileSync(join(here, 'realtime-stub.sql'), 'utf8'));
 for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql')).sort()) {
   try {
     await exec(readFileSync(join(migrations, f), 'utf8'));
@@ -245,6 +247,9 @@ await mediaChecks({ exec, one, rows, as, fails, ok });
 
 // ── The catalogue: seeded stores and events, store staff, hours, seeded orders (tests/catalogue-checks.mjs) ─
 await catalogueChecks({ exec, one, rows, as, fails, ok, U });
+
+// ── Delivery dispatch: offers, job limits, seals, holds, live location (tests/dispatch-checks.mjs) ─
+await dispatchChecks({ exec, one, rows, as, fails, ok });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
