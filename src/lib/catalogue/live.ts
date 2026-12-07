@@ -29,7 +29,9 @@ export function liveRepository(opts: { client: Client; campusId: string; utcOffs
       const since = new Date(opts.now() - 2 * 86_400_000).toISOString();
       const [v, e, c] = await Promise.all([
         db.from('vendors').select(VENDOR_SELECT).eq('campus_id', opts.campusId).order('position').order('created_at'),
-        db.from('events').select(EVENT_SELECT).eq('campus_id', opts.campusId).gte('starts_at', since).order('starts_at'),
+        // On sale only. Cancelled events stay readable (ticket holders and organisers look them up), and
+        // organisers and door staff read their own drafts, but the catalogue lists neither.
+        db.from('events').select(EVENT_SELECT).eq('campus_id', opts.campusId).eq('status', 'published').gte('starts_at', since).order('starts_at'),
         db.rpc('catalogue_event_counts', { p_campus: opts.campusId }),
       ]);
       const failed = v.error ?? e.error ?? c.error;
