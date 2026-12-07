@@ -50,6 +50,7 @@ const DB_ERRORS: Record<string, number> = {
   not_yours: 403,
   owners_only: 403,
   nothing_to_pay: 409,
+  order_expired: 409, // unpaid past the campus's hold time (dispatch migration: payments_refuse_expired)
   not_supported_yet: 400,
   bad_party: 400,
   more_than_available: 400,

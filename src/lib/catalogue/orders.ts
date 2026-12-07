@@ -5,6 +5,7 @@
  *
  * Status, database → app:
  *   pending_payment: not shown (nothing was paid yet)
+ *   expired: not shown either (never paid; it stopped holding stock after the campus's hold time)
  *   delivery `ready` (sealed, waiting for a runner): the student still sees "Preparing"
  *   `cancelled` (the store declined a paid order): refunded, issue `declined`
  * and for the vendor dashboard: placed → new; accepted, preparing → preparing; on_the_way →
@@ -20,7 +21,7 @@ import type { Order, OrderStatus, PaymentMethod, RunnerChoice } from '../../stor
 import { appEventId, appProductId, appTier, appVendorId } from './ids';
 import { toNaira } from './rows';
 
-export type DbOrderStatus = 'pending_payment' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'on_the_way' | 'delivered' | 'collected' | 'refunded' | 'cancelled';
+export type DbOrderStatus = 'pending_payment' | 'placed' | 'accepted' | 'preparing' | 'ready' | 'on_the_way' | 'delivered' | 'collected' | 'refunded' | 'cancelled' | 'expired';
 
 type Person = { first_name: string; last_name: string; avatar_url?: string | null };
 export type RunnerRow = { user_id: string; tier: string; rating: number | string; drops: number; incidents: number; profile?: Person | null };
@@ -79,6 +80,7 @@ const initialsOf = (p?: Person | null) => (p ? `${p.first_name.slice(0, 1)}${p.l
 export function appOrderStatus(status: DbOrderStatus, fulfillment: Fulfillment): OrderStatus | null {
   switch (status) {
     case 'pending_payment':
+    case 'expired':
       return null;
     case 'cancelled':
       return 'refunded';
@@ -92,6 +94,7 @@ export function appOrderStatus(status: DbOrderStatus, fulfillment: Fulfillment):
 export function vendorOrderStatus(status: DbOrderStatus): VendorOrderStatus | null {
   switch (status) {
     case 'pending_payment':
+    case 'expired':
       return null;
     case 'placed':
       return 'new';
@@ -240,7 +243,7 @@ export const orderQueries = {
     must(await db.from('orders').select(BUYER_SELECT).eq('buyer_id', userId).order('created_at', { ascending: false }).limit(50)) as OrderRow[],
   buyerOrder: async (db: Db, id: string) => must(await db.from('orders').select(BUYER_SELECT).eq('id', id).maybeSingle()) as OrderRow | null,
   vendorOrders: async (db: Db, vendorId: string) =>
-    must(await db.from('orders').select(VENDOR_SELECT).eq('vendor_id', vendorId).neq('status', 'pending_payment').order('created_at', { ascending: false }).limit(100)) as OrderRow[],
+    must(await db.from('orders').select(VENDOR_SELECT).eq('vendor_id', vendorId).not('status', 'in', '(pending_payment,expired)').order('created_at', { ascending: false }).limit(100)) as OrderRow[],
   tickets: async (db: Db, userId: string) =>
     must(await db.from('tickets').select('*, holder:profiles!tickets_holder_id_fkey(first_name, last_name)').eq('holder_id', userId).order('bought_at', { ascending: false }).limit(50)) as TicketRow[],
   ticket: async (db: Db, id: string) => must(await db.from('tickets').select('*, holder:profiles!tickets_holder_id_fkey(first_name, last_name)').eq('id', id).maybeSingle()) as TicketRow | null,

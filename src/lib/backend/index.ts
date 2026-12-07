@@ -74,6 +74,14 @@ if (isLive) {
     setChatAuth({
       token: async () => (await (await chatClient()).auth.getSession()).data.session?.access_token ?? null,
       client: chatClient,
+
+/** Live mode: delivery dispatch (lib/dispatch) acts as the runner, the store, or the buyer the shared app is showing. */
+if (isLive) {
+  void import('@/lib/dispatch/api').then(({ setDispatchAuth }) =>
+    setDispatchAuth(async (as) => {
+      const portal: Portal = as === 'buyer' ? (await import('@/store/session')).useSession.getState().as : as;
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
     }),
   );
 }

@@ -222,7 +222,8 @@ type BusinessState = {
   setDay: (day: DayKey, patch: Partial<DayHours>) => void;
   /** Copy one day's hours onto other days. */
   copyDay: (from: DayKey, to: DayKey[]) => void;
-  setStatus: (id: string, status: VendorOrderStatus) => void;
+  /** Moves an order on. `seal`: live deliveries in sticker mode, the number on the sticker the store scanned at "Mark ready". */
+  setStatus: (id: string, status: VendorOrderStatus, seal?: string) => void;
   /** Delivery handed to the runner; in the prototype the student "confirms" a few seconds later. Live, the runner's seal scan does this. */
   handToRunner: (id: string, onDelivered: (order: VendorOrder) => void) => void;
   /** At the counter: the student's code completes a pickup and releases the money. */
@@ -286,10 +287,10 @@ export const useBusiness = create<BusinessState>((set, get) => ({
     }
     set((s) => ({ hours: copy(s.hours) }));
   },
-  setStatus: (id, status) => {
+  setStatus: (id, status, seal) => {
     const before = get().orders.find((o) => o.id === id);
     orderEdits++;
-    set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status } : o)) }));
+    set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, status, ...(seal ? { seal } : {}) } : o)) }));
     if (!ordersLive || !before?.dbId) return;
     const { dbId, fulfillment } = before;
     const steps = stepsTo(before.dbStatus, status);
@@ -297,8 +298,9 @@ export const useBusiness = create<BusinessState>((set, get) => ({
     stepping++;
     void (async () => {
       const db = await vendorDatabase();
-      // A delivery is sealed when it's ready: the runner and the student scan this number.
-      for (const step of steps) await orderQueries.vendorStep(db, dbId, step, step === 'ready' && fulfillment === 'delivery' ? sealFor(id) : undefined);
+      // A delivery is sealed when it's ready: the runner and the student scan this number
+      // (lib/seals: the order number's seal, or the real sticker in sticker mode).
+      for (const step of steps) await orderQueries.vendorStep(db, dbId, step, step === 'ready' && fulfillment === 'delivery' ? (seal ?? sealFor(id)) : undefined);
     })()
       .catch(() => toast(`Couldn’t update ${id}. Check your connection.`, '⚠️'))
       .finally(() => {

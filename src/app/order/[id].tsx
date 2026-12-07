@@ -7,7 +7,9 @@ import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue,
 
 import { CampusMap } from '@/components/campus-map';
 import { PushPrompt } from '@/components/notify/push-prompt';
+import { LiveRunnerOffers } from '@/components/runners/live-offers';
 import { RunnerAvatar, RunnerBadge, RunnerOffers, RunnerStats } from '@/components/runners/runner-ui';
+import { LiveScanSheet } from '@/components/scan/live-scan-sheet';
 import { ScanSheet } from '@/components/scan/scan-sheet';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { ArtTile } from '@/components/ui/art-tile';
@@ -28,15 +30,22 @@ import { me } from '@/data/user';
 import type { Vendor } from '@/data/vendors';
 import { useCatalogueReady, useVendor } from '@/hooks/use-catalogue';
 import { useLayout } from '@/hooks/use-layout';
+import { useNow } from '@/hooks/use-now';
 import { isLive } from '@/lib/backend/config';
 import { isUuid, ordersLive } from '@/lib/catalogue';
+import { fromServer } from '@/lib/clock';
+import { alongRoute, arrivalLabel, arrivalMinutes, dispatchApi, dispatchMessage } from '@/lib/dispatch';
+import { STALE_MS } from '@/lib/dispatch/geo';
+import { useRunnerPosition } from '@/lib/dispatch/location';
 import { clockTime, naira } from '@/lib/format';
+import { sameSeal } from '@/lib/seals';
 import { walkRoute } from '@/lib/walk';
 import { useCall } from '@/store/calls';
 import { useChats } from '@/store/chats';
 import { useOps } from '@/store/ops';
 import { FLOW, isActive, STATUS_COPY, useOrders, type Order } from '@/store/orders';
 import { useProfile } from '@/store/profile';
+import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -70,6 +79,31 @@ export default function OrderScreen() {
   const bestRunner = rankRunners(food, favourites)[0]?.id;
   /** A live order: the store, the runner and the server move it on, not this screen. */
   const live = ordersLive && !!order?.dbId;
+  const buyer = useSession((s) => s.as);
+  const nowTrusted = useNow(live ? 15_000 : 3_600_000);
+  // Live: where the runner is while the bag is on its way (a Realtime broadcast, never stored).
+  const position = useRunnerPosition(order?.dbId, buyer, live && status === 'on_the_way' && !arrived);
+  const vendorPlaceId = vendor?.placeId;
+  const dropSpotId = order?.dropSpotId;
+  const pickedUpAt = order?.history.on_the_way;
+  useEffect(() => {
+    if (!live || !delivery || !vendorPlaceId) return;
+    if (arrived || status === 'delivered' || status === 'refunded') {
+      progress.set(withTiming(1, { duration: 400 }));
+      return;
+    }
+    if (status !== 'on_the_way') return;
+    // The marker follows the runner's live position; without one, the time since pickup.
+    const way = walkRoute(placeById(vendorPlaceId).id, placeById(spotById(dropSpotId)?.placeId ?? me.hostelPlaceId).id);
+    const deviceNow = fromServer(nowTrusted);
+    const fraction =
+      position && deviceNow - position.at <= STALE_MS
+        ? alongRoute(way.points, position).fraction
+        : pickedUpAt != null
+          ? Math.min(0.95, (deviceNow - pickedUpAt) / 60_000 / Math.max(1, way.minutes))
+          : 0;
+    progress.set(withTiming(fraction, { duration: 800, easing: Easing.inOut(Easing.quad) }));
+  }, [live, delivery, vendorPlaceId, dropSpotId, arrived, status, position, pickedUpAt, nowTrusted, progress]);
 
   // Live: an order opened from a link may not be loaded yet.
   const [looked, setLooked] = useState(!ordersLive);
@@ -125,6 +159,14 @@ export default function OrderScreen() {
   const done = order.status === 'delivered' || order.status === 'collected';
   const refunded = order.status === 'refunded';
   const runner = order.liveRunner ?? runnerById(order.runnerId);
+  // Live: when the runner arrives, from their position (or the walk's length since pickup).
+  const liveEta =
+    live && delivery && order.status === 'on_the_way' && !order.arrivedAt
+      ? arrivalLabel(
+          arrivalMinutes({ routePoints: route.points, routeMinutes: route.minutes, position, pickedUpAt: order.history.on_the_way ?? null, now: fromServer(nowTrusted) }),
+          'Arriving in ~5 min',
+        )
+      : null;
 
   const skip = () => {
     if (delivery && order.status === 'preparing' && !runnerId && bestRunner) assignRunner(order.id, bestRunner);
@@ -168,7 +210,7 @@ export default function OrderScreen() {
       <View style={[styles.eta, { backgroundColor: t.surface }]}>
         {!done && !refunded && <PulseDot color={t.success} size={8} />}
         <Text variant="smallStrong">
-          {etaLabel(order, vendor)}
+          {liveEta ?? etaLabel(order, vendor)}
           {!delivery && order.status === 'ready' ? ` · ${route.minutes} min walk` : ''}
         </Text>
       </View>
@@ -188,22 +230,30 @@ export default function OrderScreen() {
             : order.status === 'refunded' && order.issue === 'declined'
               ? `${vendor.name} couldn’t take this order, so every naira is on its way back to you.`
             : delivery && order.status === 'preparing' && !runner
-              ? 'Choose a runner below — the bag leaves as soon as one has it.'
+              ? live && choice !== 'choose'
+                ? 'We’re finding you a runner — the bag leaves as soon as one has it.'
+                : 'Choose a runner below — the bag leaves as soon as one has it.'
               : STATUS_COPY[order.status].detail}
       </Text>
     </Animated.View>
   );
 
   const offers =
-    !live && delivery && !runner && choice === 'choose' && (order.status === 'accepted' || order.status === 'preparing') ? (
-      <RunnerOffers
-        food={food}
-        onChoose={(rid, auto) => {
-          assignRunner(order.id, rid);
-          const r = runnerById(rid);
-          toast(auto ? `We picked ${r?.name} for you` : `${r?.name} is your runner`, '🛵');
-        }}
-      />
+    delivery && !runner && choice === 'choose' && (order.status === 'accepted' || order.status === 'preparing') ? (
+      live ? (
+        order.dbId ? (
+          <LiveRunnerOffers dbId={order.dbId} food={food} />
+        ) : null
+      ) : (
+        <RunnerOffers
+          food={food}
+          onChoose={(rid, auto) => {
+            assignRunner(order.id, rid);
+            const r = runnerById(rid);
+            toast(auto ? `We picked ${r?.name} for you` : `${r?.name} is your runner`, '🛵');
+          }}
+        />
+      )
     ) : null;
 
   const riderCard = delivery && runner && !refunded ? <RunnerCard runner={runner} /> : null;
@@ -411,9 +461,112 @@ function DoorCard({ order }: { order: Order }) {
   /** How the student is confirming: they scanned the seal, or their phone can't scan and they'll give the code. */
   const [checking, setChecking] = useState<false | 'scan' | 'code'>(false);
   const runner = order.liveRunner ?? runnerById(order.runnerId);
-  // Live orders: the student scans as soon as the bag is with the runner (arrival isn't tracked yet).
+  const live = ordersLive && !!order.dbId;
+  // Live: what the camera read (the server compares it), and what came of a scan that didn't match.
+  const [scannedSeal, setScannedSeal] = useState('');
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState<string>();
+  const [mismatch, setMismatch] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  // Live orders: the student can scan as soon as the bag is with the runner, before the runner taps
+  // "I'm at the drop spot" (arrivedAt), so a runner who forgets doesn't hold them up.
   const atDoor = !!order.arrivedAt;
-  const arrived = order.status === 'on_the_way' && (atDoor || (ordersLive && !!order.dbId));
+  const arrived = order.status === 'on_the_way' && (atDoor || live);
+  const enjoy = () => toast(`Enjoy! ${runner?.name ?? 'Your runner'} and the vendor have been paid`, '🎉');
+  const reload = async () => {
+    if (order.dbId) await useOrders.getState().fetchOrder(order.dbId).catch(() => null);
+    return useOrders.getState().orders.find((o) => o.dbId === order.dbId);
+  };
+
+  /** A broken or missing seal: don't accept. Full refund, nobody paid. */
+  const refuse = async () => {
+    if (!(await refuseDelivery(order.id))) {
+      toast('Couldn’t refuse the delivery. Check your connection and try again.', '⚠️');
+      return;
+    }
+    if (ordersLive && order.dbId) {
+      // The server refunded it, paid nobody and filed the report for the safety team.
+      toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
+      return;
+    }
+    // The team sees it in the ops console, and the runner can't take jobs until it's reviewed.
+    const { firstName, lastName } = useProfile.getState();
+    useOps.getState().addIncident({
+      orderId: order.id,
+      kind: 'broken_seal',
+      title: 'Seal broken at the door',
+      detail: `The student refused the bag${order.seal ? ` (seal ${order.seal})` : ''}. Refunded ${naira(order.quote.total)} automatically; nobody was paid.`,
+      student: `${firstName} ${lastName.slice(0, 1)}.`,
+      vendorId: order.vendorId,
+      runnerId: order.runnerId,
+    });
+    if (order.runnerId) useOps.getState().pauseRunner(order.runnerId, true);
+    toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
+  };
+
+  /** Live: the student's camera read a seal. A match asks "is it unbroken?"; anything else goes to the server. */
+  const scannedAtDoor = async (seal: string) => {
+    if (!order.dbId) return;
+    // The store may have sealed it again since this screen loaded.
+    const expected = sameSeal(seal, order.seal) ? order.seal : (await reload())?.seal;
+    if (sameSeal(seal, expected)) {
+      setScannedSeal(seal);
+      setScanning(false);
+      setChecking('scan');
+      return;
+    }
+    setScanBusy(true);
+    try {
+      const res = await dispatchApi.doorScan(order.dbId, seal);
+      if (res === 'wrong_bag') {
+        setScanError('That’s the seal on another bag your runner is carrying. Ask them for yours.');
+      } else if (res === 'delivered') {
+        setScanning(false);
+        void reload();
+        enjoy();
+      } else {
+        setScanning(false);
+        setMismatch(true);
+      }
+    } catch (e) {
+      setScanError(dispatchMessage(e));
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const confirm = async () => {
+    if (live && checking === 'scan' && order.dbId) {
+      // The server compares the seal that was scanned with the order's (door_scan): a match pays everyone.
+      setConfirming(true);
+      let result: string | null = null;
+      try {
+        result = await dispatchApi.doorScan(order.dbId, scannedSeal);
+      } catch (e) {
+        toast(dispatchMessage(e), '⚠️');
+      } finally {
+        setConfirming(false);
+      }
+      if (result === 'delivered') {
+        void reload();
+        enjoy();
+      } else if (result) {
+        setChecking(false);
+        setMismatch(true);
+      }
+      return;
+    }
+    if (!(await confirmDelivery(order.id))) {
+      // Live: the runner may have entered your code a moment ago, which finished it already.
+      if (live && (await reload())?.status === 'delivered') {
+        enjoy();
+        return;
+      }
+      toast('Couldn’t confirm the delivery. Check your connection and try again.', '⚠️');
+      return;
+    }
+    enjoy();
+  };
 
   if (!arrived) {
     return (
@@ -440,7 +593,33 @@ function DoorCard({ order }: { order: Order }) {
     <Animated.View entering={FadeIn.duration(220)}>
       <LinearGradient colors={brandGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.door}>
         <Stripes color="rgba(255,255,255,0.08)" />
-        {checking ? (
+        {mismatch ? (
+          <View style={{ gap: 12 }}>
+            <View style={styles.inline}>
+              <Icon name="alert-circle" size={22} tint="#fff" />
+              <Text variant="bodyStrong" style={{ color: '#fff', flex: 1 }}>
+                This seal doesn’t match your order
+              </Text>
+            </View>
+            <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>Don’t accept the bag</Text>
+            <Text variant="small" style={{ color: 'rgba(255,255,255,0.9)' }}>
+              Check the sticker and scan it again. If it’s still wrong, refuse it: every naira comes back to you and nobody is paid.
+            </Text>
+            <Button
+              title="Scan again"
+              variant="inverse"
+              size="lg"
+              full
+              icon="scan"
+              onPress={() => {
+                setMismatch(false);
+                setScanError(undefined);
+                setScanning(true);
+              }}
+            />
+            <Button title="Refuse it — refund me" variant="secondary" full icon="close-circle" onPress={() => void refuse()} />
+          </View>
+        ) : checking ? (
           <View style={{ gap: 12 }}>
             <View style={styles.inline}>
               <Icon name={checking === 'scan' ? 'checkmark-circle' : 'keypad'} size={22} tint="#fff" />
@@ -458,43 +637,15 @@ function DoorCard({ order }: { order: Order }) {
               size="lg"
               full
               icon="lock-open"
-              onPress={async () => {
-                if (!(await confirmDelivery(order.id))) {
-                  toast('Couldn’t confirm the delivery. Check your connection and try again.', '⚠️');
-                  return;
-                }
-                toast(`Enjoy! ${runner?.name ?? 'Your runner'} and the vendor have been paid`, '🎉');
-              }}
+              loading={confirming}
+              onPress={() => void confirm()}
             />
             <Button
               title="It’s broken or missing — don’t accept"
               variant="secondary"
               full
               icon="close-circle"
-              onPress={async () => {
-                if (!(await refuseDelivery(order.id))) {
-                  toast('Couldn’t refuse the delivery. Check your connection and try again.', '⚠️');
-                  return;
-                }
-                if (ordersLive && order.dbId) {
-                  // The server refunded it, paid nobody and filed the report for the safety team.
-                  toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
-                  return;
-                }
-                // The team sees it in the ops console, and the runner can't take jobs until it's reviewed.
-                const { firstName, lastName } = useProfile.getState();
-                useOps.getState().addIncident({
-                  orderId: order.id,
-                  kind: 'broken_seal',
-                  title: 'Seal broken at the door',
-                  detail: `The student refused the bag${order.seal ? ` (seal ${order.seal})` : ''}. Refunded ${naira(order.quote.total)} automatically; nobody was paid.`,
-                  student: `${firstName} ${lastName.slice(0, 1)}.`,
-                  vendorId: order.vendorId,
-                  runnerId: order.runnerId,
-                });
-                if (order.runnerId) useOps.getState().pauseRunner(order.runnerId, true);
-                toast(`Refunded ${naira(order.quote.total)} — we’re reviewing what happened`, '🛡️');
-              }}
+              onPress={() => void refuse()}
             />
           </View>
         ) : (
@@ -525,7 +676,7 @@ function DoorCard({ order }: { order: Order }) {
           </View>
         )}
       </LinearGradient>
-      {scanning && order.seal && (
+      {scanning && order.seal && !live && (
         <ScanSheet
           title="Scan the seal"
           hint={`Point your camera at the QR on the seal sticker. It should read ${order.seal}.`}
@@ -535,6 +686,17 @@ function DoorCard({ order }: { order: Order }) {
             setScanning(false);
             setChecking('scan');
           }}
+        />
+      )}
+      {scanning && live && (
+        <LiveScanSheet
+          title="Scan the seal"
+          hint={order.seal ? `Point your camera at the QR on the seal sticker. It should read ${order.seal}.` : 'Point your camera at the QR on the seal sticker.'}
+          busy={scanBusy}
+          error={scanError}
+          onRetry={() => setScanError(undefined)}
+          onClose={() => setScanning(false)}
+          onScanned={(seal) => void scannedAtDoor(seal)}
         />
       )}
     </Animated.View>
@@ -597,7 +759,7 @@ function RefundCard({ order, vendor }: { order: Order; vendor: Vendor }) {
           </View>
         </View>
         {[
-          'The runner is suspended while our safety team reviews the seal and their GPS trail',
+          ordersLive && order.dbId ? 'The campus team reviews what happened with the runner, who isn’t paid for this order' : 'The runner is suspended while our safety team reviews the seal and their GPS trail',
           `${vendor.name} has been asked to check how the bag was sealed`,
           'Don’t eat anything from a bag with a broken seal — if you already did and feel unwell, tap below',
         ].map((s) => (

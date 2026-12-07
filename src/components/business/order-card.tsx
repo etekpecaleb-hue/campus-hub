@@ -5,6 +5,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp, LinearTransition } from 'react-
 import { useNow } from '@/components/business/ui';
 import { QrCode } from '@/components/events/qr-code';
 import { RunnerAvatar, RunnerBadge, RunnerStats } from '@/components/runners/runner-ui';
+import { LiveScanSheet } from '@/components/scan/live-scan-sheet';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,8 +18,9 @@ import { COMMISSION_RATE } from '@/data/business';
 import { tierOf } from '@/data/runners';
 import { ordersLive } from '@/lib/catalogue';
 import { toTrusted } from '@/lib/clock';
+import { dispatchApi, dispatchMessage } from '@/lib/dispatch';
 import { naira } from '@/lib/format';
-import { sealFor } from '@/lib/seals';
+import { SEAL_SOURCE, sealFor } from '@/lib/seals';
 import { useBusiness, type VendorOrder } from '@/store/business';
 import { runnerProfile as runner, runnerTier } from '@/store/runner';
 import { fonts, radius } from '@/theme/tokens';
@@ -35,6 +37,9 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
   const t = useTheme();
   const now = useNow();
   const setStatus = useBusiness((s) => s.setStatus);
+  // Live deliveries with real stickers: "Mark ready" scans the seal the store puts on the bag.
+  const [sealing, setSealing] = useState(false);
+  const scanSticker = ordersLive && SEAL_SOURCE === 'stickers' && order.fulfillment === 'delivery';
   const waited = (now - toTrusted(order.placedAt)) / 60_000;
   const urgent = order.status === 'new' && waited >= 3;
   const initials = order.customer.name
@@ -139,8 +144,24 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
             variant="brand"
             icon="bag-check"
             onPress={() => {
+              if (scanSticker) {
+                setSealing(true);
+                return;
+              }
               setStatus(order.id, 'ready');
               toast(order.fulfillment === 'delivery' ? `${order.id} ready — seal the bag, a runner is on the way 🛵` : `${order.id} ready — student notified to pick up`, '🔔');
+            }}
+          />
+        )}
+        {sealing && (
+          <LiveScanSheet
+            title="Scan the seal on the bag"
+            hint={`Stick a numbered seal across the opening of ${order.id}'s bag, then scan its QR. The runner and the student scan the same seal.`}
+            onClose={() => setSealing(false)}
+            onScanned={(seal) => {
+              setSealing(false);
+              setStatus(order.id, 'ready', seal);
+              toast(`${order.id} is sealed and ready — a runner is on the way`, '🛵');
             }}
           />
         )}
@@ -173,6 +194,10 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
   const [checking, setChecking] = useState(false);
+  // Live, sticker mode: a fresh seal on a bag the runner couldn't match (vendor_reseal).
+  const [resealing, setResealing] = useState(false);
+  const [resealError, setResealError] = useState<string>();
+  const [resealBusy, setResealBusy] = useState(false);
   const net = naira(order.total * (1 - COMMISSION_RATE));
   const seal = order.seal ?? sealFor(order.id);
   // Live orders: the runner who accepted the delivery, if one has yet. Prototype: the sample runner.
@@ -239,6 +264,37 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
             {first} scans the seal before leaving — no code needed from you. When {order.customer.name.split(' ')[0]} finds it unbroken and scans it, you get {net} and
             the runner is paid, at the same moment.
           </Text>
+          {ordersLive && SEAL_SOURCE === 'stickers' && order.dbId && (
+            <Tap onPress={() => setResealing(true)} style={{ alignSelf: 'center' }}>
+              <Text variant="smallStrong" color="primary">
+                Put a new seal on the bag? Scan it here
+              </Text>
+            </Tap>
+          )}
+          {resealing && order.dbId && (
+            <LiveScanSheet
+              title="Scan the new seal"
+              hint="Stick a fresh seal across the bag’s opening, then scan its QR. The runner scans this one to collect it."
+              busy={resealBusy}
+              error={resealError}
+              onRetry={() => setResealError(undefined)}
+              onClose={() => setResealing(false)}
+              onScanned={async (fresh) => {
+                if (!order.dbId) return;
+                setResealBusy(true);
+                try {
+                  await dispatchApi.reseal(order.dbId, fresh);
+                  setResealing(false);
+                  toast(`New seal saved for ${order.id} — the runner scans it to collect the bag`, '🛡️');
+                  void useBusiness.getState().syncOrders();
+                } catch (e) {
+                  setResealError(dispatchMessage(e));
+                } finally {
+                  setResealBusy(false);
+                }
+              }}
+            />
+          )}
           <View style={styles.row}>
             <Button title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} full />
             <Button
@@ -249,8 +305,8 @@ export function HandoverSheet({ order, onClose }: { order: VendorOrder; onClose:
               full
               onPress={() => {
                 if (ordersLive) {
-                  // The runner's scan of this seal is what moves the order on (runner_pickup).
-                  toast(`${order.id} moves to “With runner” when ${first === 'The runner' ? 'the runner' : first} scans seal ${seal}`, '🛵');
+                  // The runner's scan of this seal is what moves the order on (runner_scan_seal). No seal numbers in toasts.
+                  toast(`${order.id} moves to “With runner” when ${first === 'The runner' ? 'the runner' : first} scans the seal`, '🛵');
                   onClose();
                   return;
                 }

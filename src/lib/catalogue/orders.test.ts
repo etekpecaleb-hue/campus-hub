@@ -51,6 +51,7 @@ const row = (over: Partial<OrderRow> = {}): OrderRow => ({
 describe('status', () => {
   test('the student’s view', () => {
     assert.equal(appOrderStatus('pending_payment', 'delivery'), null);
+    assert.equal(appOrderStatus('expired', 'delivery'), null);
     assert.equal(appOrderStatus('placed', 'pickup'), 'placed');
     // a sealed delivery waiting for its runner is still "preparing" to the student
     assert.equal(appOrderStatus('ready', 'delivery'), 'preparing');
@@ -61,6 +62,7 @@ describe('status', () => {
 
   test('the vendor dashboard: ready → with runner → completed', () => {
     assert.equal(vendorOrderStatus('pending_payment'), null);
+    assert.equal(vendorOrderStatus('expired'), null);
     assert.equal(vendorOrderStatus('placed'), 'new');
     assert.equal(vendorOrderStatus('accepted'), 'preparing');
     assert.equal(vendorOrderStatus('preparing'), 'preparing');

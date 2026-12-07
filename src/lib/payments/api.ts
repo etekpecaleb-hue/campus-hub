@@ -41,6 +41,7 @@ function configured() {
 const MESSAGES: Record<string, string> = {
   sign_in_required: 'Sign in again to pay online.',
   nothing_to_pay: 'This has already been paid.',
+  order_expired: 'This order waited too long for payment, so it was cancelled. Nothing was charged — place it again.',
   not_yours: 'You can’t pay for this from your account.',
   email_required: 'Add an email address to your account to pay online.',
   paystack_unavailable: 'Paystack didn’t answer. Nothing was charged — try again.',
