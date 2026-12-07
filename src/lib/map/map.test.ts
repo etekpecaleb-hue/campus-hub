@@ -355,9 +355,11 @@ test('places the route already names lose their own label, and the style stays v
 
 test('the web map’s worker copy matches the installed maplibre-gl (run `npm run map:worker` after updating it)', () => {
   const require = createRequire(import.meta.url);
-  const installed = readFileSync(join(dirname(require.resolve('maplibre-gl/package.json')), 'dist', 'maplibre-gl-worker.mjs'));
-  const copy = readFileSync(new URL('../../../public/map/maplibre-gl-worker.mjs', import.meta.url));
-  assert.ok(installed.equals(copy), 'public/map/maplibre-gl-worker.mjs is out of date');
+  // Line endings aside: Git on Windows may check the copy out with CRLF.
+  const text = (file: string | URL) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const installed = text(join(dirname(require.resolve('maplibre-gl/package.json')), 'dist', 'maplibre-gl-worker.mjs'));
+  const copy = text(new URL('../../../public/map/maplibre-gl-worker.mjs', import.meta.url));
+  assert.ok(installed === copy, 'public/map/maplibre-gl-worker.mjs is out of date');
 });
 
 test('every colour in the style comes from the theme (no hard-coded colours)', () => {
