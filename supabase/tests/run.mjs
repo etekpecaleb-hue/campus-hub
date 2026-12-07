@@ -23,6 +23,7 @@ import { dispatchChecks } from './dispatch-checks.mjs';
 import { eventsChecks } from './events-checks.mjs';
 import { feedChecks } from './feed-checks.mjs';
 import { libraryChecks } from './library-checks.mjs';
+import { callsChecks } from './calls-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -266,6 +267,9 @@ await feedChecks({ exec, one, rows, as, fails, ok });
 
 // ── The library and AI study help: review, search, downloads, takedowns, AI limits (tests/library-checks.mjs) ─
 await libraryChecks({ exec, one, rows, as, fails, ok });
+
+// ── Calls: who may call, ringing, missed calls, groups, runners, the provider (tests/calls-checks.mjs) ─
+await callsChecks({ exec, one, rows, as, fails, ok });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
