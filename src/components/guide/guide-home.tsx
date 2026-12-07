@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { EntryRow, GuideCard, GuideFrame } from '@/components/guide/guide-ui';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
@@ -71,7 +71,7 @@ export function GuideHome() {
   const map = (
     <GuideCard title="The campus map" emoji="🗺️" subtitle="Tap a place to open it in the guide.">
       <View style={styles.map}>
-        <CampusMap onPlacePress={(p) => router.push(`/guide/${p.id}`)} aspectRatio={isDesktop ? 1.5 : 1.1} label={`Map of ${campus.name}: tap a place to open it`} />
+        <CampusMapView onPlacePress={(p) => router.push(`/guide/${p.id}`)} aspectRatio={isDesktop ? 1.5 : 1.1} label={`Map of ${campus.name}: tap a place to open it`} />
       </View>
     </GuideCard>
   );

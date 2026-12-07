@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, LinearTransition, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { PushPrompt } from '@/components/notify/push-prompt';
 import { LiveRunnerOffers } from '@/components/runners/live-offers';
 import { RunnerAvatar, RunnerBadge, RunnerOffers, RunnerStats } from '@/components/runners/runner-ui';
@@ -197,7 +197,7 @@ export default function OrderScreen() {
 
   const mapCard = (
     <Card padded={false} style={{ overflow: 'hidden' }}>
-      <CampusMap
+      <CampusMapView
         route={route}
         from={delivery ? vendorPlace : otherPlace}
         to={delivery ? otherPlace : vendorPlace}

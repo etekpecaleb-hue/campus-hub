@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { messageSummary } from '@/components/chat/chat-list';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -251,7 +251,7 @@ export function LocationPicker({ onClose, onSend }: { onClose: () => void; onSen
     <Sheet title="Share a location" onClose={onClose}>
       <SheetSection title="Pick a place on the map">
         <View style={styles.map}>
-          <CampusMap to={picked} you={placeById(hostel).door} onPlacePress={setPicked} aspectRatio={1.35} label="Campus map — tap a place to share it" />
+          <CampusMapView to={picked} you={placeById(hostel).door} onPlacePress={setPicked} aspectRatio={1.35} label="Campus map — tap a place to share it" />
         </View>
         {picked ? (
           <View style={styles.pickedRow}>

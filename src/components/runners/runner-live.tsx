@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { CodeInput } from '@/components/onboarding/code-input';
 import { PayoutAccountSheet } from '@/components/pay/payout-account-sheet';
 import { RunnerHeader, RunnerHistory, RunnerJobRow, RunnerLayout, RunnerLevel, runnerStyles as styles, RunnerWallet } from '@/components/runners/runner-cards';
@@ -215,7 +215,7 @@ function TripMap({ store, drop, trip, label, note }: { store: Place; drop: Place
   return (
     <View style={{ gap: 8 }}>
       <View style={styles.tripMap}>
-        <CampusMap route={trip} from={store} to={drop} aspectRatio={1.7} label={label} />
+        <CampusMapView route={trip} from={store} to={drop} aspectRatio={1.7} label={label} />
       </View>
       <View style={styles.inline}>
         <Icon name="walk" size={16} color="primary" />

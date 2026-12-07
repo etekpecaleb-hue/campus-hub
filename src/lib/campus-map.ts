@@ -1,7 +1,10 @@
-import { placeAt, places, type PlaceKind, type Point } from '@/data/campus';
+import { placeAt, type Point } from '@/data/campus';
 import { AREA } from '@/data/campus-area';
 import { AREAS, BUILDINGS, GEO, OUTLINE, OUTSIDE_ROADS, ROAD_NAMES, type GeoArea } from '@/data/campus-geo';
+import { namedBuildings, zoneOf, type BuildingName, type Zone } from '@/lib/map/overlay';
 import { walkNetwork } from '@/lib/walk';
+
+export type { BuildingName, Zone };
 
 /** What the map shows: the map point at the centre, and the zoom in screen pixels per metre. */
 export type MapView = { cx: number; cy: number; k: number };
@@ -104,10 +107,6 @@ export const DRAWN_ROAD_STYLE = [
 
 // ── The simple drawn map ─────────────────────────────────────────────────────
 
-export type Zone = 'academic' | 'hostel' | 'office' | 'food' | 'plain';
-
-const ZONE_OF: Partial<Record<PlaceKind, Zone>> = { academic: 'academic', hostel: 'hostel', office: 'office', food: 'food' };
-
 /** Each zone's blocks joined into paths by size: [large ≥ 600 m², medium ≥ 150 m², small]. */
 export type DrawnLayers = Record<Zone, [string, string, string]>;
 
@@ -117,28 +116,15 @@ export const BLOCK_ZOOM = [0, 0.35, 0.9];
 let drawn: DrawnLayers | undefined;
 
 /**
- * Buildings as blocks (their smallest enclosing rectangle), coloured by zone: a curated place's own
- * kind, OSM's "university" buildings, or the zone of the nearest curated place within 70 m.
+ * Buildings as blocks (their smallest enclosing rectangle), coloured by zone (`zoneOf`, shared with
+ * the GL maps): a curated place's own kind, OSM's "university" buildings, or the nearest place's.
  */
 export function drawnLayers(): DrawnLayers {
   if (drawn) return drawn;
   const out: DrawnLayers = { academic: ['', '', ''], hostel: ['', '', ''], office: ['', '', ''], food: ['', '', ''], plain: ['', '', ''] };
-  const zoned = places.filter((p) => ZONE_OF[p.kind]);
   for (const b of BUILDINGS) {
     if (!b.block) continue;
-    const own = placeAt(b.id);
-    let zone: Zone = b.off ? 'plain' : (own && ZONE_OF[own.kind]) || (b.kind === 'academic' ? 'academic' : 'plain');
-    if (zone === 'plain' && !b.off) {
-      let nearest = 70;
-      for (const p of zoned) {
-        const d = Math.hypot(p.x - b.x, p.y - b.y);
-        if (d < nearest) {
-          nearest = d;
-          zone = ZONE_OF[p.kind] ?? 'plain';
-        }
-      }
-    }
-    out[zone][b.area >= 600 ? 0 : b.area >= 150 ? 1 : 2] += b.block;
+    out[zoneOf(b)][b.area >= 600 ? 0 : b.area >= 150 ? 1 : 2] += b.block;
   }
   drawn = out;
   return out;
@@ -146,28 +132,11 @@ export function drawnLayers(): DrawnLayers {
 
 // ── Labels ───────────────────────────────────────────────────────────────────
 
-export type BuildingName = { key: string; name: string; x: number; y: number; area: number };
-
-let buildingNames: BuildingName[] | undefined;
-
 /**
  * OSM names for buildings that no curated place covers — one label per name and neighbourhood
- * (EDC is ten buildings in a ring; it gets one label).
+ * (EDC is ten buildings in a ring; it gets one label). Shared with the GL maps (lib/map/overlay).
  */
-export function osmBuildingNames(): BuildingName[] {
-  if (buildingNames) return buildingNames;
-  const curatedNames = new Set(places.map((p) => p.name.toLowerCase()));
-  const out: BuildingName[] = [];
-  for (const b of [...BUILDINGS].sort((m, n) => n.area - m.area)) {
-    if (b.off || !b.name || placeAt(b.id)) continue;
-    const name = b.name;
-    if (curatedNames.has(name.toLowerCase())) continue;
-    if (out.some((o) => o.name.toLowerCase() === name.toLowerCase() && Math.hypot(o.x - b.x, o.y - b.y) < 160)) continue;
-    out.push({ key: b.id, name, x: b.x, y: b.y, area: b.area });
-  }
-  buildingNames = out;
-  return out;
-}
+export const osmBuildingNames = (): BuildingName[] => namedBuildings();
 
 export const roadNames = () => ROAD_NAMES;
 
