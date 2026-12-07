@@ -32,7 +32,6 @@ import { useLayout } from '@/hooks/use-layout';
 import { useOpenNow } from '@/hooks/use-live-vendor';
 import { useNow } from '@/hooks/use-now';
 import { isLive } from '@/lib/backend';
-import { isLive } from '@/lib/backend/config';
 import { zonedDate } from '@/lib/clock';
 import { fromDocument, type LocalFile } from '@/lib/media';
 import { useChats } from '@/store/chats';
