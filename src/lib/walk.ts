@@ -1,9 +1,12 @@
-import { placeById, type Point } from '@/data/campus';
-import { WALK_EDGES, WALK_NODES } from '@/data/campus-geo';
+import { placeById, type Point } from '../data/campus';
+import { WALK_EDGES, WALK_NODES } from '../data/campus-geo';
 
 /**
- * Walking routes on the campus paths (OpenStreetMap's roads and footpaths inside the RSU boundary):
- * door → nearest path → shortest way along the network (Dijkstra) → nearest path → door.
+ * Walking routes on the campus paths: OpenStreetMap's roads and footpaths inside the RSU boundary,
+ * built into data/campus-geo by scripts/build-campus-map.mjs and shipped with the app, so routing
+ * works offline. Door → nearest path → shortest way along the network (Dijkstra on a binary heap)
+ * → nearest path → door. Every map, drop spot, event and guide page shares this one router.
+ * Relative imports only: tested with node (lib/map/map.test.ts).
  */
 
 export type Walk = {
@@ -25,7 +28,11 @@ export function walkLabel(walk: Walk) {
 }
 
 type Edge = { a: number; b: number; kind: number; pts: Point[]; cum: number[]; len: number };
-type Network = { nodes: Point[]; edges: Edge[]; adj: number[][] };
+/** Path segments bucketed by square cell, so snapping a point looks at its neighbourhood only. */
+type Grid = { size: number; x0: number; y0: number; cols: number; rows: number; cells: number[][] };
+type Network = { nodes: Point[]; edges: Edge[]; adj: number[][]; grid: Grid };
+
+const CELL = 60;
 
 let network: Network | undefined;
 
@@ -47,31 +54,84 @@ export function walkNetwork(): Network {
     adj[e.a].push(i);
     if (e.b !== e.a) adj[e.b].push(i);
   });
-  network = { nodes, edges, adj };
+  network = { nodes, edges, adj, grid: buildGrid(edges) };
   return network;
+}
+
+function buildGrid(edges: Edge[]): Grid {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const e of edges)
+    for (const p of e.pts) {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+  if (!Number.isFinite(x0)) return { size: CELL, x0: 0, y0: 0, cols: 1, rows: 1, cells: [[]] };
+  const cols = Math.max(1, Math.ceil((x1 - x0) / CELL) + 1);
+  const rows = Math.max(1, Math.ceil((y1 - y0) / CELL) + 1);
+  const cells: number[][] = Array.from({ length: cols * rows }, () => []);
+  edges.forEach((e, ei) => {
+    for (let i = 1; i < e.pts.length; i++) {
+      const a = e.pts[i - 1];
+      const b = e.pts[i];
+      const c0 = Math.floor((Math.min(a.x, b.x) - x0) / CELL);
+      const c1 = Math.floor((Math.max(a.x, b.x) - x0) / CELL);
+      const r0 = Math.floor((Math.min(a.y, b.y) - y0) / CELL);
+      const r1 = Math.floor((Math.max(a.y, b.y) - y0) / CELL);
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * cols + c].push(ei, i);
+    }
+  });
+  return { size: CELL, x0, y0, cols, rows, cells };
 }
 
 type Snap = { edge: number; q: Point; d: number; along: number };
 
-/** The nearest point on any path. */
+/** The nearest point on any path: grid cells in growing rings until nothing nearer can be left. */
 function snap(p: Point): Snap | undefined {
-  const { edges } = walkNetwork();
+  const { edges, grid } = walkNetwork();
+  const { size, x0, y0, cols, rows, cells } = grid;
+  const col = Math.min(cols - 1, Math.max(0, Math.floor((p.x - x0) / size)));
+  const row = Math.min(rows - 1, Math.max(0, Math.floor((p.y - y0) / size)));
+  // How far outside the grid the point is. Anything in a cell `ring + 1` cells from the starting cell
+  // is at least hypot(outside, ring × size) away (the grid is a box, so its projection holds).
+  const outside = Math.hypot(Math.max(0, x0 - p.x, p.x - (x0 + cols * size)), Math.max(0, y0 - p.y, p.y - (y0 + rows * size)));
   let best: Snap | undefined;
-  for (let ei = 0; ei < edges.length; ei++) {
+  const look = (ei: number, i: number) => {
     const e = edges[ei];
-    for (let i = 1; i < e.pts.length; i++) {
-      const a = e.pts[i - 1];
-      const b = e.pts[i];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const l2 = dx * dx + dy * dy;
-      const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
-      const q = { x: a.x + dx * t, y: a.y + dy * t };
-      const d = Math.hypot(p.x - q.x, p.y - q.y);
-      if (!best || d < best.d) best = { edge: ei, q, d, along: e.cum[i - 1] + (e.cum[i] - e.cum[i - 1]) * t };
+    const a = e.pts[i - 1];
+    const b = e.pts[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+    const q = { x: a.x + dx * t, y: a.y + dy * t };
+    const d = Math.hypot(p.x - q.x, p.y - q.y);
+    if (!best || d < best.d) best = { edge: ei, q, d, along: e.cum[i - 1] + (e.cum[i] - e.cum[i - 1]) * t };
+  };
+  const maxRing = Math.max(cols, rows);
+  for (let ring = 0; ring <= maxRing; ring++) {
+    for (let r = row - ring; r <= row + ring; r++) {
+      if (r < 0 || r >= rows) continue;
+      for (let c = col - ring; c <= col + ring; c++) {
+        if (c < 0 || c >= cols) continue;
+        if (Math.max(Math.abs(r - row), Math.abs(c - col)) !== ring) continue;
+        const list = cells[r * cols + c];
+        for (let k = 0; k < list.length; k += 2) look(list[k], list[k + 1]);
+      }
     }
+    if (best && best.d <= Math.hypot(outside, ring * size)) break;
   }
   return best;
+}
+
+/** Where the nearest path is, and how far: for "you're off the paths" checks. */
+export function nearestPath(p: Point): { point: Point; metres: number } | undefined {
+  const s = snap(p);
+  return s && { point: s.q, metres: s.d };
 }
 
 /** The point `s` metres along a stretch. */
@@ -111,9 +171,57 @@ function endFor(spot: Spot): End[] {
   return [{ ...s, d: s.d + across, door: { x: spot.x, y: spot.y } }];
 }
 
+/** A min-heap of (cost, junction); stale entries are skipped when popped. */
+class Queue {
+  private costs: number[] = [];
+  private nodes: number[] = [];
+  get size() {
+    return this.costs.length;
+  }
+  push(cost: number, node: number) {
+    const { costs, nodes } = this;
+    let i = costs.length;
+    costs.push(cost);
+    nodes.push(node);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (costs[parent] <= cost) break;
+      costs[i] = costs[parent];
+      nodes[i] = nodes[parent];
+      i = parent;
+    }
+    costs[i] = cost;
+    nodes[i] = node;
+  }
+  pop(): [number, number] {
+    const { costs, nodes } = this;
+    const top: [number, number] = [costs[0], nodes[0]];
+    const lastCost = costs.pop()!;
+    const lastNode = nodes.pop()!;
+    const n = costs.length;
+    if (n) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        if (l >= n) break;
+        const r = l + 1;
+        const c = r < n && costs[r] < costs[l] ? r : l;
+        if (costs[c] >= lastCost) break;
+        costs[i] = costs[c];
+        nodes[i] = nodes[c];
+        i = c;
+      }
+      costs[i] = lastCost;
+      nodes[i] = lastNode;
+    }
+    return top;
+  }
+}
+
 /**
  * Shortest walk between two places on the map. Each end may have several doors; each joins the
  * paths in a straight line, and the route uses whichever pair of doors makes the shortest walk.
+ * Either end may also be any point (your location): it joins the nearest path.
  */
 export function walkBetween(fromDoors: Spot | Spot[], toDoors: Spot | Spot[]): Walk {
   const fromList = Array.isArray(fromDoors) ? fromDoors : [fromDoors];
@@ -129,13 +237,14 @@ export function walkBetween(fromDoors: Spot | Spot[], toDoors: Spot | Spot[]): W
   const ends = toList.flatMap(endFor);
   if (!starts.length || !ends.length) return straight();
 
-  // Dijkstra from every start door at once; a few hundred junctions, so a plain scan beats a heap.
+  // Dijkstra from every start door at once.
   const n = nodes.length;
   const dist = new Float64Array(n).fill(Infinity);
   const prevNode = new Int32Array(n).fill(-1);
   const prevEdge = new Int32Array(n).fill(-1);
   const viaStart = new Int32Array(n).fill(-1); // which start door a first junction was reached from
   const done = new Uint8Array(n);
+  const queue = new Queue();
   starts.forEach((s, i) => {
     const e = edges[s.edge];
     for (const [node, cost] of [
@@ -145,6 +254,7 @@ export function walkBetween(fromDoors: Spot | Spot[], toDoors: Spot | Spot[]): W
       if (cost < dist[node]) {
         dist[node] = cost;
         viaStart[node] = i;
+        queue.push(cost, node);
       }
     }
   });
@@ -156,16 +266,10 @@ export function walkBetween(fromDoors: Spot | Spot[], toDoors: Spot | Spot[]): W
       if (cost < best.cost) best = { cost, last: -1, s: si, t: ti };
     }),
   );
-  for (;;) {
-    let u = -1;
-    let du = Infinity;
-    for (let i = 0; i < n; i++) {
-      if (!done[i] && dist[i] < du) {
-        du = dist[i];
-        u = i;
-      }
-    }
-    if (u < 0 || du >= best.cost) break;
+  while (queue.size) {
+    const [du, u] = queue.pop();
+    if (done[u] || du > dist[u]) continue;
+    if (du >= best.cost) break;
     done[u] = 1;
     ends.forEach((t, ti) => {
       const e = edges[t.edge];
@@ -175,10 +279,12 @@ export function walkBetween(fromDoors: Spot | Spot[], toDoors: Spot | Spot[]): W
     for (const ei of adj[u]) {
       const e = edges[ei];
       const v = e.a === u ? e.b : e.a;
-      if (du + e.len < dist[v]) {
+      if (!done[v] && du + e.len < dist[v]) {
         dist[v] = du + e.len;
         prevNode[v] = u;
         prevEdge[v] = ei;
+        viaStart[v] = -1;
+        queue.push(dist[v], v);
       }
     }
   }

@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { PaymentOverlay, PaymentPicker, stageFor, type PayStage } from '@/components/pay/payment';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Badge } from '@/components/ui/badge';
@@ -268,7 +268,7 @@ export default function CheckoutScreen() {
           )}
           {spot && spotPlace && (
             <View style={styles.spotMap}>
-              <CampusMap
+              <CampusMapView
                 route={leg}
                 from={leg ? storePlace : undefined}
                 to={spotPlace}

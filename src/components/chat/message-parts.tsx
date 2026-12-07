@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { ArtTile } from '@/components/ui/art-tile';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Photo } from '@/components/ui/photo';
@@ -420,7 +420,7 @@ export function LocationCard({ location, mine, onDirections, onStop }: { locatio
   return (
     <View style={styles.location}>
       <View style={styles.map} pointerEvents="none">
-        <CampusMap to={place} focus={place.door} interactive={false} label={`Map showing ${place.name}`} />
+        <CampusMapView to={place} focus={place.door} interactive={false} label={`Map showing ${place.name}`} />
       </View>
       <View style={{ gap: 1 }}>
         <View style={styles.inline}>

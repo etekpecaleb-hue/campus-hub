@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { EntryRow, GuideCard, GuideFrame } from '@/components/guide/guide-ui';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -250,7 +250,7 @@ function Directions({ place, point, title, spotConfirmed }: { place?: Place; poi
         />
       )}
       <View style={styles.map}>
-        <CampusMap
+        <CampusMapView
           route={sameSpot ? undefined : walk}
           from={!start && !sameSpot ? fromPlace : undefined}
           to={place}

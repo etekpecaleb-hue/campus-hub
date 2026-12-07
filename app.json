@@ -54,7 +54,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "While you deliver an order, Campus Hub shares your location with that student so they can see you coming. It isn't stored, and it stops when the delivery ends."
+          "locationWhenInUsePermission": "Campus Hub uses your location only while you have it open: to show you on the campus map and walk you somewhere, and, while you deliver an order, to let that student see you coming. It isn't stored, and it stops when you close the map or the delivery ends."
         }
       ],
       "@livekit/react-native-expo-plugin",
@@ -64,7 +64,9 @@
           "cameraPermission": "Campus Hub uses your camera to take photos and videos for posts, stories and chats, to scan notes, to scan delivery seals, and for video calls.",
           "microphonePermission": "Campus Hub uses your microphone for calls and when you record a video."
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

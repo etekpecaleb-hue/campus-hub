@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { CodeInput } from '@/components/onboarding/code-input';
 import { PayoutAccountSheet } from '@/components/pay/payout-account-sheet';
 import { RunnerHeader, RunnerHistory, RunnerJobRow, RunnerLayout, RunnerLevel, RunnerWallet } from '@/components/runners/runner-cards';
@@ -152,7 +152,7 @@ function ActiveJob() {
       {trip && store && drop && (
         <View style={{ gap: 8 }}>
           <View style={styles.tripMap}>
-            <CampusMap
+            <CampusMapView
               route={trip}
               from={store}
               to={drop}

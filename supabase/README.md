@@ -1538,3 +1538,42 @@ a fake server) and the push payload tests. `functions:check` covers `call-token`
   SDK 56. Check both in the first development build.
 - **Native incoming calls** (above).
 - **Switching a live voice call to video**, screen sharing and adding people to a call already going.
+## Campus map
+
+The map is MapLibre drawing OpenStreetMap data, offline, in the chapter's colours. No map account,
+no key and no per-view bill: there's nothing to sign up for and nothing on the server.
+
+### How it works
+
+- **Tiles:** `npm run map:tiles` cuts the campus (±1.2 km, zoom 12–15) out of a Protomaps daily
+  build into `public/map/campus.pmtiles` (about 350 KB) with the Noto Sans glyphs beside it, and
+  writes `src/data/map-tiles.ts` and `components/map/map-assets.native.ts`. Both are committed: the
+  map needs no network. Rebuild only to pick up newer OpenStreetMap edits. The credit
+  "© OpenStreetMap contributors" stays on every map (ODbL).
+- **Renderers:** `CampusMapView` (components/map) takes `CampusMap`'s props. On the web it loads
+  `campus-map-gl.tsx` (maplibre-gl, kept out of the main bundle; its worker is served from
+  `public/map/maplibre-gl-worker.mjs`, refreshed with `npm run map:worker` after updating
+  maplibre-gl, and a unit test fails while it's stale). Phone builds use `campus-map-gl.native.tsx`
+  (MapLibre Native, which reads the files copied out of the app bundle once per map build). Expo Go,
+  thumbnails, browsers without WebGL and any failed start keep the drawn `CampusMap`
+  (`chooseRenderer` in lib/map/renderer).
+- **Style:** `lib/map/style.ts` builds it from theme tokens only (a test fails on any other colour).
+  The campus overlay (buildings by kind, footpaths, areas, names) comes from `data/campus-geo`.
+- **Search:** `lib/map/search.ts`, offline, over places, OpenStreetMap building names, stores and drop
+  spots. Names that aren't confirmed keep their note in every result.
+- **Directions:** `lib/walk` routes on the OpenStreetMap footpath graph, from a place or any point
+  (your location). Drop spots, event directions, the guide and the map tab share it.
+- **Your location** (`hooks/use-my-location`): asked for only when you tap "centre on me" or "From me",
+  foreground only, followed while the map is open. It stays in the screen's state: never stored, sent
+  or logged.
+- **Live layer** (`hooks/use-live-layer`, `lib/map/live`): stores open now, today's events, drop spots
+  and your runner. The runner is only ever your own delivery on its way, from the private broadcast
+  in `lib/dispatch/location` (mock mode: the prototype's ride). No tables of its own.
+
+### Not built yet
+
+- **Phones are untested on a device.** MapLibre Native needs a development build (`npx expo run:android`
+  / `run:ios`); check the local `pmtiles://file://` tiles and `file://` glyphs there first.
+- **The web map works offline only once cached:** the files are static, but nothing caches them for
+  a first visit without signal (that would be a service worker).
+- **Satellite imagery** is left out on purpose (it needs a paid provider).

@@ -1,6 +1,6 @@
 import { Linking, View } from 'react-native';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -26,7 +26,7 @@ export function DirectionsSheet({ venue, placeId, onClose }: { venue: string; pl
       {to && walk ? (
         <View style={{ gap: 10 }}>
           <Card padded={false} style={{ overflow: 'hidden' }}>
-            <CampusMap route={walk} from={from} to={to} you={walk.points[0]} label={`Walking route from ${from.name} to ${to.name}, about ${walk.minutes} minutes`} />
+            <CampusMapView route={walk} from={from} to={to} you={walk.points[0]} label={`Walking route from ${from.name} to ${to.name}, about ${walk.minutes} minutes`} />
           </Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="walk" size={18} color="primary" />

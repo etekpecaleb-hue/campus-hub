@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { CampusMap } from '@/components/campus-map';
+import { CampusMapView } from '@/components/map/campus-map-view';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
@@ -52,7 +52,7 @@ export function FindYourWay({ wide }: { wide?: boolean }) {
           <Chip key={p.id} emoji={p.emoji} label={p.name} selected={p.id === id} onPress={() => setId(p.id === id ? undefined : p.id)} />
         ))}
       </ScrollView>
-      <CampusMap
+      <CampusMapView
         route={walk}
         from={walk ? gate : undefined}
         to={to}
