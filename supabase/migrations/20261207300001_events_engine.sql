@@ -600,8 +600,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- One event's sales, tier by tier: sold, held, checked in, refunded and the money (organisers).
--- Gross is what buyers paid for the tickets themselves; the booking fee is Campus Hub's, and the 6%
--- commission (commission_rate) comes out of the organiser's share.
+-- Gross is what buyers paid for the tickets themselves; the booking fee is Campus Hub's. commission_rate
+-- is the stores' commission, reported for when events get one: whether organisers pay a commission is
+-- still to be decided (supabase/README.md → Events and tickets).
 create function public.event_sales(p_event uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare e events%rowtype;

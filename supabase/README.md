@@ -879,6 +879,8 @@ These are placeholders until someone with the authority decides:
 - who may host which events (the table above);
 - how long an unpaid booking holds its seats (20 minutes) and whether new events wait for review (off);
 - the lowest paid ticket price (₦100);
+- whether organisers pay a commission on ticket sales, and how organisers are paid (neither is built: the
+  dashboard shows ticket money before any commission);
 - when transfers and claim links close (at the start; links after 7 days at most);
 - that organisers can cancel until the end and that used tickets are refunded too.
 

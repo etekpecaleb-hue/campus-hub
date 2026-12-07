@@ -76,7 +76,6 @@ function Dashboard({ event, sales, portal, reload, back }: { event: OrganiserEve
   const held = num(event.held);
   const inside = num(event.checked_in);
   const gross = num(event.gross_kobo);
-  const commission = num(sales.commission_rate);
   const cancelled = event.status === 'cancelled';
   const over = Date.parse(event.starts_at) + event.duration_min * 60_000 <= now;
   const paidTickets = sales.tiers.reduce((n, x) => n + (num(x.price_kobo) > 0 ? num(x.sold) : 0), 0);
@@ -124,8 +123,13 @@ function Dashboard({ event, sales, portal, reload, back }: { event: OrganiserEve
 
   const kpis = (
     <KpiGrid>
-      <KpiTile label="Tickets sold" value={`${sold.toLocaleString('en-NG')} / ${event.capacity.toLocaleString('en-NG')}`} delta={held ? `${held} held while people pay` : 'no unpaid holds'} icon="ticket-outline" />
-      <KpiTile label="Ticket money" value={kobo(gross)} delta={gross ? `${naira((gross * (1 - commission)) / 100)} after the ${Math.round(commission * 100)}% commission` : 'free or nothing sold yet'} icon="wallet-outline" />
+      <KpiTile
+        label="Tickets sold"
+        value={sold.toLocaleString('en-NG')}
+        delta={`of ${event.capacity.toLocaleString('en-NG')} seats${held ? ` · ${held} held while people pay` : ''}`}
+        icon="ticket-outline"
+      />
+      <KpiTile label="Ticket money" value={kobo(gross)} delta={gross ? 'not counting booking fees' : 'free or nothing sold yet'} icon="wallet-outline" />
       <KpiTile label="At the door" value={`${inside.toLocaleString('en-NG')} in`} delta={`${num(sales.scans.duplicates)} repeat scans · ${num(sales.scans.stale)} old passes`} icon="scan-outline" good={!num(sales.scans.duplicates)} />
     </KpiGrid>
   );
@@ -147,7 +151,7 @@ function Dashboard({ event, sales, portal, reload, back }: { event: OrganiserEve
       {!cancelled && !over && <Button title="Edit details" icon="create-outline" variant="secondary" full onPress={() => setEditing(true)} />}
       {!cancelled && <Button title="Cancel the event" icon="close-circle-outline" variant="ghost" full onPress={() => setCancelling(true)} />}
       <Text variant="small" color="textFaint">
-        Ticket money is paid out to the organisers after the event, less the commission. Buyers’ booking fees are Campus Hub’s.
+        Paying ticket money out to organisers isn’t switched on yet. Booking fees go to Campus Hub.
       </Text>
     </Panel>
   );
