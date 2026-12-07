@@ -103,11 +103,15 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
       )}
 
       <View style={[styles.row, styles.footer, { borderColor: t.border }]}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.receive}>
           <Text variant="small" color="textMuted" style={{ fontSize: 12 }}>
             You receive
           </Text>
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 17, color: t.text }}>{naira(order.total * (1 - COMMISSION_RATE))}</Text>
+          {/* Status badges sit under the amount: beside it, a long one squeezed the amount on narrow cards. */}
+          {order.status === 'with_runner' && <Badge label="With runner · paid when the student confirms" tone="violet" icon="bicycle" style={styles.status} />}
+          {order.status === 'completed' && <Badge label="Paid · in your balance" tone="success" icon="checkmark-circle" style={styles.status} />}
+          {order.status === 'declined' && <Badge label="Declined · refunded" tone="danger" style={styles.status} />}
         </View>
         {order.status === 'new' && (
           <>
@@ -153,9 +157,6 @@ export function VendorOrderCard({ order, onHandover }: { order: VendorOrder; onH
             onPress={() => onHandover(order)}
           />
         )}
-        {order.status === 'with_runner' && <Badge label="With runner · paid when the student confirms" tone="violet" icon="bicycle" />}
-        {order.status === 'completed' && <Badge label="Paid · in your balance" tone="success" icon="checkmark-circle" />}
-        {order.status === 'declined' && <Badge label="Declined · refunded" tone="danger" />}
       </View>
     </Animated.View>
   );
@@ -318,6 +319,8 @@ const styles = StyleSheet.create({
   sticker: { padding: 6, borderRadius: 10, backgroundColor: '#fff' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.md },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  receive: { flex: 1, minWidth: 0 },
+  status: { marginTop: 6, maxWidth: '100%' },
   overlay: { alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 50 },
   sheet: { width: '100%', maxWidth: 440, borderRadius: radius.xxl, padding: 24, gap: 14, overflow: 'hidden' },
   code: {

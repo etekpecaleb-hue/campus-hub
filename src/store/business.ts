@@ -447,7 +447,9 @@ export const useBusiness = create<BusinessState>((set, get) => ({
     const soldOut = get().soldOut;
     const items = vendor.menu.flatMap((sec) => sec.items).filter((i) => !i.soldOut && !soldOut[i.id]);
     const pick = items[Math.floor(Math.random() * Math.min(items.length, 6))];
-    const extra = items.find((i) => i.price <= 600);
+    if (!pick) return null;
+    // A different item, so one order never lists the same thing twice.
+    const extra = items.find((i) => i.price <= 600 && i.id !== pick.id);
     const lines = [{ name: pick.name, emoji: pick.emoji, qty: 1 + Math.floor(Math.random() * 2), price: get().prices[pick.id] ?? pick.price }];
     if (extra && Math.random() > 0.5) lines.push({ name: extra.name, emoji: extra.emoji, qty: 1, price: extra.price });
     const order: VendorOrder = {
