@@ -1275,9 +1275,9 @@ chats and the store's rules, the row conversions, and the calls against a fake s
    (or nightly after it): `select public.ensure_record_spaces('rsu');`
 3. **Realtime:** in the dashboard's Realtime settings, turn off *Allow public access*, so every channel
    needs the rules above.
-4. **Files over 50 MB:** the Free plan caps every upload at 50 MB whatever the bucket allows, while the app
-   says files can be up to 100 MB. Raise the project's upload limit on Pro, or bring the `chats` bucket
-   and `lib/media/rules.ts` down to 50 MB together.
+4. **File size:** chat files are capped at 50 MB (the `chats` bucket, `lib/media/rules.ts` and the chat
+   screen), matching the Free plan's upload cap. To allow more on Pro, raise the project's upload limit
+   and those three together.
 
 ### Not built yet
 

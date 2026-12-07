@@ -103,18 +103,19 @@ export const MEDIA: Record<MediaKind, KindRule> = {
   // The ICTC must be able to read it, so it's never shrunk further for Data Saver; never cached.
   'id-card': { bucket: 'id-cards', public: false, maxBytes: 5 * MB, types: PHOTOS, image: { maxEdge: 1600, quality: 0.85 }, asUploaded: true, owner: 'user', cacheSeconds: 0, signedSeconds: 300 },
   // Chats (one private bucket; readable by whoever can read the message): photos shrink like posts,
-  // files and voice notes go as they are. 100 MB is what the chat screen promises.
+  // files and voice notes go as they are. 50 MB, the chat screen's limit
+  // and Supabase Free's cap on any upload.
   'chat-photo': {
     bucket: 'chats',
     public: false,
-    maxBytes: 100 * MB,
+    maxBytes: 50 * MB,
     types: PHOTOS,
     image: { maxEdge: 1600, quality: 0.72, saver: { maxEdge: 1080, quality: 0.6 } },
     owner: 'user',
     cacheSeconds: YEAR,
     signedSeconds: 3600,
   },
-  'chat-file': { bucket: 'chats', public: false, maxBytes: 100 * MB, types: CHAT_FILE_TYPES, owner: 'user', cacheSeconds: 86_400, signedSeconds: 600 },
+  'chat-file': { bucket: 'chats', public: false, maxBytes: 50 * MB, types: CHAT_FILE_TYPES, owner: 'user', cacheSeconds: 86_400, signedSeconds: 600 },
 };
 
 const BUCKETS = new Set<string>(Object.values(MEDIA).map((r) => r.bucket));

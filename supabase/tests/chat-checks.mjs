@@ -375,7 +375,7 @@ export async function chatChecks({ exec, one, rows, as, fails, ok, U }) {
   ok('voice notes carry their recording', note.payload.duration === '0:07' && note.payload.attachments[0].duration_ms === 7000);
   ok('forwarding a file you can read works', !!(await send(C.bola, cs300, null, { kind: 'voice', payload: { attachments: [{ ref: `chats/${voice}`, kind: 'voice' }] } })) && (await reads(C.dayo, voice)));
   const bucket = await one(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'chats'`);
-  ok('the chats bucket is private, 100 MB, photos, documents and audio', bucket.public === false && Number(bucket.file_size_limit) === 104857600
+  ok('the chats bucket is private, 50 MB, photos, documents and audio', bucket.public === false && Number(bucket.file_size_limit) === 52428800
     && ['image/jpeg', 'application/pdf', 'audio/mp4'].every((t) => bucket.allowed_mime_types.includes(t)));
 
   // ── Reports ──────────────────────────────────────────────────────────────────────────────────

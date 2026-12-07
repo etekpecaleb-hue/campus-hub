@@ -65,7 +65,7 @@ const REACTIONS = ['❤️', '😂', '🙏🏾', '🔥', '😮', '👍🏾'];
 /** Sender name colours in groups — all from the Ember family. */
 const SENDER_COLORS = ['#067C35', '#2E1F73', '#192F59', '#0E7C66', '#5B3FB8', '#B8860B', '#1F6FB2'];
 /** Bigger files belong in the E-Library, which compresses and caches them. */
-const MAX_FILE_MB = 100;
+const MAX_FILE_MB = 50;
 
 function senderColor(id: string) {
   let h = 0;

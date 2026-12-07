@@ -54,8 +54,8 @@ describe('rules and refs', () => {
       listing: ['listings', false, 5 * 1_048_576],
       library: ['library', false, 25 * 1_048_576],
       'id-card': ['id-cards', false, 5 * 1_048_576],
-      'chat-photo': ['chats', false, 100 * 1_048_576],
-      'chat-file': ['chats', false, 100 * 1_048_576],
+      'chat-photo': ['chats', false, 50 * 1_048_576],
+      'chat-file': ['chats', false, 50 * 1_048_576],
     });
   });
 

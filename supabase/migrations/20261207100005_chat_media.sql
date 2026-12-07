@@ -7,11 +7,11 @@
 -- the message is saved). Deleting the message for everyone takes that away; so does a disappearing
 -- message running out.
 --
--- 100 MB, as the app tells people ("Files can be up to 100 MB"). Supabase's Free plan caps every
--- upload at 50 MB whatever the bucket says: raise the project's upload limit on Pro.
+-- 50 MB, as the app tells people ("Files can be up to 50 MB"), which is also Supabase Free's cap on
+-- every upload. To allow more on Pro, raise the project's upload limit, this bucket and lib/media/rules.ts together.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
-  ('chats', 'chats', false, 104857600, array[
+  ('chats', 'chats', false, 52428800, array[
     'image/jpeg', 'image/png', 'image/webp',
     'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
