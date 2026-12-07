@@ -144,7 +144,7 @@ export function NewEvent() {
       ))}
       {tiers.length < 8 && <Button title="Add a ticket type" icon="add" variant="ghost" size="sm" onPress={() => setTiers([...tiers, blankTier(`t${Date.now()}`, '')])} />}
       <Text variant="small" color="textFaint">
-        Buyers pay the same booking fee as any order. Campus Hub keeps a 6% commission from ticket money; free events cost nothing.
+        Buyers pay the same booking fee as on any order; free tickets have no fee.
       </Text>
     </Panel>
   );

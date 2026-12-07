@@ -93,7 +93,7 @@ export function TierFields({ value, onChange, days, defaultWhen }: { value: Tier
           <Field label="Price (₦)" value={value.price} onChangeText={(price) => set({ price: digits(price) })} placeholder="0 = free" keyboardType="number-pad" maxLength={7} />
         </View>
         <View style={{ flex: 1 }}>
-          <Field label="Seats (optional)" value={value.seats} onChangeText={(seats) => set({ seats: digits(seats) })} placeholder="Shares the event’s" keyboardType="number-pad" maxLength={5} />
+          <Field label="Seats (optional)" value={value.seats} onChangeText={(seats) => set({ seats: digits(seats) })} placeholder="Any left" keyboardType="number-pad" maxLength={5} />
         </View>
       </View>
       <Field label="What it includes (optional)" value={value.perks} onChangeText={(perks) => set({ perks })} placeholder="e.g. Front rows and a drink" maxLength={120} />
