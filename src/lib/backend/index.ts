@@ -74,23 +74,41 @@ if (isLive) {
     setChatAuth({
       token: async () => (await (await chatClient()).auth.getSession()).data.session?.access_token ?? null,
       client: chatClient,
+    }),
+  );
+}
 
 /** Live mode: delivery dispatch (lib/dispatch) acts as the runner, the store, or the buyer the shared app is showing. */
 if (isLive) {
   void import('@/lib/dispatch/api').then(({ setDispatchAuth }) =>
     setDispatchAuth(async (as) => {
       const portal: Portal = as === 'buyer' ? (await import('@/store/session')).useSession.getState().as : as;
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
 
 /** Live mode: events and tickets (organising, the door, passes, dues) use each portal's own token too. */
 if (isLive) {
   void import('@/lib/tickets/api').then(({ setTicketsAuth }) =>
     setTicketsAuth(async (portal) => {
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
 
 /** Live mode: the feed and Trends act as whoever the shared student/staff app is showing (`session.as`). */
 if (isLive) {
   void import('@/lib/feed/api').then(({ setFeedAuth }) =>
     setFeedAuth(async () => {
       const portal: Portal = (await import('@/store/session')).useSession.getState().as;
+      const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
+      return data.session?.access_token ?? null;
+    }),
+  );
+}
 
 /** Live mode: the library and AI study help act for the shared app's account (`app`), or the staff and ops portals when reviewing. */
 if (isLive) {
