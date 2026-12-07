@@ -12,6 +12,8 @@ import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { Toggle } from '@/components/ui/toggle';
 import { firstName, people, peopleYouMayKnow, phoneContacts, type CommunityKind } from '@/data/chat';
+import { isLive } from '@/lib/backend/config';
+import { isProfileId } from '@/lib/chat/rows';
 import { useChats, useGroupMembers, useGroupSettings, type Chat, type GroupSettings } from '@/store/chats';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -23,6 +25,11 @@ function useAddable(exclude: string[]) {
   const chats = useChats((s) => s.chats);
   const ids = new Set<string>();
   for (const c of chats) if (c.kind === 'dm' && c.personId) ids.add(c.personId);
+  if (isLive) {
+    // Live: real accounts only — the people you chat with and the people in your groups (staff too).
+    for (const id of Object.keys(people)) ids.add(id);
+    return [...ids].filter((id) => isProfileId(id) && people[id] && !exclude.includes(id));
+  }
   for (const c of phoneContacts) if (c.personId) ids.add(c.personId);
   for (const s of peopleYouMayKnow) ids.add(s.personId);
   return [...ids].filter((id) => people[id] && !people[id].badge && id !== 'me' && !exclude.includes(id));

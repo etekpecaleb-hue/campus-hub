@@ -22,9 +22,10 @@ import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
 import { abouts, communityById, firstName, groupDetails, groupsInCommon, people, personName, phoneContactFor, type GroupMember } from '@/data/chat';
 import { docById } from '@/data/library';
+import { ChatError, chatMessage, reportChatPerson, reportWholeChat } from '@/lib/chat';
 import { inviteLink, profileLink } from '@/lib/share';
 import { useCall } from '@/store/calls';
-import { useChats, useGroupMembers, useGroupSettings, type Chat } from '@/store/chats';
+import { chatOnServer, useChats, useGroupMembers, useGroupSettings, type Chat } from '@/store/chats';
 import { fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -40,6 +41,11 @@ type Props = {
 };
 
 /** WhatsApp-style Contact info / Group info for a chat. */
+/** Live: a report goes to the campus moderators; if it can't be sent, say so. */
+function sendReport(work: Promise<unknown>) {
+  void work.catch((e) => toast(e instanceof ChatError ? chatMessage(e.code) : 'Couldn’t send the report — try again', '⚠️'));
+}
+
 export function ChatInfo({ chatId, onClose, mode, onOpenChat }: Props) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -215,7 +221,10 @@ function PersonInfo({ chat, onOpenChat, onClose }: { chat: Chat; onOpenChat: (ch
         onClose={() => setReporting(false)}
         who={person?.name ?? name}
         target={{ kind: 'account', targetId: personId, excerpt: person?.meta ?? 'Reported from their contact info' }}
-        onReport={() => toast(`Report sent — campus safety reviews it within 24 hours. You can also block ${name}.`, '🛡️')}
+        onReport={(reason) => {
+          if (chatOnServer(chat.id) && personId) sendReport(reportChatPerson(personId, reason, chat.id));
+          toast(`Report sent — campus safety reviews it within 24 hours. You can also block ${name}.`, '🛡️');
+        }}
       />
     </>
   );
@@ -381,7 +390,10 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
         onClose={() => setReporting(false)}
         who={`The ${announcements ? 'channel' : 'group'}’s admins`}
         target={{ kind: 'group', targetId: chat.id, excerpt: chatTitle(chat) }}
-        onReport={() => toast('Report sent — campus safety reviews it within 24 hours', '🛡️')}
+        onReport={(reason) => {
+          if (chatOnServer(chat.id)) sendReport(reportWholeChat(chat.id, reason));
+          toast('Report sent — campus safety reviews it within 24 hours', '🛡️');
+        }}
       />
       {sheet === 'add' && <AddMembersSheet chat={chat} onClose={() => setSheet(null)} />}
       {sheet === 'rules' && <GroupSettingsSheet chat={chat} onClose={() => setSheet(null)} />}

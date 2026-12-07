@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CampusMap } from '@/components/campus-map';
@@ -14,9 +14,10 @@ import { Toggle } from '@/components/ui/toggle';
 import { confirmNote, dropSpots, placeById, places, type Place, type PlaceKind } from '@/data/campus';
 import { people, personName } from '@/data/chat';
 import { useNow } from '@/hooks/use-now';
+import { chatReceipts, type MessageReceipt } from '@/lib/chat';
 import { toTrusted } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
-import { useGroupMembers, type Chat, type Message, type Poll, type SharedLocation } from '@/store/chats';
+import { chatOnServer, useGroupMembers, type Chat, type Message, type Poll, type SharedLocation } from '@/store/chats';
 import { usePrivacy } from '@/store/privacy';
 import { useProfile } from '@/store/profile';
 import { radius } from '@/theme/tokens';
@@ -58,13 +59,35 @@ export function MessageInfoSheet({ chat, message, onClose }: { chat: Chat; messa
   const readAt = message.at + (age > 10 * 60_000 ? (2 + (hash(message.id) % 300)) * 1000 : 2000);
   const waiting = message.status === 'pending' ? 'Waiting for network — it sends by itself when you’re back online.' : message.status === 'sent' ? 'Sent · not delivered yet' : null;
 
+  // Live: who really received and read it (the server's receipts). Mock: the prototype's sample times.
+  const live = chatOnServer(chat.id);
+  const [receipts, setReceipts] = useState<MessageReceipt[] | null>(null);
+  useEffect(() => {
+    if (!live || message.status === 'pending') return;
+    let open = true;
+    chatReceipts(chat.id, message.id)
+      .then((list) => open && setReceipts(list))
+      .catch(() => undefined);
+    return () => {
+      open = false;
+    };
+  }, [live, chat.id, message.id, message.status]);
+  const dm = live ? receipts?.[0] : undefined;
+  const readTime = live ? dm?.readAt : readAt;
+  const deliveredTime = live ? (dm?.deliveredAt ?? dm?.readAt) : message.at + 1000;
+
   const others = members.filter((m) => m.personId !== 'me');
-  const rows = others
-    .map((m) => {
-      const at = message.at + (1 + (hash(message.id + m.personId) % 25)) * 60_000;
-      return { personId: m.personId, at, read: toTrusted(at) <= now };
-    })
-    .sort((a, b) => a.at - b.at);
+  const rows = live
+    ? (receipts ?? []).flatMap((r) => {
+        const at = r.readAt ?? r.deliveredAt;
+        return at ? [{ personId: r.personId, at, read: !!r.readAt }] : [];
+      })
+    : others
+        .map((m) => {
+          const at = message.at + (1 + (hash(message.id + m.personId) % 25)) * 60_000;
+          return { personId: m.personId, at, read: toTrusted(at) <= now };
+        })
+        .sort((a, b) => a.at - b.at);
   const readBy = rows.filter((r) => r.read);
   const deliveredTo = rows.filter((r) => !r.read);
 
@@ -92,14 +115,14 @@ export function MessageInfoSheet({ chat, message, onClose }: { chat: Chat; messa
             <Text variant="bodyStrong" style={{ flex: 1 }}>
               Read
             </Text>
-            <Text color="textMuted">{message.status === 'read' && readReceipts ? clockTime(readAt) : '—'}</Text>
+            <Text color="textMuted">{message.status === 'read' && readReceipts && readTime ? clockTime(readTime) : '—'}</Text>
           </View>
           <View style={styles.line}>
             <Icon name="checkmark-done" size={18} color="textFaint" />
             <Text variant="bodyStrong" style={{ flex: 1 }}>
               Delivered
             </Text>
-            <Text color="textMuted">{clockTime(message.at + 1000)}</Text>
+            <Text color="textMuted">{deliveredTime ? clockTime(deliveredTime) : '—'}</Text>
           </View>
           {!readReceipts && (
             <Text variant="small" color="textMuted">

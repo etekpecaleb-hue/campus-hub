@@ -45,7 +45,7 @@ import { vendorById } from '@/data/vendors';
 import { useNow } from '@/hooks/use-now';
 import { useOnChange } from '@/hooks/use-on-change';
 import { isLive } from '@/lib/backend/config';
-import { chatTyping, useChatView } from '@/lib/chat';
+import { ChatError, chatMessage, chatTyping, reportChatMessage, reportChatPerson, useChatView } from '@/lib/chat';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { clockTime } from '@/lib/format';
 import { findLinks, insertMention, mentionQuery, mentionsIn } from '@/lib/message-text';
@@ -79,6 +79,11 @@ function dayLabel(at: number) {
 }
 
 /** Scam check for messages from people who aren't official accounts and aren't in your contacts. */
+/** Live: a report goes to the campus moderators; if it can't be sent, say so. */
+function sendReport(work: Promise<unknown>) {
+  void work.catch((e) => toast(e instanceof ChatError ? chatMessage(e.code) : 'Couldn’t send the report — try again', '⚠️'));
+}
+
 function riskOf(m: Message): Risk | null {
   if (m.from === 'me' || m.kind === 'system' || m.deleted) return null;
   if (people[m.from]?.badge === 'official' || inContacts(m.from)) return null;
@@ -150,6 +155,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
   const scrollRef = useRef<ScrollViewInstance>(null);
   // What the list showed last, so it only jumps to the bottom for new messages — not votes or downloads.
   const seen = useRef<{ chatId: string; count: number; typing: boolean } | null>(null);
+  // Live: older messages arriving at the top keep your place (no jump to the bottom).
+  const keepPlace = useRef(false);
 
   useEffect(() => {
     markRead(chatId);
@@ -372,7 +379,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
         danger: true,
         detail: 'Our safety team reviews reports within 24 hours',
         onPress: () => {
-          useOps.getState().report({ kind: 'message', targetId: m.from, who: personName(m.from), excerpt: `“${messageSummary(m)}”`, reason: 'Reported from a chat' });
+          if (chatOnServer(chatId)) sendReport(reportChatMessage(m.id, 'Reported from a chat'));
+          else useOps.getState().report({ kind: 'message', targetId: m.from, who: personName(m.from), excerpt: `“${messageSummary(m)}”`, reason: 'Reported from a chat' });
           toast('Reported — thanks for keeping campus safe', '🛡️');
         },
       });
@@ -450,7 +458,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
     const index = useChats.getState().chats.findIndex((c) => c.id === chatId);
     if (report && personId) {
       const last = [...messages].reverse().find((m) => m.from === personId);
-      useOps.getState().report({ kind: 'account', targetId: personId, who: chat.title, excerpt: last ? `“${messageSummary(last)}”` : 'Message request', reason: 'Scam or fraud' });
+      if (chatOnServer(chatId)) sendReport(reportChatPerson(personId, 'Scam or fraud', chatId));
+      else useOps.getState().report({ kind: 'account', targetId: personId, who: chat.title, excerpt: last ? `“${messageSummary(last)}”` : 'Message request', reason: 'Scam or fraud' });
     }
     if (block && personId) toggleBlock(personId);
     deleteChat(chatId);
@@ -640,11 +649,22 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
             seen.current = { chatId, count: messages.length, typing: !!typing };
             if (searchOpen) return;
             const fresh = !prev || prev.chatId !== chatId;
+            if (keepPlace.current && !fresh && messages.length > prev.count) {
+              keepPlace.current = false;
+              return;
+            }
             if (fresh || messages.length > prev.count || (!!typing && !prev.typing)) scrollRef.current?.scrollToEnd({ animated: !fresh });
           }}
           showsVerticalScrollIndicator={false}>
           {(older === 'more' || older === 'loading') && (
-            <Tap onPress={() => older === 'more' && loadOlder(chatId)} accessibilityRole="button" style={styles.loadOlder}>
+            <Tap
+              onPress={() => {
+                if (older !== 'more') return;
+                keepPlace.current = true;
+                loadOlder(chatId);
+              }}
+              accessibilityRole="button"
+              style={styles.loadOlder}>
               <Text variant="smallStrong" color="primary">
                 {older === 'loading' ? 'Loading…' : 'Load earlier messages'}
               </Text>
@@ -711,7 +731,8 @@ export function Conversation({ chatId, onBack, onOpenInfo }: { chatId: string; o
                       toast('Stopped sharing your location', '📍');
                     }}
                     onReport={() => {
-                      useOps.getState().report({ kind: 'account', targetId: msg.from, who: personName(msg.from), excerpt: `“${msg.text ?? messageSummary(msg)}”`, reason: 'Scam or fraud' });
+                      if (chatOnServer(chatId)) sendReport(reportChatMessage(msg.id, 'Scam or fraud'));
+                      else useOps.getState().report({ kind: 'account', targetId: msg.from, who: personName(msg.from), excerpt: `“${msg.text ?? messageSummary(msg)}”`, reason: 'Scam or fraud' });
                       const blockable = chat.kind === 'dm' && chat.personId && !blockedMap[chat.personId] ? chat.personId : undefined;
                       toast('Reported — our safety team looks at it within 24 hours', '🛡️', blockable ? { label: 'Block', onPress: () => toggleBlock(blockable) } : undefined);
                     }}

@@ -22,6 +22,7 @@ import { useNow } from '@/hooks/use-now';
 import { toTrusted, zonedDate } from '@/lib/clock';
 import { eventTiming } from '@/lib/events';
 import { clockTime, compact, naira } from '@/lib/format';
+import { isMediaRef, media, messageOf } from '@/lib/media';
 import { parseLink, splitText, type LinkTarget } from '@/lib/message-text';
 import { RISK_COPY, type Risk } from '@/lib/safety';
 import { snippet } from '@/lib/share';
@@ -322,6 +323,8 @@ export function formatBytes(bytes: number) {
 
 /** Opens a file you were sent: the phone's viewer (share sheet) or a new browser tab. */
 export async function openFile(file: SharedFile) {
+  // Live: a file someone sent is kept privately; a short-lived link opens it (never shown or logged).
+  if (!file.uri && file.ref && isMediaRef(file.ref)) return openStored(file.ref, file.name);
   if (!file.uri) {
     toast('Sample file in the prototype — files people send open here for real', '📄');
     return;
@@ -331,6 +334,21 @@ export async function openFile(file: SharedFile) {
     return;
   }
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: file.mime, dialogTitle: file.name });
+}
+
+async function openStored(ref: string, name: string) {
+  // On the web the tab opens with the tap (popup blockers), then goes to the link once it's signed.
+  const tab = Platform.OS === 'web' ? window.open('', '_blank') : null;
+  if (tab) tab.opener = null;
+  try {
+    const url = await media.link(ref, { download: name });
+    if (Platform.OS !== 'web') await WebBrowser.openBrowserAsync(url);
+    else if (tab) tab.location.href = url;
+    else window.open(url, '_blank', 'noopener');
+  } catch (e) {
+    tab?.close();
+    toast(messageOf(e), '📄');
+  }
 }
 
 export function FileCard({ file, mine, gated, onPress }: { file: SharedFile; mine: boolean; /** Data Saver: not downloaded yet. */ gated: boolean; onPress: () => void }) {
