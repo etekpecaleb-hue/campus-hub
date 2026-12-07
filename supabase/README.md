@@ -39,6 +39,7 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `migrations/20261207300001_events_engine.sql` | Events run by organisers: drafts, review, ticket tiers with sale windows, unpaid holds that expire, signed door passes, check-in that is safe to repeat, transfers and claim links, cancelling with refunds. See [Events and tickets](#events-and-tickets) |
 | `migrations/20261207300002_events_payments.sql` | Paying dues through Paystack (a `dues` payment), and ticket payments that respect holds |
 | `functions/ticket-pass/` | Signs each ticket's QR pass with its event's key, and hands door phones the public key |
+| `migrations/20261207100001`–`05_chat_*.sql` | Chats: roles, the rules every message passes, read state, edits and deletes, reactions, pins; direct chats, message requests, groups, communities, blocks and reports; spaces filled from the student records; alerts and live channels; chat files. See [Chat](#chat) |
 | `seed.sql` | The RSU campus, its student email domain and its delivery spots |
 | `seeds/` | Generated from `src/data` by `npm run seed:build`: `campus.sql` (departments, shelves, drop spots; safe everywhere) and `sample-catalogue.sql` (the sample stores and events; staging and tests only) |
 | `tests/` | Runs everything on an in-memory Postgres and checks the rules (`npm run db:test`) |
@@ -95,7 +96,7 @@ npm test
 
 Unit tests for sign-in (mock and live, against a fake Supabase client), the records contract, the
 webhook signatures, the media service (uploads, signed links, Trends videos), the library client and
-offline downloads, and the server functions.
+offline downloads, the chat client (offline queue, sample chats, API) and the server functions.
 `npm run functions:check` type-checks the functions.
 
 ## How sign-in works
@@ -642,8 +643,7 @@ None of this has been created. Each item needs the user's own account:
 
 ### Not built yet
 
-- Chat alerts: the chat backend should call `notify_user(…)` with category `chats` for a new message (the
-  setting and the Android channel exist already).
+- Chat alerts are built: see [Chat](#chat).
 - A new portal also needs `is_notify_portal()` updated, in a new migration (a unit test fails until it is).
 
 ## Media and storage
@@ -1168,3 +1168,131 @@ download manager, text extraction, and the `study-ai` handler with the Claude AP
 - Earnings for uploaders: the prototype promises credit per download; nothing pays it, so live mode
   doesn't promise it.
 - "Send to a chat" with a live document needs the chat engine to load it by id (`useLibraryDoc`).
+## Chat
+
+Direct messages, groups, class, department and hostel spaces, and communities. Built and tested, switched
+off: mock mode keeps the prototype's sample chats exactly as they are. In live mode `store/chats` still
+shows every change at once, and `src/lib/chat` sends it to the database, keeps the list and the open chat
+current over Realtime, and queues messages while the phone is offline. Apart from the Supabase project it
+needs two scheduled jobs and one Realtime setting ([Before switching chats on](#before-switching-chats-on)).
+
+### How it works
+
+1. **Every change is a server function.** Phones change chats only through the functions in the chat
+   migrations (`send_message`, `edit_message`, `delete_message`, `react`, `pin_message`, `mark_read`,
+   `start_dm`, `create_group`, `add_members`, `leave_chat`, `report_message` and the rest), each checked on
+   the server. Every message, through `send_message()` or a plain insert, passes `chat_message_check()`:
+   the sender is a current member, may post there (announcement channels and "only admins can send"
+   groups take admins and moderators), isn't blocked by the person they're writing to, and is under the
+   limits below. Times come from the server's clock.
+2. **Members only.** Only current members read a chat. Someone who leaves or is removed keeps what was
+   said before and sees nothing after. Plain groups show new members what's said from the moment they
+   join; spaces and announcement channels show their whole history. Roles: admin, moderator (posts where
+   only admins can, deletes other people's messages, removes members, pins) and member.
+3. **Message requests and blocks.** A direct chat from someone outside your chats arrives as a request:
+   the sender can send 3 messages until it's accepted, and neither sees the other's ticks. Each person
+   chooses who may start one and who may add them to groups without asking. A block, either way, stops
+   new direct messages, group invites and typing between the two. A direct chat is made with its first
+   message, so opening a profile doesn't use up the day's new chats.
+4. **Spaces.** A space is a chat or community with an `auto_join` rule (faculty, department, level,
+   programme, hostel) matched against the university's records; only verified students are matched, and
+   verified staff of the same department or faculty can be brought in as moderators to post. People move
+   in and out as their record changes (a new level each session) or they change hostel; anyone who left
+   on their own or was removed stays out. `ensure_record_spaces('<campus>')` makes the standard spaces (a
+   community per faculty with its announcement channel, a group per department and per class) and only
+   ever adds what's missing. Hostels are made by hand (`create_space_community`) while the map's place ids
+   are placeholders.
+5. **Live updates** are Realtime Broadcast sent by the database (`realtime.send`) on private channels:
+   `chat:<chat id>` carries new messages, edits, reactions, votes, receipts and member changes, and phones
+   add typing and presence; `chat-inbox:<user id>` says a chat is new to you or you were removed. Rules on
+   `realtime.messages` (`chat_topic_allowed`) let only current members join a chat's channel, and only you
+   join your inbox. The app keeps channels open for the 30 most recent chats and the open one, and
+   catches up on anything it missed after a reconnect.
+6. **Offline.** A message shows at once with a clock and waits in a queue saved on the phone
+   (`lib/chat/outbox.ts`): each chat's messages go in order, retries back off from 2 seconds to a minute,
+   and a message the server refuses for good (blocked, not a member) is taken off the screen with a note
+   saying why. Message
+   ids are made on the phone, so a retry never sends twice. Other actions need a connection; when one
+   fails, the screen goes back to what the server has and says why.
+7. **Alerts** go through `notify_user(…, 'chats')`, so alert settings, quiet hours and the push builders'
+   code scrubbing all apply. Nobody is alerted who is looking at the chat, muted it (or its community),
+   blocked the sender or has already read it. Direct messages and channel posts alert each time; groups
+   once per unread streak (plus @mentions and replies to you); a request once. Previews never carry codes:
+   whatever follows "code", "PIN", "OTP", "seal" or "password", runs of 4 to 8 digits (years aside),
+   seal-shaped tokens and long hex strings become ••••. Chats over 200 members are alerted by a scheduled
+   job instead.
+8. **Files** (photos, documents) go through `src/lib/media` (kinds `chat-photo` and `chat-file`) into
+   the private `chats` bucket, under the sender's own folder. A file is readable by whoever can read a
+   message that carries it; deleting the message for everyone takes that away.
+9. **Reports** of a message, a person or a chat go into `reports` with a snapshot of what the server saw,
+   for the team to review.
+
+| Limit (all in `chat_limit()`) | |
+| --- | --- |
+| Messages | 30 a minute, 2,000 a day |
+| New direct chats with people outside your chats | 20 a day |
+| Messages before a request is accepted | 3 |
+| Groups, communities made | 10, 3 a day |
+| Reactions | 60 a minute |
+| Reports | 20 a day |
+| Group size | 1,024 (spaces have no cap) |
+| Edit, delete for everyone | within 15, 60 minutes |
+| Pins | 3 a chat |
+| Read receipts and Message info | chats of up to 256 members |
+
+The app says "You're sending messages too fast" when a limit is hit.
+
+In the app, `src/lib/chat/` holds the calls (`api.ts`, made as the signed-in account; `lib/backend` hands it
+the token through `setChatAuth`), the channels (`realtime.ts`), the queue (`outbox.ts`), the engine
+(`live.ts`), `sync.ts` (runs it for the account the app is showing; `useChatSync` in the root layout),
+`rows.ts` (database rows in the screens' shapes) and `state.ts` and `mock.ts` (the prototype's rules and
+sample chats, used by `store/chats` in both modes).
+
+### Tests
+
+```powershell
+npm run db:test
+npm test
+```
+
+`db:test` runs `tests/chat-checks.mjs`: spaces following the records, roles, who reads and writes, direct
+messages, requests and blocks, the limits, edits and deletes, reactions, polls and pins, read state, alerts
+(mutes, streaks, no codes), who may join which live channel, files and reports. `npm test` runs
+`src/lib/chat/chat.test.ts`: the offline queue (order, backoff, offline, restarts, failures), the sample
+chats and the store's rules, the row conversions, and the calls against a fake server.
+
+### Before switching chats on
+
+1. **Schedule two jobs** (Supabase Cron, with the user's go-ahead). The first alerts chats over 200
+   members; the second deletes disappearing messages once they're due and clears finished alert jobs.
+
+   ```sql
+   select cron.schedule('chat-alerts', '* * * * *', $$ select public.expand_chat_alerts() $$);
+   select cron.schedule('chat-housekeeping', '*/15 * * * *', $$ select public.chat_housekeeping() $$);
+   ```
+
+2. **Make the standard spaces** once the ICTC's records are in, and again after each session's import
+   (or nightly after it): `select public.ensure_record_spaces('rsu');`
+3. **Realtime:** in the dashboard's Realtime settings, turn off *Allow public access*, so every channel
+   needs the rules above.
+4. **Files over 50 MB:** the Free plan caps every upload at 50 MB whatever the bucket allows, while the app
+   says files can be up to 100 MB. Raise the project's upload limit on Pro, or bring the `chats` bucket
+   and `lib/media/rules.ts` down to 50 MB together.
+
+### Not built yet
+
+- **Voice notes in live mode:** recording needs `expo-audio` (added with `npx expo install`); until then
+  the record button says they're coming soon.
+- **Phone contacts:** matching a phone's contacts against Campus Hub stays sample-only; in live mode
+  Contacts lists the people from your chats.
+- **The support chat** stays scripted in live mode.
+- **Only messages queue offline;** reactions, edits and the rest need a connection.
+- **Disappearing messages** are deleted on the server on time, but a chat already open keeps showing
+  them until it reloads.
+- **Removed members:** Realtime checks the rules when a phone joins a channel and again when its token
+  refreshes (about hourly), so someone removed can keep receiving that chat's live updates until then.
+  They can't load its history or send.
+- **Files nobody points at** (uploaded for a message never sent, deleted for everyone, or disappeared)
+  stay in Storage until a Storage sweep, as for other media.
+- **Hostels** come from what students set on their profile, not a record, until the university's housing
+  list is connected.

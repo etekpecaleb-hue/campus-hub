@@ -14,6 +14,8 @@ import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { people, peopleYouMayKnow, phoneContacts } from '@/data/chat';
 import { me } from '@/data/user';
+import { isLive } from '@/lib/backend/config';
+import { isProfileId } from '@/lib/chat/rows';
 import { inviteLink } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
@@ -71,9 +73,15 @@ export function ContactsView({ onMessage, onOpenChat, query, header }: { onMessa
     );
   }
 
-  const onHub = phoneContacts.filter((c) => c.personId && match(c.name));
-  const invite = phoneContacts.filter((c) => !c.personId && match(c.name));
-  const suggestions = peopleYouMayKnow.filter((s) => match(people[s.personId].name));
+  // Live: the people you already share chats and groups with (matching phone numbers isn't built yet,
+  // so the sample contacts, suggestions and invites stay in mock mode).
+  const onHub: { id: string; name: string; personId?: string }[] = isLive
+    ? Object.values(people)
+        .filter((p) => isProfileId(p.id) && match(p.name))
+        .map((p) => ({ id: p.id, name: p.name, personId: p.id }))
+    : phoneContacts.filter((c) => c.personId && match(c.name));
+  const invite = isLive ? [] : phoneContacts.filter((c) => !c.personId && match(c.name));
+  const suggestions = isLive ? [] : peopleYouMayKnow.filter((s) => match(people[s.personId].name));
 
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 140, gap: 6 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

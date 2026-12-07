@@ -262,6 +262,9 @@ export async function chatChecks({ exec, one, rows, as, fails, ok, U }) {
   ok('the inbox counts what others sent since you last read', ((await inbox(C.bola)).find((c) => c.id === group)?.unread ?? 0) >= 1);
   await as(C.bola, () => one(`select mark_read('${group}', false)`));
   ok('reading clears it', (await inbox(C.bola)).find((c) => c.id === group)?.unread === 0);
+  const listed = await inbox(C.bola);
+  ok('the list says who made a group (never for direct chats)', listed.find((c) => c.id === group)?.created_by === C.amaka
+    && listed.filter((c) => c.kind === 'dm').every((c) => c.created_by == null));
   const at = (await call(C.bola, `select my_chats() as r`)).at;
   await send(C.amaka, group, 'New since then');
   const delta = (await call(C.bola, `select my_chats($1) as r`, [at])).chats;
