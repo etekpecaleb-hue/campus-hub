@@ -118,15 +118,15 @@ export async function feedChecks({ exec, one, rows, as, fails, ok }) {
 
   // ── Polls ──
   console.log('\nFeed · polls');
-  const v1 = await json(F.bola, `vote_poll('${poll}', 1)`);
+  const v1 = await json(F.bola, `vote_post_poll('${poll}', 1)`);
   ok('a vote counts', v1.total === 1 && v1.mine === 1 && v1.options[1].votes === 1, JSON.stringify(v1));
-  const v2 = await json(F.bola, `vote_poll('${poll}', 0)`);
+  const v2 = await json(F.bola, `vote_post_poll('${poll}', 0)`);
   ok('one vote per poll per person: a second vote changes nothing', v2.total === 1 && v2.mine === 1 && v2.options[0].votes === 0, JSON.stringify(v2));
-  ok('votes are only cast through vote_poll', await as(F.chidi, () => fails(() => exec(`insert into post_poll_votes (post_id, user_id, option_idx) values ('${poll}', '${F.chidi}', 2)`))));
+  ok('votes are only cast through vote_post_poll', await as(F.chidi, () => fails(() => exec(`insert into post_poll_votes (post_id, user_id, option_idx) values ('${poll}', '${F.chidi}', 2)`))));
   ok('nobody removes someone else’s vote', await as(F.chidi, () => fails(() => exec(`delete from post_poll_votes where post_id = '${poll}'`))));
-  ok('an option that isn’t there is refused', await as(F.chidi, () => fails(() => one(`select vote_poll('${poll}', 7)`), 'bad_option')));
+  ok('an option that isn’t there is refused', await as(F.chidi, () => fails(() => one(`select vote_post_poll('${poll}', 7)`), 'bad_option')));
   await exec(`update posts set poll = jsonb_set(poll, '{ends_at}', to_jsonb(now() - interval '1 minute')) where id = '${poll}'`);
-  ok('a closed poll takes no votes', await as(F.chidi, () => fails(() => one(`select vote_poll('${poll}', 0)`), 'poll_closed')));
+  ok('a closed poll takes no votes', await as(F.chidi, () => fails(() => one(`select vote_post_poll('${poll}', 0)`), 'poll_closed')));
   const closed = await json(F.chidi, `post_get('${poll}')`);
   ok('…and shows its results as closed', closed.poll.closed === true && closed.poll.total === 1 && closed.poll.mine === undefined);
 

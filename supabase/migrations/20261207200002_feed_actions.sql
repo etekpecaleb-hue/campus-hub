@@ -618,7 +618,7 @@ begin
 end $$;
 
 -- One vote per poll per person, final (as in the app: once you vote you see the results).
-create function public.vote_poll(p_post uuid, p_option int) returns jsonb
+create function public.vote_post_poll(p_post uuid, p_option int) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   me uuid := feed_actor();
@@ -1114,7 +1114,7 @@ begin
     'public.set_post_repost(uuid, boolean)',
     'public.set_post_save(uuid, boolean)',
     'public.set_post_hidden(uuid, boolean)',
-    'public.vote_poll(uuid, int)',
+    'public.vote_post_poll(uuid, int)',
     'public.set_mute(uuid, boolean)',
     'public.add_comment(uuid, uuid, text, uuid)',
     'public.set_comment_like(uuid, boolean)',

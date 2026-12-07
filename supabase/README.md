@@ -71,7 +71,7 @@ These match `CLAUDE.md`; the phone can't get around them.
   decision) grants the `student` role. Students never see the records, and a claim's reason never
   repeats another student's details. A student whose record says graduated, withdrawn or suspended
   loses the role at the next import.
-- **The feed** is written only through its functions (`create_post`, `set_post_like`, `vote_poll`, …), never
+- **The feed** is written only through its functions (`create_post`, `set_post_like`, `vote_post_poll`, …), never
   by direct inserts: one vote per poll, one level of replies, rate limits on posting, likes, comments, follows,
   reports and stories, and only your own photo uploads in a post or story. People see only their own campus;
   someone who blocked you, or whom you blocked, disappears from both sides (posts, clips, comments, stories,

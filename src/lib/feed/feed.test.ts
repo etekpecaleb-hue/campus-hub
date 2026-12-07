@@ -314,7 +314,7 @@ test('taps go through the database’s own functions; deletes are your own rows'
     seen.map((s) => [s.method, s.url, s.body]),
     [
       ['POST', '/rest/v1/rpc/set_post_like', { p_post: post, p_on: true }],
-      ['POST', '/rest/v1/rpc/vote_poll', { p_post: post, p_option: 1 }],
+      ['POST', '/rest/v1/rpc/vote_post_poll', { p_post: post, p_option: 1 }],
       ['POST', '/rest/v1/rpc/add_comment', { p_post: null, p_clip: '70000000-0000-4000-8000-000000000001', p_body: 'Fire 🔥', p_parent: null }],
       ['POST', '/rest/v1/rpc/set_follow', { p_user: '00000000-0000-4000-8000-0000000000a2', p_on: true }],
       ['POST', '/rest/v1/rpc/report_content', { p_type: 'post', p_id: post, p_reason: 'Scam or fraud', p_details: null }],

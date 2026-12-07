@@ -147,7 +147,7 @@ export function createFeedApi(cfg: ApiConfig) {
     /** "Not interested": out of your feed (and back with `on: false`). */
     hidePost: (postId: string, on: boolean) => rpc<boolean>('set_post_hidden', { p_post: postId, p_on: on }),
     /** One vote per person; returns the poll with the new counts. */
-    vote: (postId: string, option: number) => rpc<PollRow>('vote_poll', { p_post: postId, p_option: option }),
+    vote: (postId: string, option: number) => rpc<PollRow>('vote_post_poll', { p_post: postId, p_option: option }),
 
     // ── Comments ─────────────────────────────────────────────────────────────────────────────
     /** A comment, or a reply (one level: replying to a reply answers its parent). Returns its id. */
