@@ -29,6 +29,7 @@ function ensureChannels() {
   channels ??= Promise.all([
     Notifications.setNotificationChannelAsync('orders', { name: 'Orders and deliveries', importance: AndroidImportance.HIGH }),
     Notifications.setNotificationChannelAsync('chats', { name: 'Messages', importance: AndroidImportance.HIGH }),
+    Notifications.setNotificationChannelAsync('calls', { name: 'Calls', importance: AndroidImportance.MAX, vibrationPattern: [0, 600, 400, 600] }),
     Notifications.setNotificationChannelAsync('campus', { name: 'Campus news and events', importance: AndroidImportance.DEFAULT }),
     Notifications.setNotificationChannelAsync('quiet', { name: 'During quiet hours', importance: AndroidImportance.LOW, sound: null }),
   ]).catch(() => {

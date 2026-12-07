@@ -28,6 +28,7 @@ import { clockTime, naira, timeAgo } from '@/lib/format';
 import { messageOf, PaymentError } from '@/lib/payments';
 import { withdraw as liveWithdraw } from '@/lib/payments/payouts';
 import { walkLabel, walkRoute } from '@/lib/walk';
+import { useCall } from '@/store/calls';
 import { useLiveRunner, useLiveRunnerSync } from '@/store/runner-live';
 import { useSession } from '@/store/session';
 import { useTheme } from '@/theme/use-theme';
@@ -330,6 +331,18 @@ function LiveJobCard({ job, sharing }: { job: LiveJob; sharing: ShareState }) {
           note={pickup ? 'once you have the bag' : `to ${job.drop}`}
         />
       )}
+
+      {/* An in-app call (lib/calls): first name and photo only, no phone numbers either way. */}
+      <Button
+        title={`Call ${first}`}
+        icon="call-outline"
+        variant="secondary"
+        size="sm"
+        style={{ alignSelf: 'flex-start' }}
+        onPress={() =>
+          useCall.getState().start({ kind: 'voice', title: first, initials: first.slice(0, 1).toUpperCase(), masked: true, willAnswer: true, live: { side: 'runner', order: job.orderId } })
+        }
+      />
 
       {pickup ? (
         <>

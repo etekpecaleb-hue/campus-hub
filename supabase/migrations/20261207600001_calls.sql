@@ -178,7 +178,7 @@ language sql stable security definer set search_path = public as $$
   select c.order_id is not null or exists (select 1 from chats ch where ch.id = c.chat_id and ch.kind = 'dm')
 $$;
 
--- What the app sees of a call. People show by first name and photo only.
+-- What the app sees of a call. People show by first name and photo only (and which app rings them).
 create function public.call_json(p_call uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_strip_nulls(jsonb_build_object(
@@ -188,7 +188,7 @@ language sql stable security definer set search_path = public as $$
     'room', 'call-' || c.id,
     'title', case when ch.kind = 'group' then ch.title end,
     'people', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-                  'id', p.user_id, 'first_name', nullif(btrim(pr.first_name), ''), 'avatar', pr.avatar_url,
+                  'id', p.user_id, 'first_name', nullif(btrim(pr.first_name), ''), 'avatar', pr.avatar_url, 'portal', p.portal,
                   'rang_at', p.rang_at, 'joined_at', p.joined_at, 'left_at', p.left_at, 'declined_at', p.declined_at))
                 order by p.invited_at, p.user_id)
                  from call_participants p join profiles pr on pr.id = p.user_id

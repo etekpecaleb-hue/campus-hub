@@ -256,7 +256,7 @@ export default function OrderScreen() {
       )
     ) : null;
 
-  const riderCard = delivery && runner && !refunded ? <RunnerCard runner={runner} /> : null;
+  const riderCard = delivery && runner && !refunded ? <RunnerCard runner={runner} orderDbId={ordersLive ? order.dbId : undefined} /> : null;
 
   const timeline = refunded ? null : (
     <Card style={{ gap: 0 }}>
@@ -416,7 +416,8 @@ function etaLabel(order: Order, vendor: Vendor) {
   }
 }
 
-function RunnerCard({ runner }: { runner: RunnerProfile }) {
+/** `orderDbId` (live mode): "Call runner" is a real in-app call about this order (lib/calls), first name and photo only. */
+function RunnerCard({ runner, orderDbId }: { runner: RunnerProfile; orderDbId?: string }) {
   const openDm = useChats((s) => s.openDm);
   const startCall = useCall((s) => s.start);
   return (
@@ -441,7 +442,13 @@ function RunnerCard({ runner }: { runner: RunnerProfile }) {
         <CircleButton
           icon="call-outline"
           label="Call runner"
-          onPress={() => startCall({ kind: 'voice', title: runner.name, photo: runner.photo, initials: runner.initials, masked: true, willAnswer: true })}
+          onPress={() =>
+            startCall(
+              orderDbId
+                ? { kind: 'voice', title: runner.name.split(' ')[0], photo: runner.photo, initials: runner.initials, masked: true, willAnswer: true, live: { side: 'app', order: orderDbId } }
+                : { kind: 'voice', title: runner.name, photo: runner.photo, initials: runner.initials, masked: true, willAnswer: true },
+            )
+          }
         />
       </Card>
     </Animated.View>

@@ -28,8 +28,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Campus Hub uses your camera to take photos and videos for posts, stories and chats, to scan notes, and to scan delivery seals.",
-          "microphonePermission": "Campus Hub uses your microphone when you record a video.",
+          "cameraPermission": "Campus Hub uses your camera to take photos and videos for posts, stories and chats, to scan notes, to scan delivery seals, and for video calls.",
+          "microphonePermission": "Campus Hub uses your microphone for calls and when you record a video.",
           "recordAudioAndroid": true
         }
       ],
@@ -55,6 +55,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "While you deliver an order, Campus Hub shares your location with that student so they can see you coming. It isn't stored, and it stops when the delivery ends."
+        }
+      ],
+      "@livekit/react-native-expo-plugin",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Campus Hub uses your camera to take photos and videos for posts, stories and chats, to scan notes, to scan delivery seals, and for video calls.",
+          "microphonePermission": "Campus Hub uses your microphone for calls and when you record a video."
         }
       ]
     ],

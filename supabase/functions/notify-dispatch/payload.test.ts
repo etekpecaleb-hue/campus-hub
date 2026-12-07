@@ -151,6 +151,17 @@ test('announcements and events use the campus channel at normal priority; chats 
   assert.equal(buildPush(row({ category: 'chats' }), device, NOW).channelId, 'chats');
 });
 
+test('a ringing call is urgent on the calls channel, even in quiet hours; a missed call is hushed then', () => {
+  const ring = row({ category: 'calls', priority: 'urgent', title: 'Amara', body: 'Incoming voice call', href: '/chat/b1d0c0de-0000-4000-8000-00000000cafe', quiet_hours: true });
+  const night = Date.UTC(2026, 11, 5, 23, 30);
+  assert.equal(buildPush(ring, device, night).channelId, 'calls');
+  assert.equal(buildPush(ring, device, night).priority, 'high');
+  assert.equal(buildPush(ring, device, night).sound, 'default');
+  const missed = row({ category: 'calls', title: 'Missed voice call', body: 'Amara', quiet_hours: true });
+  assert.equal(buildPush(missed, device, NOW).channelId, 'calls');
+  assert.equal(buildPush(missed, device, night).channelId, 'quiet');
+});
+
 // ── Quiet hours (on the campus clock) ──────────────────────────────────────────────────────────
 
 test('quiet hours run 11 pm to 6 am on the campus clock and hush only normal pushes', () => {

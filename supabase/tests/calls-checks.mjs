@@ -129,7 +129,7 @@ export async function callsChecks({ exec, one, rows, as, fails, ok }) {
   ok('the caller doesn’t ring themselves', (await alerts(P.amara, `call:ring:${c1}`)).length === 0);
   ok('the callee sees it in their ringing calls', (await as(P.bisi, () => rows(`select r from my_ringing_calls() r`))).some((r) => r.r.id === c1));
   const people = started.people.map((p) => Object.keys(p)).flat();
-  ok('people show by first name and photo only', people.every((k) => ['id', 'first_name', 'avatar', 'rang_at', 'joined_at', 'left_at', 'declined_at'].includes(k)));
+  ok('people show by first name and photo only', people.every((k) => ['id', 'first_name', 'avatar', 'portal', 'rang_at', 'joined_at', 'left_at', 'declined_at'].includes(k)));
 
   await as(P.bisi, () => one(`select call_ringing('${c1}')`));
   ok('the callee’s app ringing shows the caller “Ringing…”', !!(await one(`select rang_at from call_participants where call_id = $1 and user_id = $2`, [c1, P.bisi])).rang_at
