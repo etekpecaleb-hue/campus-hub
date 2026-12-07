@@ -10,7 +10,7 @@
  */
 
 /** `social`: likes, comments, follows and mentions from the feed (batched by the database, never urgent). */
-export type Category = 'orders' | 'announcements' | 'chats' | 'events' | 'account' | 'social';
+export type Category = 'orders' | 'announcements' | 'chats' | 'events' | 'account' | 'social' | 'calls';
 export type Priority = 'normal' | 'urgent' | 'critical';
 export type Device = { id: string; token: string; platform: 'ios' | 'android' };
 
@@ -41,7 +41,7 @@ export type Claimed = {
 };
 
 /** Android notification channels the app creates (src/lib/notify/push.native.ts). */
-export type ChannelId = 'orders' | 'chats' | 'campus' | 'quiet';
+export type ChannelId = 'orders' | 'chats' | 'campus' | 'quiet' | 'calls';
 
 /** One message for the Expo Push API (https://docs.expo.dev/push-notifications/sending-notifications/). */
 export type PushMessage = {
@@ -165,10 +165,11 @@ export function buildPush(row: Claimed, device: Device, nowMs: number): PushMess
     ...(body ? { body } : {}),
     data: { href: safeHref(row.href), notificationId: row.notification_id, portal: row.portal, category: row.category },
     ttl: Math.max(60, Math.min(TTL_MAX, Number.isFinite(ttl) ? ttl : 3600)),
-    priority: !quiet && (row.priority !== 'normal' || row.category === 'orders' || row.category === 'chats') ? 'high' : 'default',
+    priority: !quiet && (row.priority !== 'normal' || row.category === 'orders' || row.category === 'chats' || row.category === 'calls') ? 'high' : 'default',
     ...(quiet ? {} : { sound: 'default' as const }),
     badge: Math.max(0, row.unread | 0),
-    channelId: quiet ? 'quiet' : row.category === 'orders' ? 'orders' : row.category === 'chats' ? 'chats' : 'campus',
+    // Calls ring on their own channel (missed-call alerts too: they're normal priority, so quiet hours hush them).
+    channelId: quiet ? 'quiet' : row.category === 'orders' ? 'orders' : row.category === 'chats' ? 'chats' : row.category === 'calls' ? 'calls' : 'campus',
     collapseId: `n${row.id}`,
     tag: `n${row.id}`,
     threadId: row.category,

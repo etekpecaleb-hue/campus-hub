@@ -1395,3 +1395,146 @@ chats and the store's rules, the row conversions, and the calls against a fake s
   stay in Storage until a Storage sweep, as for other media.
 - **Hostels** come from what students set on their profile, not a record, until the university's housing
   list is connected.
+
+## Calls
+
+Voice and video calls from chats, and in-app calls between a student and the runner carrying their order.
+Built and tested, switched off: mock mode keeps the prototype's call screen exactly as it is. In live mode
+the database decides who may call, rings people and keeps the call log; the sound and pictures go over
+WebRTC through a provider (LiveKit, behind a small adapter in `src/lib/calls`), never through Supabase.
+
+**Calls are never recorded, ever.** Nothing in the migrations, the functions or the app keeps what was said
+or shown: the provider tokens forbid recording (`roomRecord: false`), the functions never start an egress
+or recording, and the database stores only who called whom, when, for how long and how it ended. Don't add
+recording, transcription or "call summaries" without a new decision by the user and the university.
+
+### How it works
+
+1. **Who may call** (`call_refusal` / `can_call` in `20261207600001_calls.sql`): the two people in a direct
+   chat (no block either way, no message request waiting); members of a group of up to 32 (announcement
+   channels never ring; bigger groups, such as whole classes, post instead); and the buyer of a delivery
+   with the runner carrying it, from when the runner takes it until 15 minutes after it closes. Never
+   strangers. Runner calls show the other person's first name and photo only: **no phone numbers are
+   ever shared**, and the push carries only the caller's first name and "your runner" or "the order you're
+   delivering".
+2. **Every change is a server function:** `start_call`, `call_ringing`, `answer_call`, `decline_call`,
+   `end_call`, `call_state`, `my_ringing_calls` and `set_call_alerts`. RLS lets people read only calls they
+   are in. Limits live in one place, `call_limit()`: 45 s of ringing, 6 people in a call, groups of up to
+   32 ring, 10 calls started per 10 minutes and 100 a day (`slow_down`), calls left open end after 4
+   hours. A one-to-one call to someone already in a call is `busy`, and you're in one call at a time.
+3. **Ringing:** `start_call` sends an urgent push through `notify_user(…, 'calls')` (a new `calls` category,
+   added to the existing list without dropping `social` or any other) and a Broadcast on the callee's
+   private channel `call-inbox:<user id>` for apps that are open. The phone shows the incoming screen
+   (`components/call/incoming-call.tsx`, Accept or Decline). The ring alert is deleted once the call is
+   answered, declined or over. On Android the push goes to a `calls` channel (highest importance).
+4. **Missed calls:** a call nobody answers in 45 s ends as missed. The chat gets "📞 Missed voice call" (a
+   finished call leaves "📞 Voice call · 2:14") and the people it rang get a normal-priority missed-call
+   alert. The **Calls** switch in alert settings (`notification_prefs.calls`) stops call pushes; the app
+   still rings while it's open, and missed calls still reach the inbox.
+5. **Joining:** the caller asks `call-token` for a pass as soon as the call starts (so they're in the room
+   when the other person answers); everyone else after answering. The function checks the call with
+   `call_token_grant`, makes the room (`call-<id>`, at most 6 people, closes when empty) and signs a
+   10-minute token. Voice calls get microphone-only tokens, so a voice call can't turn into a video call;
+   video calls get camera and microphone. Nobody may publish data, record or administer the room.
+6. **What really happened** comes from the provider: `call-webhook` checks LiveKit's signature and passes
+   joins, leaves and room ends to `call_room_event`, so durations and "ended" come out right even when a
+   phone dies. `call_housekeeping()` (every minute) ends calls whose ring time passed, calls with nobody
+   left for 2 minutes (a lost webhook), group calls down to one person, and calls over 4 hours.
+7. **Live channels:** `call:<id>` for the people in a call and `call-inbox:<user id>` for its owner only
+   (`call_topic_allowed` in the `realtime.messages` rules). Phones only listen; the server sends.
+
+### Data-light by default
+
+Built for 3G and expensive data (`src/lib/calls/livekit.ts`):
+
+- Audio first: LiveKit's `speech` preset with silence not sent (DTX); under Data Saver the `telephone`
+  preset with redundancy off. A voice call uses roughly 0.5 MB a minute.
+- Video small: 360p (180p under Data Saver), with adaptive stream and dynacast so nobody sends or receives
+  more than the tiles on screen need. Data Saver starts video calls with the camera off and asks for the
+  low layer of everyone else's video.
+- When the connection turns poor or is lost, the call drops to audio only and says so.
+
+### Functions and secrets
+
+| Function | Who calls it | Deploy |
+| --- | --- | --- |
+| `call-token` | the app, signed in (`POST {call_id}` → `{url, token, room, identity, kind, expires_at}`) | `npx supabase functions deploy call-token` |
+| `call-webhook` | LiveKit (signed with your API key) | `npx supabase functions deploy call-webhook --no-verify-jwt` |
+
+Secrets (Supabase secrets, never in the app; names in `supabase/functions/.env.example`): `LIVEKIT_URL`
+(`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, optional
+`CALLS_TOKEN_TTL_SECONDS` (60–3600, default 600) and `CALLS_ALLOWED_ORIGINS` (the web app's origins).
+Without them both functions answer 503 `calls_not_configured` and the app says calls aren't available.
+
+### Switching calls on (later, with the user's go-ahead)
+
+1. **Sign up for LiveKit Cloud** (the user's account), make a project, and create an API key and secret.
+   LiveKit Cloud has a free tier for building and testing; check current prices on livekit.io before
+   picking a paid plan. Its nearest region to Nigeria is South Africa (Johannesburg): measure call quality
+   from Port Harcourt on 3G before launch. LiveKit is open source, so it can also be self-hosted later.
+2. **Set the secrets** above with `npx supabase secrets set …` and deploy both functions.
+3. **Webhook:** in the LiveKit project's settings add a webhook to
+   `https://<project-ref>.supabase.co/functions/v1/call-webhook`, signed with the same API key.
+4. **Schedule the minute job** (Supabase Cron):
+
+   ```sql
+   select cron.schedule('call-housekeeping', '* * * * *', $$ select public.call_housekeeping() $$);
+   ```
+
+5. **Build the app:** the phone needs a development or store build (`npx expo install expo-dev-client`,
+   then `npx expo run:android` / `npx expo run:ios`, or EAS Build). Expo Go can't make live calls: the
+   WebRTC module (`@livekit/react-native`, `@livekit/react-native-webrtc`) is native. The config plugins
+   are already in `app.json`, and the module only loads when a live call starts, so Expo Go keeps working
+   for everything else. The web app needs nothing extra (`livekit-client`).
+6. Realtime's *Allow public access* must be off (as for chats).
+
+### The alternative: Agora
+
+If LiveKit doesn't work out (price, quality in Nigeria), Agora is the closest swap. Only the adapter
+changes: a `createAgoraRoom()` next to `createLiveKitRoom()` with the same `MediaRoom` shape, and
+`call-token` signing Agora tokens instead (`agora-token` package; App ID and App Certificate as secrets).
+The phone uses `react-native-agora` (needs a development build), the web `agora-rtc-sdk-ng`. Agora bills
+per thousand minutes (about $0.99 for audio and $3.99 for HD video at the time of writing, with 10,000
+free minutes a month); its coverage and quality in Nigeria need checking first. Agora has no webhook
+signature like LiveKit's: its "notification callbacks" need their own check in `call-webhook`.
+
+### Native incoming calls (not built yet)
+
+Today a call rings as a high-priority push and, with the app open, the full-screen incoming screen. Ringing
+on a locked phone like a normal phone call needs:
+
+- **iOS:** CallKit plus PushKit VoIP pushes. Apple requires every VoIP push to show a CallKit call. Needs
+  an Apple Developer account, an APNs VoIP key (or certificate), the permanent bundle id, the "Voice over
+  IP" background mode, and a small service that sends VoIP pushes straight to APNs (Expo's push service
+  doesn't send them).
+- **Android:** ConnectionService (or a full-screen-intent notification with a foreground service) and
+  FCM high-priority data messages, with the permanent application id and FCM credentials.
+- A library such as `react-native-callkeep` (or LiveKit's own guide) wired to `acceptCall` /
+  `declineCall` in `lib/calls/sync`, and a config plugin. All of this needs development builds and real
+  devices.
+
+### Tests
+
+```powershell
+npm run db:test
+npm test
+npm run functions:check
+```
+
+`db:test` runs `tests/calls-checks.mjs`: the new category (keeping every other), who may call, a direct
+call answered and ended with its log line, token passes, missed, cancelled and declined calls, busy and one
+call at a time, group calls and the size cap, webhook events, the rate limit, buyer and runner calls (portals,
+links, the 15-minute grace), the live channel rules and the Calls switch. `npm test` runs
+`src/lib/calls/calls.test.ts` (the mock timeline, the call state machine, status lines and the API against
+a fake server) and the push payload tests. `functions:check` covers `call-token` and `call-webhook`
+(tokens, refusals, signatures, event mapping).
+
+### Not built yet
+
+- **Live calls haven't been tried end to end:** there are no LiveKit keys yet. The first real test needs
+  the steps above and two phones with development builds.
+- **Unverified versions:** `@livekit/react-native-webrtc` hasn't been confirmed on React Native 0.88 /
+  SDK 58 (LiveKit's quickstart uses SDK 57), and `@config-plugins/react-native-webrtc` lists support up to
+  SDK 56. Check both in the first development build.
+- **Native incoming calls** (above).
+- **Switching a live voice call to video**, screen sharing and adding people to a call already going.

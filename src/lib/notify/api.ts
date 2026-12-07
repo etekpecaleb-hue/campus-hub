@@ -42,12 +42,12 @@ export type InboxRow = {
   created_at: string;
 };
 
-/** Alert settings in live mode. Account and security alerts are always on. `social`: the feed's likes, comments, follows and mentions. */
-export type LivePrefs = { orders: boolean; announcements: boolean; chats: boolean; events: boolean; social: boolean; quietHours: boolean };
+/** Alert settings in live mode. Account and security alerts are always on. `social`: the feed's likes, comments, follows and mentions; `calls`: ringing and missed calls. */
+export type LivePrefs = { orders: boolean; announcements: boolean; chats: boolean; events: boolean; social: boolean; calls: boolean; quietHours: boolean };
 export type LivePrefKey = keyof LivePrefs;
 
 /** What the database starts everyone with (notification_prefs' column defaults). */
-export const DEFAULT_PREFS: LivePrefs = { orders: true, announcements: true, chats: true, events: true, social: true, quietHours: false };
+export const DEFAULT_PREFS: LivePrefs = { orders: true, announcements: true, chats: true, events: true, social: true, calls: true, quietHours: false };
 
 const INBOX_COLUMNS = 'id,kind,icon,title,body,href,photo_url,read_at,created_at';
 
@@ -102,21 +102,22 @@ export function createNotifyApi(cfg: ApiConfig) {
     markRead: (portal: Portal, ids: string[] | null) => call<number>('/rest/v1/rpc/mark_notifications_read', portal, { p_ids: ids, p_portal: portal }),
 
     async prefs(portal: Portal): Promise<LivePrefs> {
-      const rows = await call<{ orders: boolean; announcements: boolean; chats: boolean; events: boolean; social?: boolean; quiet_hours: boolean }[]>(
-        '/rest/v1/notification_prefs?select=orders,announcements,chats,events,social,quiet_hours&limit=1',
+      const rows = await call<{ orders: boolean; announcements: boolean; chats: boolean; events: boolean; social?: boolean; calls?: boolean; quiet_hours: boolean }[]>(
+        '/rest/v1/notification_prefs?select=orders,announcements,chats,events,social,calls,quiet_hours&limit=1',
         portal,
       );
       const r = rows?.[0];
       return r
-        ? { orders: r.orders, announcements: r.announcements, chats: r.chats, events: r.events, social: r.social ?? true, quietHours: r.quiet_hours }
+        ? { orders: r.orders, announcements: r.announcements, chats: r.chats, events: r.events, social: r.social ?? true, calls: r.calls ?? true, quietHours: r.quiet_hours }
         : { ...DEFAULT_PREFS };
     },
 
-    /** Changes one or more settings; the others stay as they are. (The feed's switch has its own function.) */
+    /** Changes one or more settings; the others stay as they are. (The feed's and calls' switches have their own functions.) */
     async savePrefs(portal: Portal, patch: Partial<LivePrefs>) {
-      const { social, ...rest } = patch;
+      const { social, calls, ...rest } = patch;
       if (social !== undefined) await call<unknown>('/rest/v1/rpc/set_social_alerts', portal, { p_on: social });
-      if (social !== undefined && Object.keys(rest).length === 0) return null;
+      if (calls !== undefined) await call<unknown>('/rest/v1/rpc/set_call_alerts', portal, { p_on: calls });
+      if ((social !== undefined || calls !== undefined) && Object.keys(rest).length === 0) return null;
       return call<unknown>('/rest/v1/rpc/set_notification_prefs', portal, {
         p_orders: rest.orders ?? null,
         p_announcements: rest.announcements ?? null,

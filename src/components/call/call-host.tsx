@@ -1,11 +1,13 @@
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IncomingCallScreen } from '@/components/call/incoming-call';
+import { LiveVideo } from '@/components/call/live-video';
 import { chatTitle } from '@/components/chat/chat-list';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Octagon } from '@/components/ui/octagon';
@@ -17,6 +19,8 @@ import { toast } from '@/components/ui/toast';
 import { feedFor, mutedOnJoin } from '@/data/call-feeds';
 import { groupMembers, people } from '@/data/chat';
 import { useLayout } from '@/hooks/use-layout';
+import { isLive } from '@/lib/backend/config';
+import { createMockSession, liveSession, MAX_TILES, statusLine, type CallPerson, type CallPhase } from '@/lib/calls';
 import '@/lib/web-video';
 import { useCall, type Call, type CallKind } from '@/store/calls';
 import { useChats, type Chat } from '@/store/chats';
@@ -24,10 +28,7 @@ import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 
-type Phase = 'calling' | 'ringing' | 'connected' | 'no-answer';
-
-/** A group call shows up to this many people besides you; the rest are in the people list. */
-const MAX_TILES = 5;
+type Phase = CallPhase;
 
 /** A call to a chat: the person in a DM (they pick up if online), or everyone in a group. */
 export function callFor(chat: Chat, kind: CallKind): Call {
@@ -43,12 +44,16 @@ export function callFor(chat: Chat, kind: CallKind): Call {
     members: members?.length ? members : undefined,
     chatId: chat.id,
     willAnswer: chat.kind !== 'dm' || !!chat.online,
+    // Live mode: a real call, for chats the server has (sample chats keep the prototype's call).
+    ...(isLive && chat.serverId ? { live: { side: 'app' as const, chat: chat.serverId } } : {}),
   };
 }
 
 /** Shows the current call full screen. Mounted once, at the app root. */
 export function CallHost() {
   const call = useCall((s) => s.call);
+  const incoming = useCall((s) => s.incoming);
+  if (!call && incoming) return <IncomingCallScreen incoming={incoming} />;
   if (!call) return null;
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={() => useCall.getState().end()}>
@@ -75,9 +80,35 @@ type CallProps = {
   onFlip: () => void;
   /** Group calls: how many of the people rung have joined so far. */
   joined: number;
+  /** A live call (lib/calls) rather than the prototype's. */
+  live: boolean;
+  group: boolean;
+  /** Everyone rung besides you, and who of them is in the call. */
+  members: string[];
+  inCall: string[];
+  /** The other person in a one-to-one call. */
+  remoteId: string;
+  who: (id: string) => Who;
+  /** Live calls: their camera track (or yours, for 'me'). */
+  videoOf: (id: string) => unknown;
+  mutedOf: (id: string) => boolean;
   onVideo: () => void;
   onEnd: () => void;
   onRetry: () => void;
+};
+
+/** How a person shows in the call: name, photo, initials, and (live calls) where they are. */
+type Who = { name: string; first: string; photo?: string; initials: string; state?: string };
+
+const sampleWho = (id: string): Who => {
+  const person = people[id];
+  return { name: person?.name ?? 'Guest', first: person?.name.split(' ')[0] ?? 'Guest', photo: person?.avatar, initials: person?.initials ?? '?' };
+};
+
+const liveWho = (p: CallPerson | undefined): Who => {
+  const name = p?.name ?? 'Someone';
+  const state = !p ? undefined : p.here ? undefined : p.declined ? 'Declined' : p.left ? 'Left the call' : p.rang ? 'Ringing…' : 'Calling…';
+  return { name, first: name, photo: p?.photo, initials: name.slice(0, 1).toUpperCase(), state };
 };
 
 function CallScreen({ call }: { call: Call }) {
@@ -85,53 +116,50 @@ function CallScreen({ call }: { call: Call }) {
   const start = useCall((s) => s.start);
   const logCall = useChats((s) => s.logCall);
   const saver = useSettings((s) => s.dataSaver);
-  const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<Phase>('calling');
-  const [seconds, setSeconds] = useState(0);
+  const live = isLive && !!call.live;
   const [muted, setMuted] = useState(false);
   const [speaker, setSpeaker] = useState(call.kind === 'video');
   // Data Saver starts video calls with your camera off.
-  const [camera, setCamera] = useState(call.kind === 'video' && !saver);
+  const [cameraChoice, setCamera] = useState(call.kind === 'video' && !saver);
   const [facing, setFacing] = useState<CameraType>('front');
-  const [joined, setJoined] = useState(0);
   const [perm, requestPerm] = useCameraPermissions();
-  const group = !!call.members?.length;
+  // Calling → ringing → they pick up (or don't): the prototype's timeline in mock mode, the real call in live mode.
+  const [session] = useState(() => (live ? liveSession(call, { speaker, camera: cameraChoice, facing }) : createMockSession(call)));
+  const s = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const { phase, seconds, joined } = s;
+  // A weak network turns video off until you turn it back on.
+  const camera = cameraChoice && !s.audioOnly;
+  const group = live ? call.members !== undefined || s.people.length > 1 : !!call.members?.length;
+  const members = live ? s.people.map((p) => p.id) : (call.members ?? []);
+  const inCall = live ? s.people.filter((p) => p.here).map((p) => p.id) : members.slice(0, joined);
 
-  // Calling → ringing → they pick up (or don't).
-  useEffect(() => {
-    const ring = setTimeout(() => setPhase('ringing'), 1200);
-    const outcome = setTimeout(() => setPhase(call.willAnswer ? 'connected' : 'no-answer'), call.willAnswer ? 4200 : 9000);
-    return () => {
-      clearTimeout(ring);
-      clearTimeout(outcome);
-    };
-  }, [call.willAnswer, attempt]);
+  useEffect(() => () => session.dispose(), [session]);
 
+  // A live call the others ended closes by itself.
   useEffect(() => {
-    if (phase !== 'connected') return;
-    const tick = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(tick);
-  }, [phase]);
-
-  // Group calls fill up one person at a time once someone answers.
-  useEffect(() => {
-    if (phase !== 'connected' || !group) return;
-    if (joined >= Math.min(call.members!.length, MAX_TILES)) return;
-    const timer = setTimeout(() => setJoined((n) => n + 1), joined === 0 ? 300 : 1500);
-    return () => clearTimeout(timer);
-  }, [phase, group, joined, call.members]);
+    if (live && phase === 'ended') end();
+  }, [live, phase, end]);
 
   // A video call that starts with the camera on asks for it once (the phone or the browser asks).
   useEffect(() => {
     if (call.kind !== 'video' || !camera || !perm || perm.granted || !perm.canAskAgain) return;
     requestPerm().then((p) => {
-      if (!p.granted) setCamera(false);
+      if (!p.granted) {
+        setCamera(false);
+        session.setCamera(false);
+      }
     });
-  }, [call.kind, camera, perm, requestPerm]);
+  }, [call.kind, camera, perm, requestPerm, session]);
+
+  useEffect(() => {
+    if (s.audioOnly) toast('Weak signal — switched to sound only', '📶');
+  }, [s.audioOnly]);
 
   const kind = call.kind === 'video' ? 'Video' : 'Voice';
   const onEnd = () => {
-    if (call.chatId) logCall(call.chatId, phase === 'connected' ? `${call.kind === 'video' ? '📹' : '📞'} ${kind} call · ${clock(seconds)}` : `📞 ${kind} call — no answer`);
+    // Live calls are logged by the server (with the real duration, or as missed).
+    if (live) session.hangUp();
+    else if (call.chatId) logCall(call.chatId, phase === 'connected' ? `${call.kind === 'video' ? '📹' : '📞'} ${kind} call · ${clock(seconds)}` : `📞 ${kind} call — no answer`);
     end();
   };
   const onCamera = async () => {
@@ -140,47 +168,51 @@ function CallScreen({ call }: { call: Call }) {
       return;
     }
     setCamera(!camera);
+    session.setCamera(!camera);
   };
 
-  const status =
-    phase === 'connected'
-      ? group
-        ? `${clock(seconds)} · ${joined + 1} in the call`
-        : clock(seconds)
-      : phase === 'no-answer'
-        ? 'No answer'
-        : phase === 'ringing'
-          ? group
-            ? `Ringing ${call.members!.length} people…`
-            : 'Ringing…'
-          : call.masked
-            ? 'Calling through a masked number…'
-            : 'Calling…';
+  const status = statusLine(s, { group, ringingCount: members.length, masked: call.masked, live, clock });
 
+  const byId = new Map(s.people.map((p) => [p.id, p]));
   const props: CallProps = {
     call,
     phase,
     status,
     muted,
-    onMute: () => setMuted(!muted),
+    onMute: () => {
+      setMuted(!muted);
+      session.setMuted(!muted);
+    },
     speaker,
-    onSpeaker: () => setSpeaker(!speaker),
+    onSpeaker: () => {
+      setSpeaker(!speaker);
+      session.setSpeaker(!speaker);
+    },
     camera,
     cameraLive: camera && !!perm?.granted,
     onCamera,
     facing,
-    onFlip: () => setFacing(facing === 'front' ? 'back' : 'front'),
+    onFlip: () => {
+      const next = facing === 'front' ? 'back' : 'front';
+      setFacing(next);
+      session.setFacing(next);
+    },
     joined,
+    live,
+    group,
+    members,
+    inCall,
+    remoteId: live ? (s.people[0]?.id ?? 'guest') : (call.personId ?? 'guest'),
+    who: live ? (id) => liveWho(byId.get(id)) : sampleWho,
+    videoOf: (id) => (id === 'me' ? s.media?.local : s.media?.peers.get(id)?.video),
+    mutedOf: (id) => (live ? (s.media?.peers.get(id)?.micOff ?? false) : mutedOnJoin.has(id)),
     // From a voice call to video, like WhatsApp: same call, camera on.
     onVideo: () => {
       start({ ...call, kind: 'video' });
       if (!camera) onCamera();
     },
     onEnd,
-    onRetry: () => {
-      setPhase('calling');
-      setAttempt((a) => a + 1);
-    },
+    onRetry: () => session.retry(),
   };
   return call.kind === 'video' ? <VideoCall {...props} /> : <VoiceCall {...props} />;
 }
@@ -189,7 +221,7 @@ function CallScreen({ call }: { call: Call }) {
 
 function VoiceCall(p: CallProps) {
   const insets = useSafeAreaInsets();
-  const group = !!p.call.members?.length;
+  const group = p.group;
   return (
     <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.voice, { paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 20) + 8 }]}>
       <View style={styles.voiceTop}>
@@ -212,14 +244,14 @@ function VoiceCall(p: CallProps) {
 
       {group && (
         <View style={styles.voiceMembers}>
-          {p.call.members!.slice(0, 6).map((id, i) => {
-            const person = people[id];
-            const inCall = p.phase === 'connected' && i < p.joined;
+          {p.members.slice(0, 6).map((id) => {
+            const person = p.who(id);
+            const inCall = p.phase === 'connected' && p.inCall.includes(id);
             return (
               <Animated.View key={id} entering={FadeIn.duration(220)} style={[styles.voiceMember, !inCall && { opacity: 0.45 }]}>
-                <Octagon photo={person?.avatar} initials={person?.initials ?? '?'} size={58} />
+                <Octagon photo={person.photo} initials={person.initials} size={58} />
                 <Text variant="small" numberOfLines={1} style={{ color: '#fff', fontSize: 12 }}>
-                  {person?.name.split(' ')[0] ?? 'Member'}
+                  {p.live || people[id] ? person.first : 'Member'}
                 </Text>
               </Animated.View>
             );
@@ -236,7 +268,8 @@ function VoiceCall(p: CallProps) {
         <View style={styles.voiceControls}>
           <RoundControl icon={p.muted ? 'mic-off' : 'mic'} label={p.muted ? 'Unmute' : 'Mute'} on={p.muted} onPress={p.onMute} labelled />
           <RoundControl icon={p.speaker ? 'volume-high' : 'volume-medium-outline'} label="Speaker" on={p.speaker} onPress={p.onSpeaker} labelled />
-          {!p.call.masked && <RoundControl icon="videocam-outline" label="Video" onPress={p.onVideo} labelled />}
+          {/* Live voice calls stay voice (their room pass carries sound only). */}
+          {!p.call.masked && !p.live && <RoundControl icon="videocam-outline" label="Video" onPress={p.onVideo} labelled />}
           <RoundControl icon="call" label="End" danger onPress={p.onEnd} labelled />
         </View>
       )}
@@ -265,10 +298,10 @@ function VideoCall(p: CallProps) {
   const [panel, setPanel] = useState(false);
   const [turn, setTurn] = useState(0);
   const connected = p.phase === 'connected';
-  const members = p.call.members ?? [];
-  const group = members.length > 0;
-  const inCall = members.slice(0, p.joined);
-  const talkers = inCall.filter((id) => !mutedOnJoin.has(id));
+  const members = p.members;
+  const group = p.group;
+  const inCall = p.inCall;
+  const talkers = inCall.filter((id) => !p.mutedOf(id));
   const active = talkers.length ? talkers[turn % talkers.length] : undefined;
   // Phones hide the controls in one-to-one calls after a few seconds; groups keep them.
   const autoHide = !isDesktop && connected && !group && !panel;
@@ -302,18 +335,21 @@ function VideoCall(p: CallProps) {
       ? { top: insets.top + 60, left: 8, w: width - 16, h: height - insets.top - 60 - insets.bottom - 112 }
       : { top: 0, left: 0, w: width, h: height };
 
-  const nameOf = (id: string) => (id === 'me' ? 'You' : (people[id]?.name.split(' ')[0] ?? 'Guest'));
+  const nameOf = (id: string) => (id === 'me' ? 'You' : p.who(id).first);
   const tile = (id: string, w: number, h: number, big = false) => (
     <Tile
       key={id}
       id={id}
       name={nameOf(id)}
+      who={p.who(id)}
       width={w}
       height={h}
       active={group && connected && id === active}
-      muted={id === 'me' ? p.muted : mutedOnJoin.has(id)}
+      muted={id === 'me' ? p.muted : p.mutedOf(id)}
       cameraLive={p.cameraLive}
       facing={p.facing}
+      live={p.live}
+      video={p.live ? p.videoOf(id) : undefined}
       big={big}
     />
   );
@@ -323,7 +359,9 @@ function VideoCall(p: CallProps) {
     // Calling: your own camera behind their name, like WhatsApp; their photo if your camera is off.
     content = (
       <View style={StyleSheet.absoluteFill}>
-        {p.cameraLive ? (
+        {p.cameraLive && p.live ? (
+          <LiveVideo track={p.videoOf('me')} mirror={p.facing === 'front'} />
+        ) : p.cameraLive ? (
           <CameraView style={StyleSheet.absoluteFill} facing={p.facing} />
         ) : p.call.photo ? (
           <Photo id={p.call.photo} requestWidth={Math.round(width / 2)} requestHeight={Math.round(height / 2)} style={StyleSheet.absoluteFill} fallbackGradient="dusk" />
@@ -345,7 +383,7 @@ function VideoCall(p: CallProps) {
       </View>
     );
   } else if (!group) {
-    const remote = p.call.personId ?? 'guest';
+    const remote = p.remoteId;
     const pipW = isDesktop ? 240 : 104;
     const pipH = isDesktop ? 135 : 152;
     content = (
@@ -460,16 +498,19 @@ function VideoCall(p: CallProps) {
           </View>
           <ScrollView contentContainerStyle={{ gap: 4 }}>
             {['me', ...members].map((id, i) => {
-              const here = id === 'me' || i - 1 < p.joined;
-              const muted = id === 'me' ? p.muted : mutedOnJoin.has(id);
-              const camOn = id === 'me' ? p.cameraLive : !!feedFor(id);
+              const here = id === 'me' || p.inCall.includes(id);
+              const muted = id === 'me' ? p.muted : p.mutedOf(id);
+              const camOn = id === 'me' ? p.cameraLive : p.live ? !!p.videoOf(id) : !!feedFor(id);
               const asked = i - 1 >= MAX_TILES;
+              const person = p.who(id);
               return (
                 <View key={id} style={styles.person}>
-                  <Octagon photo={id === 'me' ? myPhoto : people[id]?.avatar} initials={id === 'me' ? 'Me' : (people[id]?.initials ?? '?')} size={34} />
+                  <Octagon photo={id === 'me' ? myPhoto : person.photo} initials={id === 'me' ? 'Me' : person.initials} size={34} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.personName}>{id === 'me' ? 'You' : (people[id]?.name ?? 'Guest')}</Text>
-                    <Text style={styles.personState}>{here ? (muted ? 'Muted' : 'In the call') : asked && p.joined >= MAX_TILES ? 'Didn’t pick up' : 'Ringing…'}</Text>
+                    <Text style={styles.personName}>{id === 'me' ? 'You' : person.name}</Text>
+                    <Text style={styles.personState}>
+                      {here ? (muted ? 'Muted' : 'In the call') : p.live ? (person.state ?? 'Ringing…') : asked && p.joined >= MAX_TILES ? 'Didn’t pick up' : 'Ringing…'}
+                    </Text>
                   </View>
                   {here && <Icon name={muted ? 'mic-off' : 'mic'} size={16} tint={muted ? palette.red : '#fff'} />}
                   {here && <Icon name={camOn ? 'videocam' : 'videocam-off'} size={16} tint={camOn ? '#fff' : 'rgba(255,255,255,0.45)'} />}
@@ -505,38 +546,47 @@ function VideoCall(p: CallProps) {
 function Tile({
   id,
   name,
+  who,
   width,
   height,
   active,
   muted,
   cameraLive,
   facing,
+  live,
+  video,
   big,
 }: {
   id: string;
   name: string;
+  who: Who;
   width: number;
   height: number;
   active: boolean;
   muted: boolean;
   cameraLive: boolean;
   facing: CameraType;
+  /** Live calls show real cameras (`video`); mock calls the stand-in feeds. */
+  live: boolean;
+  video?: unknown;
   big?: boolean;
 }) {
   const myPhoto = useProfile((s) => s.photo);
   const self = id === 'me';
-  const feed = self ? undefined : feedFor(id);
+  const feed = self || live ? undefined : feedFor(id);
   const avatar = Math.max(44, Math.min(140, Math.min(width, height) * 0.36));
   return (
     <View style={[styles.tile, { width, height }, big && styles.tileBig, active && styles.tileActive]}>
-      {self && cameraLive ? (
+      {live && video ? (
+        <LiveVideo track={video} mirror={self && facing === 'front'} />
+      ) : self && cameraLive && !live ? (
         <CameraView style={StyleSheet.absoluteFill} facing={facing} />
       ) : feed ? (
         <Feed uri={feed} />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.camOff]}>
           <LinearGradient colors={['#2A2440', '#0D0C1D']} style={StyleSheet.absoluteFill} />
-          <Octagon photo={self ? myPhoto : people[id]?.avatar} initials={self ? 'Me' : (people[id]?.initials ?? '?')} size={avatar} />
+          <Octagon photo={self ? myPhoto : who.photo} initials={self ? 'Me' : who.initials} size={avatar} />
         </View>
       )}
       <View style={styles.tileLabel} pointerEvents="none">
@@ -549,7 +599,7 @@ function Tile({
   );
 }
 
-/** Someone's camera: a looping stand-in clip until real calls carry live video. */
+/** Someone's camera in a mock call: a looping stand-in clip (live calls show the real one). */
 function Feed({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;

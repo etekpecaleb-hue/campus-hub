@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { CallHost } from '@/components/call/call-host';
 import { toast, ToastHost } from '@/components/ui/toast';
 import { AppShell } from '@/components/web/app-shell';
+import { useCallSync } from '@/hooks/use-call-sync';
 import { useChatSync } from '@/hooks/use-chat-sync';
 import { useNotifySync } from '@/hooks/use-notify-sync';
 import { useCatalogueSync } from '@/hooks/use-catalogue';
@@ -64,6 +65,7 @@ export default function RootLayout() {
   useNotifySync((loaded || !!error) && ready);
   // Live mode: chats follow the database and Realtime for the account on screen. Mock: nothing.
   useChatSync();
+  useCallSync();
 
   if ((!loaded && !error) || !ready) return null;
 

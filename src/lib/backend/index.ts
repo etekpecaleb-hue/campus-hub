@@ -121,6 +121,22 @@ if (isLive) {
   );
 }
 
+/** Live mode: calls (lib/calls) ring and act for the shared app's account (`app`) or the runner portal (`runner`). */
+if (isLive) {
+  const callPortal = async (side: 'app' | 'runner'): Promise<Portal> => (side === 'runner' ? 'runner' : (await import('@/store/session')).useSession.getState().as);
+  void Promise.all([import('@/lib/calls/auth'), import('@/store/session')]).then(([{ setCallAuth }, { useSession }]) =>
+    setCallAuth({
+      token: async (side) => (await (await import('./client')).clientFor(await callPortal(side)).auth.getSession()).data.session?.access_token ?? null,
+      client: async (side) => (await import('./client')).clientFor(await callPortal(side)),
+      user: (side) => {
+        const s = useSession.getState();
+        const portal: Portal = side === 'runner' ? 'runner' : s.as;
+        return s[portal] ? (s.accounts[portal]?.userId ?? null) : null;
+      },
+    }),
+  );
+}
+
 export const auth: AuthService = isLive
   ? createLiveAuth({
       // Loaded on first use, so mock builds never bundle-execute Supabase or expo-sqlite.
