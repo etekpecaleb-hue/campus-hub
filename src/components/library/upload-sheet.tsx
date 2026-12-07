@@ -9,7 +9,8 @@ import { Sheet, SheetSection } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { toast } from '@/components/ui/toast';
 import { DOC_TYPES, myCourses, type DocType } from '@/data/library';
-import { media, uploadError, uploadLabel, useUpload, type LocalFile } from '@/lib/media';
+import { refreshLibrary } from '@/hooks/use-library';
+import { media, uploadError, uploadLabel, useUpload, type LocalFile, type MediaAs } from '@/lib/media';
 import { useLibrary } from '@/store/library';
 import { useSession } from '@/store/session';
 import { radius } from '@/theme/tokens';
@@ -20,31 +21,40 @@ const COURSE = /^([A-Za-z]{3})\s?(\d{3})$/;
 /**
  * Sharing notes: name it, tag the course and type, and send it to the class rep or department to
  * check. Used for picked files and for pages scanned with the camera. Live mode: a picked file
- * (`local`) is uploaded to the library's private files and a document goes to the reviewers.
+ * (`local`) is uploaded to the library's private files and a document goes to the reviewers (a
+ * lecturer's goes live at once). `as` is the account it's shared from: the staff portal passes 'staff'.
  */
 export function UploadSheet({
   file,
   local,
   pages,
   initialTitle,
+  initialCourse,
+  as = 'app',
   onClose,
 }: {
   file?: { name: string; sizeMB?: number };
   local?: LocalFile;
   pages?: number;
   initialTitle?: string;
+  initialCourse?: string;
+  as?: MediaAs;
   onClose: () => void;
 }) {
   const t = useTheme();
   const addUpload = useLibrary((s) => s.addUpload);
-  const lecturer = useSession((s) => s.as === 'staff');
+  const appIsStaff = useSession((s) => s.as === 'staff');
+  const lecturer = as === 'staff' || appIsStaff;
+  // The sample timetable's courses; live data has no class lists yet.
+  const suggested = media.live ? [] : myCourses;
   const { upload, progress, uploading } = useUpload();
   const [sending, setSending] = useState(false);
   const [title, setTitle] = useState(initialTitle || (file ? file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') : 'Scanned notes'));
   // "CSC305_scheduling_notes.pdf" → CSC 305; otherwise your first course.
   const [course, setCourse] = useState(() => {
+    if (initialCourse) return initialCourse;
     const found = `${file?.name ?? ''} ${initialTitle ?? ''}`.match(/\b([A-Za-z]{3})[\s_-]?(\d{3})/);
-    return found ? `${found[1].toUpperCase()} ${found[2]}` : (myCourses[0]?.code ?? '');
+    return found ? `${found[1].toUpperCase()} ${found[2]}` : (suggested[0]?.code ?? '');
   });
   const [type, setType] = useState<DocType>(pages ? 'Handout' : 'Lecture notes');
   const match = course.trim().match(COURSE);
@@ -52,23 +62,31 @@ export function UploadSheet({
 
   /** Live: the file to the library's private files, then the document reviewers check. */
   const send = async (courseCode: string, picked: LocalFile) => {
-    const up = await upload('library', picked);
-    await media.submitLibraryDoc({
-      path: up.path!,
-      title: title.trim(),
-      courseCode,
-      type,
-      // CSC 305 → 300L
-      level: `${courseCode.match(/\d/)?.[0] ?? '1'}00L`,
-      uploaderRole: lecturer ? 'Lecturer' : 'Student',
-      sizeBytes: up.bytes ?? picked.size,
-    });
+    const up = await upload('library', picked, { as });
+    await media.submitLibraryDoc(
+      {
+        path: up.path!,
+        title: title.trim(),
+        courseCode,
+        type,
+        // CSC 305 → 300L
+        level: `${courseCode.match(/\d/)?.[0] ?? '1'}00L`,
+        uploaderRole: lecturer ? 'Lecturer' : 'Student',
+        sizeBytes: up.bytes ?? picked.size,
+      },
+      as,
+    );
   };
 
   const submit = async () => {
     if (!match || sending) return;
     const courseCode = `${match[1].toUpperCase()} ${match[2]}`;
-    if (media.live && local) {
+    if (media.live) {
+      // Live needs the file itself; scanned pages aren't saved as one file yet.
+      if (!local) {
+        toast('Choose a file to upload first', '📄');
+        return;
+      }
       setSending(true);
       try {
         await send(courseCode, local);
@@ -78,6 +96,12 @@ export function UploadSheet({
       } finally {
         setSending(false);
       }
+      // The server decides the status (staff uploads go live at once); Your uploads reloads it.
+      addUpload({ title: title.trim(), course: courseCode, type, source: 'file', sizeMB: file?.sizeMB }, lecturer ? 'live' : 'review');
+      void refreshLibrary(true);
+      toast(lecturer ? `Shared with ${courseCode} — it’s live in the E-Library` : 'Sent for review — your class rep checks it before it goes live', lecturer ? '📚' : '📤');
+      onClose();
+      return;
     }
     addUpload({ title: title.trim(), course: courseCode, type, source: pages ? 'scan' : 'file', pages, sizeMB: file?.sizeMB });
     toast('Sent for review — your class rep checks it before it goes live', '📤');
@@ -90,7 +114,7 @@ export function UploadSheet({
       onClose={onClose}
       footer={
         <Button
-          title={uploadLabel(progress, 'Send for review')}
+          title={uploadLabel(progress, media.live && lecturer ? 'Share with the course' : 'Send for review')}
           icon="cloud-upload"
           variant="brand"
           full
@@ -115,11 +139,13 @@ export function UploadSheet({
       <View style={{ gap: 12 }}>
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. CSC 305 — Scheduling notes" maxLength={80} />
         <Field label="Course code" value={course} onChangeText={setCourse} placeholder="e.g. CSC 305" maxLength={8} error={courseError} />
-        <View style={styles.chips}>
-          {myCourses.map((c) => (
-            <Chip key={c.code} label={c.code} selected={match ? `${match[1].toUpperCase()} ${match[2]}` === c.code : false} onPress={() => setCourse(c.code)} />
-          ))}
-        </View>
+        {suggested.length > 0 && (
+          <View style={styles.chips}>
+            {suggested.map((c) => (
+              <Chip key={c.code} label={c.code} selected={match ? `${match[1].toUpperCase()} ${match[2]}` === c.code : false} onPress={() => setCourse(c.code)} />
+            ))}
+          </View>
+        )}
       </View>
       <SheetSection title="What is it?">
         <View style={styles.chips}>
@@ -129,7 +155,11 @@ export function UploadSheet({
         </View>
       </SheetSection>
       <Text variant="small" color="textMuted">
-        Only share your own notes or files you’re allowed to share. Your class rep or department checks every upload before it goes live — and you earn credit each time it’s downloaded.
+        {!media.live
+          ? 'Only share your own notes or files you’re allowed to share. Your class rep or department checks every upload before it goes live — and you earn credit each time it’s downloaded.'
+          : lecturer
+            ? 'Only share material you’re allowed to share. Your course material goes live in the E-Library straight away; students can report a file that shouldn’t be there.'
+            : 'Only share your own notes or files you’re allowed to share. A lecturer or your class rep checks every upload before it goes live.'}
       </Text>
     </Sheet>
   );

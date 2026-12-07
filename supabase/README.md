@@ -33,6 +33,8 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `migrations/20261207200001_feed.sql` | The feed and Trends: saves, hides, mutes, clip views, hashtags and their trending score, mentions, the review queue, ranked snapshots, batched social alerts, tunable settings (`feed_settings`), and row-level security that keeps it to your campus and hides blocked people both ways. See [Feed and Trends](#feed-and-trends) |
 | `migrations/20261207200002_feed_actions.sql` | Every feed action (post, like, vote, comment, follow, story, report, Trends taps) as a server function with rate limits, the cards' JSON, social alerts and moderation |
 | `migrations/20261207200003_feed_ranking.sql` | For you (`feed_for`), the simple orders (`feed_list`: latest, following, spaces, hashtag, saved, trending) and Trends (`trends_for`), with cursor pages |
+| `migrations/20261207400001_library.sql` | The library on live data: filing by course, review (submitted → approved or declined), library reps, full-text search, saves, downloads counted once per person, copyright reports and takedowns. See [Library and AI study help](#library-and-ai-study-help) |
+| `migrations/20261207400002_study_ai.sql`, `functions/study-ai/` | AI study help: summaries, flashcards and quizzes from approved documents through the Claude API, cached per document, with a daily limit per person |
 | `migrations/20261206100001_catalogue.sql` | The Market's departments and shelves, the storefront fields the app shows, which store columns members may change, products kept in their own store's sections, opening hours enforced for ASAP orders, tickets sold per tier. See [Catalogue data](#catalogue-data) |
 | `migrations/20261207300001_events_engine.sql` | Events run by organisers: drafts, review, ticket tiers with sale windows, unpaid holds that expire, signed door passes, check-in that is safe to repeat, transfers and claim links, cancelling with refunds. See [Events and tickets](#events-and-tickets) |
 | `migrations/20261207300002_events_payments.sql` | Paying dues through Paystack (a `dues` payment), and ticket payments that respect holds |
@@ -92,7 +94,8 @@ npm test
 ```
 
 Unit tests for sign-in (mock and live, against a fake Supabase client), the records contract, the
-webhook signatures, the media service (uploads, signed links, Trends videos) and the server functions.
+webhook signatures, the media service (uploads, signed links, Trends videos), the library client and
+offline downloads, and the server functions.
 `npm run functions:check` type-checks the functions.
 
 ## How sign-in works
@@ -1027,3 +1030,141 @@ and paging (no duplicates) on fixtures. `npm test` covers the app side (`src/lib
   `create_post` but the app's Poll button still says they're coming); story replies in live mode (they go
   through chat); search over live posts (search still reads the samples); a refresh when you come back to
   the feed after a while.
+
+## Library and AI study help
+
+Documents and past questions on live data: filing, review, search, saves, downloads, copyright reports
+and takedowns, offline copies on phones, and AI summaries, flashcards and quizzes made from approved
+documents. Built and tested, live only: mock mode shows the prototype's sample documents and canned
+study help, exactly as before.
+
+### How a document goes live
+
+```
+review (submitted) ──► live (approved)
+                  └──► declined (with a note for the uploader)
+live ──► removed (taken down) ──► live (restored by the Campus Hub team)
+```
+
+- **Filing.** `CSC305`, `csc-305` and `CSC  305` are all `CSC 305`. When the course is in `courses`, its
+  title, department, faculty and level are filled in from it; search and the course list use them.
+- **Who uploads.** Verified students and staff (the `library` bucket's rules), at most 20 a day each. The
+  database sets the uploader's role from their account (Lecturer, Class Rep, Student), never from what
+  the phone sends. Staff uploads go live at once, as the staff portal does today.
+- **Who reviews** (a proposal for the university to confirm): lecturers and other staff on the campus;
+  **library reps**, students (class reps) or library staff whom a lecturer or the Campus Hub team names
+  for a department, or the team names for the whole campus (`appoint_library_rep`); and the Campus Hub
+  team. Nobody reviews their own upload. A staff approval shows as **Verified** (CaChi blue), a rep's as
+  **Checked by a class rep**.
+- **Reports and takedowns.** Anyone on the campus can report a live document once (copyright, wrong
+  course, spam, offensive, other); the uploader never sees who. Staff and the team see open reports in
+  the review queue (`library_queue`, the staff portal's Notes to check), take the document down with a
+  reason (`take_down_library_doc`) or dismiss the report. Only the team restores. A takedown also deletes
+  everything AI study help made from the document. The uploader hears about every decision through
+  notifications, which never carry a file link.
+- **Downloads** count people, not taps (`record_library_download`), so nobody can inflate them.
+- **Search** is Postgres full-text search (`search_library`): course codes and exact words, English word
+  forms, and the last word as a prefix while you type. Results rank by match, then downloads.
+
+### On the phone and the web
+
+- The Library tab, document page, reader, downloads sheet and the staff portal read and act through
+  `src/hooks/use-library.ts`, which calls `src/lib/library` (mock and live behind `isLive`). The token
+  comes from `setLibraryAuth` in `src/lib/backend`.
+- **Offline copies (phones):** Download keeps the file in the app's documents folder for reading without
+  data: up to 500 MB per phone, always leaving 200 MB free. With Data Saver on it asks first for files
+  over 5 MB (or of unknown size). Each account on a phone keeps its own copies; opening one uses the
+  phone's own viewer. The limits live in `OFFLINE_LIMITS` (`src/lib/library/offline.ts`).
+- **The web** keeps no copies: Download saves the file through the browser, and Read opens it in a new
+  tab (opened during the tap, so pop-up blockers allow it). File links are signed for 10 minutes.
+
+### AI study help (`study-ai`)
+
+1. The app asks `functions/study-ai` for a summary, flashcards or a quiz on a document. Only signed-in
+   people reach it (JWT verification stays on).
+2. `study_ai_begin` checks that the person is a student or staff member on the document's campus and not
+   suspended, and that the document is live. If anyone asked for the same answer before, it comes from
+   the cache: free, and it doesn't count.
+3. Otherwise, within the daily limit (10 new answers per person per campus day), the function downloads
+   the file with the service key and extracts its text once: PDF, Word, PowerPoint or plain text, up to
+   240,000 characters or 300 pages, noting how much of a long document it read. The text is cached in
+   `library_doc_text`.
+4. It sends the Claude API the document's text and filing (title, course, type, level) and nothing about
+   who is asking. Structured outputs keep the answer's shape; the function checks it, caches it in
+   `library_ai_results` for everyone, and counts it against the person's day.
+5. A refusal is cached as "can't help with this file" and given back; any failure frees the slot, so it
+   doesn't count either.
+
+Scans and photos have no text to read: the app says the file may be a scan. The assistant shows where
+CaChi HQ's `aiStudy` switch is on for the campus (`data/features`); mock mode keeps the prototype's
+canned assistant for everyone.
+
+### Model and cost (decide)
+
+The default is **Claude Haiku 5.5** at low effort (`STUDY_AI_MODEL`, `STUDY_AI_EFFORT`). List prices,
+December 2026, per new answer and for 1,000 active students a month:
+
+| Model | New answer, typical file | New answer, longest file | 1,000 active students a month |
+| --- | --- | --- | --- |
+| Claude Haiku 5.5 (default, $0.10 / $0.50 per million tokens in / out) | ≈ $0.004 | ≈ $0.011 | ≈ $20–55 |
+| Claude Sonnet 5.5 ($2 / $10) | ≈ $0.08 | ≈ $0.22 | ≈ $400–1,100 |
+| Claude Opus 5.5 ($4 / $20) | ≈ $0.16 | ≈ $0.44 | ≈ $800–2,200 |
+
+How the estimate is made:
+
+- Each active student asks for about 20 answers a month (20,000 requests). Classmates ask about the same
+  files, so about 1 in 4 is new (5,000 answers); the other 15,000 come from the cache and cost nothing.
+- These models count about 3 characters of English per token (their tokenizer counts about 30% more
+  tokens than older Claude models). A 30-page lecture note of ~75,000 characters is ~25,000 tokens; the
+  240,000-character cap is ~80,000 tokens, below Haiku 5.5's price step at 100,000.
+- An answer is 2,000–6,000 output tokens, including the model's thinking at low effort.
+- **The ceiling is the library, not the students:** each answer is made once per file and kind, so the
+  most a 2,000-file library can ever cost is 2,000 × 3 × $0.011 ≈ $66 on Haiku 5.5, until the model or
+  prompt changes (which starts a fresh cache). The daily limit stops one account from walking the whole
+  library in a day.
+- Batch pricing doesn't apply (students wait for the answer) and prompt caching isn't used (each file is
+  read once, then the answer is cached in the database).
+
+Recommendation: keep Haiku 5.5, spot-check answers on real course files during the pilot, and move to
+Sonnet 5.5 only for the kinds where Haiku falls short.
+
+### Switching it on (later, with the user's go-ahead)
+
+1. Campus Hub needs an Anthropic API account (Claude Console) with a monthly spend limit set there.
+2. Put `ANTHROPIC_API_KEY` in `supabase/functions/.env` (never in the app or an `EXPO_PUBLIC_` variable),
+   with any `STUDY_AI_*` settings from `supabase/functions/.env.example`, then:
+
+```powershell
+npx supabase secrets set --env-file supabase/functions/.env
+npx supabase functions deploy study-ai
+```
+
+3. Turn on `aiStudy` for the campus in CaChi HQ.
+
+Without the key, new answers fail with `ai_not_configured` (the app says the assistant isn't switched on
+yet) and answers already cached still show.
+
+Supabase runs each request with 2 s of CPU and must answer within 150 s. Text extraction happens once
+per document, but a very long PDF may run out of CPU: try real files on staging and lower
+`STUDY_AI_MAX_PAGES` if it does. Calls to Claude time out at 60 s with one retry, inside the 150 s.
+
+### Tests
+
+`npm run db:test` checks review permissions (reps, staff, the team, never your own upload), search,
+reports and takedowns, downloads counted once, and AI study help's limit, cache and refunds
+(`tests/library-checks.mjs`). `npm test` covers the library client (mock and live), the offline
+download manager, text extraction, and the `study-ai` handler with the Claude API mocked.
+
+### Not built yet
+
+- OCR for scanned PDFs and photos.
+- Removing a phone's offline copy when its document is taken down later (it stays readable on that phone
+  until removed).
+- Ratings: live documents show downloads instead of stars.
+- Class lists and the exam timetable from the ICTC. Until then live mode shows the courses that have
+  files and the newest files instead of "Your courses" and "Exams coming up".
+- Telling reviewers when something new is waiting (they see it in Notes to check), and hiding a document
+  automatically after several reports.
+- Earnings for uploaders: the prototype promises credit per download; nothing pays it, so live mode
+  doesn't promise it.
+- "Send to a chat" with a live document needs the chat engine to load it by id (`useLibraryDoc`).

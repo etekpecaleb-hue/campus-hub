@@ -91,6 +91,12 @@ if (isLive) {
   void import('@/lib/feed/api').then(({ setFeedAuth }) =>
     setFeedAuth(async () => {
       const portal: Portal = (await import('@/store/session')).useSession.getState().as;
+
+/** Live mode: the library and AI study help act for the shared app's account (`app`), or the staff and ops portals when reviewing. */
+if (isLive) {
+  void import('@/lib/library/auth').then(({ setLibraryAuth }) =>
+    setLibraryAuth(async (as) => {
+      const portal: Portal = as === 'app' ? (await import('@/store/session')).useSession.getState().as : as;
       const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
       return data.session?.access_token ?? null;
     }),

@@ -22,6 +22,7 @@ import { chatChecks } from './chat-checks.mjs';
 import { dispatchChecks } from './dispatch-checks.mjs';
 import { eventsChecks } from './events-checks.mjs';
 import { feedChecks } from './feed-checks.mjs';
+import { libraryChecks } from './library-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -262,6 +263,9 @@ await eventsChecks({ exec, one, rows, as, fails, ok, U });
 
 // ── Feed and Trends: posts, polls, comments, follows, stories, reports, ranking (tests/feed-checks.mjs) ─
 await feedChecks({ exec, one, rows, as, fails, ok });
+
+// ── The library and AI study help: review, search, downloads, takedowns, AI limits (tests/library-checks.mjs) ─
+await libraryChecks({ exec, one, rows, as, fails, ok });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
