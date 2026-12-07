@@ -20,13 +20,18 @@ import { communityById, people } from '@/data/chat';
 import { duesById, duesTotal, type Dues } from '@/data/dues';
 import { useLayout } from '@/hooks/use-layout';
 import { useNow } from '@/hooks/use-now';
-import { zonedDate } from '@/lib/clock';
+import { useRemote } from '@/hooks/use-remote';
+import { isLive, type Portal } from '@/lib/backend';
+import { isUuid } from '@/lib/catalogue';
+import { fromServer, zonedDate } from '@/lib/clock';
 import { clockTime, compact, naira } from '@/lib/format';
-import { notOnlineYet, payments } from '@/lib/payments';
+import { isLivePayments, notOnlineYet, PaymentError, payments } from '@/lib/payments';
 import { duesReceiptHtml } from '@/lib/receipt';
-import { useEvents } from '@/store/events';
+import { tickets, TicketsError, ticketsMessage } from '@/lib/tickets';
+import { useEvents, type DuesReceipt } from '@/store/events';
 import type { PaymentMethod } from '@/store/orders';
 import { useProfile } from '@/store/profile';
+import { useSession } from '@/store/session';
 import { fonts, inkGlow, palette, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -36,6 +41,8 @@ const BAR_COLORS = [palette.ember, '#E8B923', palette.raspberry, '#7C5CFF', '#22
 
 export default function DuesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Live dues (a database id): read from the server and paid through Paystack.
+  if (isLive && isUuid(id)) return <LiveDues id={id} />;
   const dues = duesById(id);
   if (!dues) {
     return (
@@ -50,34 +57,102 @@ export default function DuesScreen() {
   return <DuesDetail dues={dues} />;
 }
 
-function DuesDetail({ dues }: { dues: Dues }) {
+/** Live mode: what the server says about these dues, for the same screen as the prototype's. */
+type LiveDuesInfo = {
+  portal: Portal;
+  community: string | null;
+  treasurer: string | null;
+  /** Network ms of the deadline, when there is one. */
+  dueAt: number | null;
+  receipt?: DuesReceipt;
+  /** Paystack is switched on for this build: otherwise paying says it isn't available yet. */
+  payable: boolean;
+  reload: () => void;
+};
+
+function LiveDues({ id }: { id: string }) {
+  const portal = useSession((s) => s.as);
+  const summary = useRemote(`dues:${portal}:${id}`, () => tickets.duesSummary(portal, id));
+  if (summary.loading) return <Screen />;
+  const s = summary.data;
+  if (!s) {
+    const code = summary.error instanceof TicketsError ? summary.error.code : '';
+    return (
+      <Screen>
+        <Header title={code === 'dues_not_found' ? 'Dues not found' : 'Couldn’t load these dues'} />
+        <View style={{ padding: 24, gap: 12 }}>
+          <Text color="textMuted">{ticketsMessage(summary.error)}</Text>
+          {code !== 'dues_not_found' && <Button title="Try again" icon="refresh" variant="secondary" onPress={summary.reload} />}
+        </View>
+      </Screen>
+    );
+  }
+  const dues: Dues = {
+    id: s.id,
+    communityId: s.community_id,
+    title: s.title,
+    session: s.session,
+    prefix: s.receipt_prefix,
+    items: s.items.map((i) => ({ label: i.label, amount: Number(i.amount_kobo) / 100 })),
+    dueInDays: 0,
+    paid: Number(s.paid),
+    members: Math.max(1, Number(s.members)),
+    treasurerId: '',
+    spending: s.spending ?? [],
+    lastSession: { session: '', collected: 0 },
+  };
+  const receipt: DuesReceipt | undefined = s.mine
+    ? { receipt: s.mine.receipt_no, total: Number(s.mine.total_kobo) / 100, payment: 'card', paidAt: fromServer(Date.parse(s.mine.paid_at)) }
+    : undefined;
+  return (
+    <DuesDetail
+      dues={dues}
+      live={{ portal, community: s.community, treasurer: s.treasurer, dueAt: s.due_at ? Date.parse(s.due_at) : null, receipt, payable: isLivePayments, reload: summary.reload }}
+    />
+  );
+}
+
+function DuesDetail({ dues, live }: { dues: Dues; live?: LiveDuesInfo }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
-  const receipt = useEvents((s) => s.dues[dues.id]);
+  const sampleReceipt = useEvents((s) => s.dues[dues.id]);
+  const receipt = live ? live.receipt : sampleReceipt;
   const payer = useProfile((s) => `${s.firstName} ${s.lastName}`);
   const payDues = useEvents((s) => s.payDues);
   const [payment, setPayment] = useState<PaymentMethod>('transfer');
   const [stage, setStage] = useState<PayStage>('idle');
-  const now = zonedDate(useNow(60_000));
+  const nowMs = useNow(60_000);
+  const now = zonedDate(nowMs);
 
-  const community = communityById(dues.communityId);
-  const treasurer = people[dues.treasurerId];
+  const community = live ? { name: live.community ?? 'Your association' } : communityById(dues.communityId);
+  const treasurer = live ? (live.treasurer ? { name: live.treasurer, initials: live.treasurer.slice(0, 1).toUpperCase(), avatar: undefined } : undefined) : people[dues.treasurerId];
   const total = duesTotal(dues);
-  const deadline = new Date(now);
-  deadline.setDate(deadline.getDate() + dues.dueInDays);
-  const paidCount = dues.paid + (receipt ? 1 : 0);
+  const deadline = live?.dueAt != null ? zonedDate(live.dueAt) : new Date(now);
+  if (live?.dueAt == null) deadline.setDate(deadline.getDate() + dues.dueInDays);
+  const daysLeft = live?.dueAt != null ? Math.max(0, Math.ceil((live.dueAt - nowMs) / 86_400_000)) : dues.dueInDays;
+  // The server's count already includes this member once they've paid.
+  const paidCount = dues.paid + (receipt && !live ? 1 : 0);
+  const method = (r: DuesReceipt) => (live ? 'Paystack' : paymentTitle(r.payment));
   const pct = Math.round((paidCount / dues.members) * 100);
 
   const pay = async () => {
     setStage('processing');
-    const result = await payments.pay({ amount: total, method: payment, simulateMs: 1600, target: notOnlineYet('dues') });
+    const target = live
+      ? async () => {
+          // The server opens (or reuses) this member's charge for the dues total; Paystack prices it from there.
+          const id = await tickets.duesCheckout(live.portal, dues.id).catch((e: unknown) => Promise.reject(new PaymentError('dues', ticketsMessage(e))));
+          return { purpose: 'dues' as const, id };
+        }
+      : notOnlineYet('dues');
+    const result = await payments.pay({ amount: total, method: payment, simulateMs: 1600, target });
     if (!result.ok) {
       setStage('idle');
       toast(result.message, '⚠️');
       return;
     }
-    payDues(dues.id, dues.prefix, total, payment);
+    if (live) live.reload();
+    else payDues(dues.id, dues.prefix, total, payment);
     setStage('success');
     setTimeout(() => setStage('idle'), 1300);
   };
@@ -109,7 +184,9 @@ function DuesDetail({ dues }: { dues: Dues }) {
         <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
           {receipt
             ? `Receipt ${receipt.receipt} · ${clockTime(receipt.paidAt)}`
-            : `Due ${DAYS[deadline.getDay()]} ${deadline.getDate()} ${MONTHS[deadline.getMonth()]} · ${dues.dueInDays} days left`}
+            : live && live.dueAt == null
+              ? 'No deadline set'
+              : `Due ${DAYS[deadline.getDay()]} ${deadline.getDate()} ${MONTHS[deadline.getMonth()]} · ${daysLeft} days left`}
         </Text>
       </View>
     </LinearGradient>
@@ -157,7 +234,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
       <View style={{ gap: 2 }}>
         <Text variant="h3">Where last session’s dues went</Text>
         <Text variant="small" color="textMuted">
-          {naira(dues.lastSession.collected)} collected in {dues.lastSession.session} · published by the executives
+          {dues.lastSession.collected ? `${naira(dues.lastSession.collected)} collected in ${dues.lastSession.session} · published by the executives` : 'Published by the executives'}
         </Text>
       </View>
       <View style={styles.stack}>
@@ -173,7 +250,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
               <Text variant="small">{s.label}</Text>
             </View>
             <Text variant="smallStrong">
-              {s.pct}% · ₦{compact((dues.lastSession.collected * s.pct) / 100)}
+              {s.pct}%{dues.lastSession.collected ? ` · ₦${compact((dues.lastSession.collected * s.pct) / 100)}` : ''}
             </Text>
           </View>
         ))}
@@ -211,7 +288,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong">You’re all paid up</Text>
             <Text variant="small" color="textMuted">
-              {naira(receipt.total)} via {paymentTitle(receipt.payment)} · {clockTime(receipt.paidAt)}
+              {naira(receipt.total)} via {method(receipt)} · {clockTime(receipt.paidAt)}
             </Text>
           </View>
         </View>
@@ -225,7 +302,7 @@ function DuesDetail({ dues }: { dues: Dues }) {
           icon="download-outline"
           variant="secondary"
           size="sm"
-          onPress={() => savePdf(duesReceiptHtml({ dues, community: community?.name ?? 'Campus Hub', receipt, payer, method: paymentTitle(receipt.payment) }), 'Save receipt')}
+          onPress={() => savePdf(duesReceiptHtml({ dues, community: community?.name ?? 'Campus Hub', receipt, payer, method: method(receipt) }), 'Save receipt')}
         />
         <Button title="Back to community" icon="people-outline" variant="ghost" size="sm" onPress={() => router.push(`/community/${dues.communityId}`)} />
       </View>
@@ -237,7 +314,13 @@ function DuesDetail({ dues }: { dues: Dues }) {
     </View>
   );
 
-  const payButton = !receipt && <Button title={`Pay ${naira(total)}`} icon="lock-closed" variant="brand" size="lg" full onPress={pay} />;
+  const payButton =
+    !receipt &&
+    (live && !live.payable ? (
+      <Button title="Online payment isn’t switched on yet" icon="lock-closed" variant="brand" size="lg" full disabled />
+    ) : (
+      <Button title={`Pay ${naira(total)}`} icon="lock-closed" variant="brand" size="lg" full onPress={pay} />
+    ));
   const overlay = <PaymentOverlay stage={stage} amount={total} method={payment} done={`${community?.name ?? 'Your association'} has your dues 🎓`} />;
 
   if (isDesktop) {

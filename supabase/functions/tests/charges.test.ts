@@ -43,8 +43,18 @@ describe('paystack-initialize', () => {
     assert.equal((input.metadata as Record<string, unknown>).cancel_action, 'https://pay.example.com/return');
   });
 
-  it('refuses anything but an order or ticket id', async () => {
-    await rejects(initializePayment(ada, { purpose: 'dues', id: ORDER }, deps()), 'bad_purpose');
+  it('pays dues too, through the member’s dues charge', async () => {
+    const d = deps();
+    const res = await initializePayment(ada, { purpose: 'dues', id: ORDER }, d);
+    assert.equal(res.amountKobo, 510000);
+    assert.match(res.reference, /^CH-DUE-[0-9A-Z]+-[0-9A-F]{12}$/);
+    const [, input] = d.paystack.calls[0] as [string, Record<string, unknown>];
+    assert.equal((input.metadata as Record<string, unknown>).purpose, 'dues');
+  });
+
+  it('refuses anything but an order, ticket or dues charge id', async () => {
+    await rejects(initializePayment(ada, { purpose: 'listing', id: ORDER }, deps()), 'bad_purpose');
+    await rejects(initializePayment(ada, { purpose: 'toString', id: ORDER }, deps()), 'bad_purpose');
     await rejects(initializePayment(ada, { purpose: 'order', id: 'CH-2291' }, deps()), 'bad_id');
   });
 

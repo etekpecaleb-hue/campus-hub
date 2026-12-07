@@ -20,6 +20,7 @@ import { mediaChecks } from './media-checks.mjs';
 import { catalogueChecks } from './catalogue-checks.mjs';
 import { chatChecks } from './chat-checks.mjs';
 import { dispatchChecks } from './dispatch-checks.mjs';
+import { eventsChecks } from './events-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrations = join(here, '..', 'migrations');
@@ -254,6 +255,9 @@ await chatChecks({ exec, one, rows, as, fails, ok, U });
 
 // ── Delivery dispatch: offers, job limits, seals, holds, live location (tests/dispatch-checks.mjs) ─
 await dispatchChecks({ exec, one, rows, as, fails, ok });
+
+// ── Events and tickets: organisers, holds, the door, transfers, cancelling, dues (tests/events-checks.mjs) ─
+await eventsChecks({ exec, one, rows, as, fails, ok, U });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

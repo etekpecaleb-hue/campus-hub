@@ -45,7 +45,8 @@ export async function getUser({ url, anonKey, token, fetch: doFetch = fetch }: {
   return u.id ? { id: u.id, email: u.email || undefined, phone: u.phone || undefined } : null;
 }
 
-export type Purpose = 'order' | 'ticket';
+/** What a payment is for: an order, a ticket booking, or a dues charge (dues_checkout). */
+export type Purpose = 'order' | 'ticket' | 'dues';
 export type ClaimedRefund = { id: string; reference: string; transaction_reference: string; amount_kobo: number; attempts: number };
 export type ClaimedPayout = { id: string; reference: string; amount_kobo: number; recipient_code: string; party_type: 'runner' | 'vendor'; party_id: string };
 export type PendingEvent = { id: number; event: string; payload: Record<string, unknown> };

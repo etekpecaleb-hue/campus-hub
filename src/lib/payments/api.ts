@@ -51,6 +51,16 @@ const MESSAGES: Record<string, string> = {
   more_than_available: 'That’s more than your available balance.',
   account_not_found: 'That account number doesn’t match the bank.',
   bad_account_number: 'Account numbers have 10 digits.',
+  // Tickets and dues (the events engine's reserve_tickets and dues_checkout).
+  sold_out: 'That just sold out.',
+  sales_not_started: 'Tickets for this aren’t on sale yet.',
+  sales_ended: 'Ticket sales for this have closed.',
+  bad_quantity: 'That’s more tickets than one booking allows.',
+  event_cancelled: 'This event was cancelled.',
+  event_over: 'This event has already ended.',
+  already_paid: 'You’ve already paid these dues.',
+  members_only: 'Only members of this association pay these dues.',
+  dues_not_found: 'These dues have closed or moved.',
 };
 
 async function post<T>(url: string, body: unknown, as: PayingAs): Promise<T> {

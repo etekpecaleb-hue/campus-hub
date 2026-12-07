@@ -5,7 +5,8 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ChatPickerModal } from '@/components/chat/chat-picker';
 import { DirectionsSheet } from '@/components/events/directions-sheet';
-import { TicketPass } from '@/components/events/ticket-pass';
+import { TicketPass, type PassStamp } from '@/components/events/ticket-pass';
+import { TransferSheet } from '@/components/events/transfer-sheet';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Header, Screen } from '@/components/ui/layout';
@@ -20,17 +21,34 @@ import { isUuid, ordersLive } from '@/lib/catalogue';
 import { calendarLink } from '@/lib/events';
 import { clockTime } from '@/lib/format';
 import { useChats } from '@/store/chats';
-import { canTransferTickets, useEvents } from '@/store/events';
+import { canTransferTickets, useEvents, type ClosedTicket } from '@/store/events';
+import { usePasses } from '@/store/passes';
+import { useSession } from '@/store/session';
 import { radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
+
+const CLOSED_TEXT: Record<ClosedTicket, { title: string; body: string }> = {
+  refunded: { title: 'This ticket was refunded', body: 'It no longer opens the door. The money goes back to whoever paid, usually within a few working days.' },
+  cancelled: { title: 'This ticket was cancelled', body: 'It no longer opens the door. If the event was cancelled, paid tickets are refunded automatically.' },
+  expired: { title: 'This booking expired', body: 'It wasn’t paid for in time, so the seats went back on sale.' },
+  pending_payment: { title: 'Waiting for payment', body: 'This booking shows up here once the payment is confirmed.' },
+};
 
 export default function TicketScreen() {
   const t = useTheme();
   const { isDesktop } = useLayout();
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   // Live tickets open by their number or by their database id (a link from a notification).
-  const ticket = useEvents((s) => s.tickets.find((tk) => tk.id === id || tk.dbId === id));
-  const event = useCatalogueEvent(ticket?.eventId);
+  const listed = useEvents((s) => s.tickets.find((tk) => tk.id === id || tk.dbId === id));
+  const closed = useEvents((s) => (id ? s.closed[id] : undefined));
+  // Live: the copy saved with its pass, so the ticket opens with no signal even after a restart.
+  const saved = usePasses((s) => Object.values(s.passes).find((p) => p.ticket.id === id || p.ticket.dbId === id));
+  const ticket = listed ?? saved?.ticket;
+  const gone = usePasses((s) => (ticket?.dbId ? s.gone[ticket.dbId] : undefined));
+  const portal = useSession((s) => s.as);
+  const owner = useSession((s) => s.accounts[s.as]?.userId ?? null);
+  const listedEvent = useCatalogueEvent(ticket?.eventId);
+  const event = listedEvent ?? saved?.event;
   const ready = useCatalogueReady();
   const timing = useEventTiming(event);
   const transfer = useEvents((s) => s.transfer);
@@ -45,33 +63,49 @@ export default function TicketScreen() {
 
   // Live: a link from a notification can open before the tickets have loaded, so look it up once.
   const [looked, setLooked] = useState(!ordersLive);
-  const missing = !ticket;
+  const missing = !listed;
   useEffect(() => {
     if (!ordersLive || !missing || !id) return;
     const events = useEvents.getState();
-    void (isUuid(id) ? events.fetchTicket(id) : events.sync()).catch(() => undefined).finally(() => setLooked(true));
-  }, [id, missing]);
+    const passes = owner ? usePasses.getState().load(owner) : Promise.resolve();
+    void Promise.allSettled([passes, isUuid(id) ? events.fetchTicket(id) : events.sync()]).finally(() => setLooked(true));
+  }, [id, missing, owner]);
+
+  // Live: fetch (or refresh) the signed pass whenever the ticket opens; offline, the saved one shows.
+  const dbId = ticket?.dbId;
+  useEffect(() => {
+    if (!dbId || !owner) return;
+    const current = useEvents.getState().tickets.find((tk) => tk.dbId === dbId) ?? usePasses.getState().passes[dbId]?.ticket;
+    if (current && !current.transferredTo) void usePasses.getState().refresh(portal, owner, current);
+  }, [dbId, owner, portal]);
 
   if (!ready || (!ticket && !looked)) return <Screen />;
   if (!ticket || !event || !timing) {
+    const why = closed ? CLOSED_TEXT[closed] : null;
     return (
       <Screen>
-        <Header title="Ticket not found" />
+        <Header title={why ? why.title : 'Ticket not found'} />
         <View style={{ padding: 24, gap: 12 }}>
-          <Text color="textMuted">This ticket isn’t on this device. Tickets you buy show up in My tickets.</Text>
+          <Text color="textMuted">{why ? why.body : 'This ticket isn’t on this device. Tickets you buy show up in My tickets.'}</Text>
           <Button title="My tickets" icon="ticket-outline" onPress={() => router.replace('/tickets')} />
         </View>
       </Screen>
     );
   }
 
+  const live = !!ticket.dbId;
+  // Moved to someone else: sent from this phone, or claimed from a link while it was away.
+  const sentTo = ticket.transferredTo ?? (gone === 'not_yours' ? 'someone' : undefined);
+  const stamp: PassStamp | undefined = gone === 'event_cancelled' ? 'cancelled' : gone === 'not_valid' ? 'cancelled' : ticket.status === 'used' ? 'used' : undefined;
+  const canPassOn = canTransferTickets && !stamp && (!live || !timing.live);
+
   const details = { icon: 'information-circle-outline' as IconName, label: 'Event details', onPress: () => router.push(`/event/${event.id}`) };
-  const actions: { icon: IconName; label: string; onPress: () => void }[] = ticket.transferredTo
+  const actions: { icon: IconName; label: string; onPress: () => void }[] = sentTo
     ? [details]
     : [
         { icon: 'calendar-outline', label: 'Add to calendar', onPress: () => Linking.openURL(calendarLink(event, timing.start)) },
         { icon: 'navigate-outline', label: 'Directions', onPress: () => setDirections(true) },
-        ...(canTransferTickets ? [{ icon: 'swap-horizontal-outline' as IconName, label: 'Transfer', onPress: () => setTransferring(true) }] : []),
+        ...(canPassOn ? [{ icon: 'swap-horizontal-outline' as IconName, label: 'Transfer', onPress: () => setTransferring(true) }] : []),
         details,
       ];
 
@@ -85,18 +119,36 @@ export default function TicketScreen() {
     toast(`Ticket sent to ${firstName(personId)}`, '🎟️');
   };
 
+  const sentName = sentTo && sentTo !== 'someone' && !isUuid(sentTo) ? firstName(sentTo) : null;
+
   const body = (
     <View style={{ gap: 18, width: '100%', maxWidth: 420, alignSelf: 'center' }}>
-      {ticket.transferredTo && (
+      {sentTo && (
         <View style={[styles.note, { backgroundColor: t.primarySoft }]}>
           <Icon name="swap-horizontal" size={16} color="primary" />
           <Text variant="small" style={{ flex: 1 }}>
-            You sent this ticket to <Text variant="smallStrong">{firstName(ticket.transferredTo)}</Text>. Their copy has a fresh code — this one no longer opens the gate.
+            {sentName ? (
+              <>
+                You sent this ticket to <Text variant="smallStrong">{sentName}</Text>. Their copy has a fresh code — this one no longer opens the gate.
+              </>
+            ) : (
+              'This ticket now belongs to someone else. Their copy has a fresh code — this one no longer opens the gate.'
+            )}
           </Text>
         </View>
       )}
-      <Animated.View entering={FadeInDown.duration(220)} style={ticket.transferredTo ? { opacity: 0.35 } : undefined} pointerEvents={ticket.transferredTo ? 'none' : 'auto'}>
-        <TicketPass ticket={ticket} event={event} timing={timing} />
+      {!sentTo && stamp === 'cancelled' && (
+        <View style={[styles.note, { backgroundColor: t.dangerSoft }]}>
+          <Icon name="close-circle" size={16} color="danger" />
+          <Text variant="small" style={{ flex: 1 }}>
+            {gone === 'event_cancelled'
+              ? 'This event was cancelled. Paid tickets are refunded automatically to whoever paid.'
+              : 'This ticket can’t be used at the door any more. If you paid, the refund is on its way.'}
+          </Text>
+        </View>
+      )}
+      <Animated.View entering={FadeInDown.duration(220)} style={sentTo ? { opacity: 0.35 } : undefined} pointerEvents={sentTo ? 'none' : 'auto'}>
+        <TicketPass ticket={ticket} event={event} timing={timing} {...(live ? { pass: saved?.pass ?? null, stamp } : {})} />
       </Animated.View>
       <View style={styles.actions}>
         {actions.map((a) => (
@@ -117,7 +169,8 @@ export default function TicketScreen() {
         </Text>
       </View>
       {directions && <DirectionsSheet venue={event.venue} placeId={event.placeId} onClose={() => setDirections(false)} />}
-      {transferring && <ChatPickerModal title="Send your ticket to…" only={(c) => c.kind === 'dm' && !!c.personId} onClose={() => setTransferring(false)} onPick={sendTo} />}
+      {transferring && !live && <ChatPickerModal title="Send your ticket to…" only={(c) => c.kind === 'dm' && !!c.personId} onClose={() => setTransferring(false)} onPick={sendTo} />}
+      {transferring && live && <TransferSheet ticket={ticket} title={event.title} when={`${timing.date}, ${timing.time}`} portal={portal} onClose={() => setTransferring(false)} />}
     </View>
   );
 

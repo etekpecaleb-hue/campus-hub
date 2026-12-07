@@ -12,6 +12,8 @@ export const profileLink = (personId: string) => `${ORIGIN}/u/${personId}`;
 /** Joins a group or community straight from the link. */
 export const inviteLink = (id: string) => `${ORIGIN}/invite/${id}`;
 export const communityLink = (id: string) => `${ORIGIN}/c/${id}`;
+/** A ticket passed on by link. The secret rides in `token=`, which error monitoring strips. */
+export const ticketClaimLink = (claimToken: string) => `${ORIGIN}/ticket/claim?token=${encodeURIComponent(claimToken)}`;
 
 /** A short quote for a shared message: the first line, cut at a word near `max` characters. */
 export function snippet(text: string, max = 80) {

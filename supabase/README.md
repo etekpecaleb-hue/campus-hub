@@ -31,6 +31,9 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `migrations/20261206200002_clip_uploads.sql` | Trends uploads through a video provider (Mux or Cloudflare Stream): each upload from address to published clip |
 | `functions/video-upload-url/`, `functions/video-webhook/` | One-time upload addresses for Trends videos, and the provider's events that publish them |
 | `migrations/20261206100001_catalogue.sql` | The Market's departments and shelves, the storefront fields the app shows, which store columns members may change, products kept in their own store's sections, opening hours enforced for ASAP orders, tickets sold per tier. See [Catalogue data](#catalogue-data) |
+| `migrations/20261207300001_events_engine.sql` | Events run by organisers: drafts, review, ticket tiers with sale windows, unpaid holds that expire, signed door passes, check-in that is safe to repeat, transfers and claim links, cancelling with refunds. See [Events and tickets](#events-and-tickets) |
+| `migrations/20261207300002_events_payments.sql` | Paying dues through Paystack (a `dues` payment), and ticket payments that respect holds |
+| `functions/ticket-pass/` | Signs each ticket's QR pass with its event's key, and hands door phones the public key |
 | `seed.sql` | The RSU campus, its student email domain and its delivery spots |
 | `seeds/` | Generated from `src/data` by `npm run seed:build`: `campus.sql` (departments, shelves, drop spots; safe everywhere) and `sample-catalogue.sql` (the sample stores and events; staging and tests only) |
 | `tests/` | Runs everything on an in-memory Postgres and checks the rules (`npm run db:test`) |
@@ -462,8 +465,8 @@ The functions are ready; two pieces of the app aren't yet:
   staging), see [Catalogue data](#catalogue-data). Checkout and tickets send the database's ids, and the vendor
   payouts screen uses the signed-in store's id.
 
-Until then, dues and student-market payments say they aren't available online in live mode, rather than
-pretending to charge.
+Until then, student-market payments say they aren't available online in live mode, rather than pretending
+to charge. Dues are paid through Paystack (see [Events and tickets](#events-and-tickets)).
 
 ### Test-mode checklist
 
@@ -508,7 +511,7 @@ they give up escrow — which is the product.
 - The PIN and BVN check before changing a payout account (the schema notes it). The 24-hour wait is the
   current protection.
 - Partial refunds (every refund is the full charge) and refunds after release (support handles those by hand).
-- Paystack for dues and the student market (`create_payment` supports orders and tickets only).
+- Paystack for the student market (`create_payment` supports orders, tickets and dues).
 
 ## Notifications
 
@@ -763,3 +766,124 @@ npx supabase functions deploy video-webhook --no-verify-jwt
 - Cleaning up files nobody points at (a listing photo uploaded for a listing never created), and a
   scheduled status check for video uploads left processing.
 - Automatic checks on uploaded images; reports and moderation work as for other content.
+
+## Events and tickets
+
+Built and tested, switched off with the rest of live mode. Mock mode keeps the prototype's events, tickets
+and dues exactly as they are. In live mode the app goes through `src/lib/tickets` for organising, the door,
+passes, transfers and dues.
+
+### Who runs events
+
+`can_host_event` in `20261207300001_events_engine.sql` is the one place that says who may host. **It is a
+proposal to confirm with the university and the unions**, and changing it takes one migration:
+
+| Host | Who may create its events |
+| --- | --- |
+| `sug-ug`, `sug-pg` | the undergraduate or postgraduate union (roles `sug_ug`, `sug_pg`), in the SUG portal |
+| `staff` | any verified member of staff, from the staff portal |
+| `community` | an admin of an Official (department, faculty) or Organization (club, association) community. Interest groups can't sell tickets |
+| `campus` | the Campus Hub campus team (role `ops`) |
+
+An event is managed (edited, tiers changed, sales seen, cancelled) by its creator, the owners and managers
+in `event_organisers`, anyone in the union's portal for a union's event, the community's admins, and the
+campus team. Door staff (organiser role `door`) can only download the ticket list and check people in. There
+is no screen yet to add co-organisers or door staff: `add_event_organiser` does it.
+
+New events start as **drafts**. Publishing puts them on sale, or into **review** when the campus has
+`events_need_review` switched on; the campus team then approves or sends them back with a note
+(`review_event`; no screen yet). Ticket tiers are free or ₦100 to ₦1,000,000, with an optional number of
+seats, an optional sales window and at most 10 tickets per booking.
+
+In the app: the SUG portal's Events section and the staff home list the events someone runs;
+`/organise/new` creates one, `/organise/<id>` is its dashboard (tiers, sales, publish, edit, cancel) and
+`/door/<id>` is the door.
+
+### Booking, holds and the minute job
+
+`reserve_tickets` locks the event's row while it counts, so two people can't both get the last seats. An
+unpaid booking holds its seats for `campuses.ticket_hold_minutes` (**20 by default, a placeholder for the
+campus to choose**, 5 to 120); starting the payment extends it. Seats are free again the moment a hold ends,
+because every count checks `hold_until`. A payment that lands after its hold ran out still gets the ticket if
+seats are free, and is refunded if not.
+
+`expire_ticket_holds()` tidies the statuses of holds that ran out. Schedule it every minute (SQL editor):
+
+```sql
+select cron.schedule('expire-ticket-holds', '* * * * *', $$ select public.expire_ticket_holds() $$);
+```
+
+### Passes and the door
+
+A ticket's QR is a pass signed by the `ticket-pass` function: `CH1.` and base64url of the ticket id, its pass
+serial, the number of people, the holder's short name and the tier, with an Ed25519 signature over those and
+the event's id. Each event's key pair is derived from `TICKET_PASS_SECRET`; only the public half is stored
+(`events.pass_key`). Phones keep their passes, so a ticket opens without signal.
+
+The door phone downloads the event's list and public key (`door_kit`), then checks passes **offline**: the
+signature, the serial (a pass from before a transfer is refused) and the list. Every scan carries an id made
+on the phone, so `check_in_tickets` counts a scan synced twice once. When two doors let the same ticket in
+while offline, the scan the server receives first counts and the other is flagged on its phone. A ticket's
+code can be typed when the camera fails.
+
+`TICKET_PASS_SECRET` (at least 32 random characters) must be set once and never changed while passes are out:
+a new secret makes every door refuse the old passes. If it ever leaks, set a new one and clear the stored keys
+(`update events set pass_key = null`); phones fetch new passes the next time they open the ticket online,
+and door phones must download the list again.
+
+### Transfers and claim links
+
+A holder can send a ticket to someone on Campus Hub (`transfer_ticket`) or share a claim link (`offer_ticket`,
+opened at `/ticket/claim?token=…`; only the token's hash is stored, and the holder can take it back with
+`cancel_ticket_offer`). Links expire when the event starts or after 7 days, and transfers close when the event
+starts. Every transfer raises the ticket's pass serial, so the old QR stops opening the door, and both people
+are told (the alert never carries the code).
+
+### Cancelling an event
+
+Organisers can cancel until the event ends; the campus team at any time. A reason is required. Every paid
+ticket, used or not, becomes refunded and goes through the refund queue (`paystack-worker` refunds the full
+charge); free tickets and unpaid holds are cancelled; everyone holding one is told.
+
+### Dues
+
+`dues_checkout` opens one charge per member for the dues total (no service fee), and `paystack-initialize`
+charges it as a `dues` payment. When the money is in, the member gets a receipt (`dues_payments`) and an alert
+without the receipt number; a second charge for the same dues is refunded. The treasurer sees who paid;
+members see only how many have. In the app, `/dues/<id>` with a database id is the live screen.
+
+### Tests
+
+`npm run db:test` runs `tests/events-checks.mjs`: organisers and row-level security, capacity, holds and their
+expiry, check-in repeated and synced offline, transfers and claim links, cancelling with refunds, and dues.
+`npm test` covers the `ticket-pass` function and the app side (`src/lib/tickets`: pass checks, the door's
+offline logic, the API's errors); `npm run payments:test` covers dues charges. The database tests run on one
+connection, so they check the lock is taken but can't race two bookings for real: try that on staging.
+
+### Deploying (later, with the user's go-ahead)
+
+Add `TICKET_PASS_SECRET` (and `TICKETS_ALLOWED_ORIGINS` for the web app's origins) to
+`supabase/functions/.env`, then:
+
+```powershell
+npx supabase secrets set --env-file supabase/functions/.env
+npx supabase functions deploy ticket-pass
+```
+
+Then schedule `expire_ticket_holds()` as above.
+
+### Decisions for the university and the unions
+
+These are placeholders until someone with the authority decides:
+
+- who may host which events (the table above);
+- how long an unpaid booking holds its seats (20 minutes) and whether new events wait for review (off);
+- the lowest paid ticket price (₦100);
+- when transfers and claim links close (at the start; links after 7 days at most);
+- that organisers can cancel until the end and that used tickets are refunded too.
+
+### Not built yet
+
+- Cover photos for events (needs an events media bucket); events show their category's emoji and colours for now.
+- Paying organisers their ticket money (the escrow and payouts cover stores only).
+- Finding people to add as co-organisers or door staff, and the campus team's review screen.

@@ -6,6 +6,7 @@ import { AnnouncementCard } from '@/components/announcements/announcement-card';
 import { BizPage, KpiGrid, KpiTile, Panel } from '@/components/business/ui';
 import { Composer } from '@/components/office/composer';
 import { OfficeConsole, type ConsoleSection } from '@/components/office/console';
+import { OrganiserEvents } from '@/components/organise/organiser-events';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -20,6 +21,7 @@ import { SENDERS } from '@/data/announcements';
 import { events, fromPrice, type CampusEvent } from '@/data/events';
 import { useLayout } from '@/hooks/use-layout';
 import { useOnChange } from '@/hooks/use-on-change';
+import { isLive } from '@/lib/backend';
 import { naira } from '@/lib/format';
 import { useAnnouncements } from '@/store/announcements';
 import { useOffice } from '@/store/office';
@@ -78,7 +80,7 @@ export function SugHome() {
       }>
       {section === 'overview' && <Overview union={union} go={go} />}
       {section === 'announce' && <Announce union={union} />}
-      {section === 'events' && <Events union={union} />}
+      {section === 'events' && (isLive ? <LiveEvents union={union} /> : <Events union={union} />)}
     </OfficeConsole>
   );
 }
@@ -228,6 +230,23 @@ function Events({ union }: { union: Union }) {
           />
         </Panel>
       </View>
+    </BizPage>
+  );
+}
+
+/** Live mode: the union's own events from the database (drafts, sales, the door) and a new-event button. */
+function LiveEvents({ union }: { union: Union }) {
+  const { isDesktop } = useLayout();
+  return (
+    <BizPage>
+      {isDesktop && (
+        <PageHeader
+          eyebrow="Events"
+          title="Events and tickets"
+          subtitle="Create an event as a draft, publish it to sell tickets, and check people in at the door with any phone, even with no signal."
+        />
+      )}
+      <OrganiserEvents key={union} portal="sug" host={union} only={(e) => e.host_kind === union || e.host_kind === null || !e.can_manage} />
     </BizPage>
   );
 }

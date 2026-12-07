@@ -80,6 +80,11 @@ if (isLive) {
   void import('@/lib/dispatch/api').then(({ setDispatchAuth }) =>
     setDispatchAuth(async (as) => {
       const portal: Portal = as === 'buyer' ? (await import('@/store/session')).useSession.getState().as : as;
+
+/** Live mode: events and tickets (organising, the door, passes, dues) use each portal's own token too. */
+if (isLive) {
+  void import('@/lib/tickets/api').then(({ setTicketsAuth }) =>
+    setTicketsAuth(async (portal) => {
       const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
       return data.session?.access_token ?? null;
     }),

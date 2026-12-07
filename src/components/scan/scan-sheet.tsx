@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QrCode } from '@/components/events/qr-code';
+import { QrReader } from '@/components/scan/qr-reader';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Glass } from '@/components/ui/glass';
@@ -24,6 +25,15 @@ type Props = {
   expected: string;
   onScanned: () => void;
   onClose: () => void;
+  /**
+   * Door mode (event tickets): the camera reads any QR and hands its text over, the sheet stays open
+   * for the next one, and the typed fallback sends what was typed. Seal scans leave it out.
+   */
+  onRead?: (text: string) => void;
+  typedLabel?: string;
+  typedPlaceholder?: string;
+  /** Door mode: shown under the viewfinder, e.g. the last scan's result. */
+  children?: ReactNode;
 };
 
 /**
@@ -31,7 +41,7 @@ type Props = {
  * with the phone camera (expo-camera). Typing the printed seal number is the fallback either way.
  * It opens in a Modal so it covers the whole screen wherever it's mounted (cards, lists).
  */
-export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) {
+export function ScanSheet({ title, hint, expected, onScanned, onClose, onRead, typedLabel, typedPlaceholder, children }: Props) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useLayout();
@@ -57,6 +67,11 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
   const lineStyle = useAnimatedStyle(() => ({ transform: [{ translateY: line.value * (VIEW - 40) }] }));
 
   const submitTyped = () => {
+    if (onRead) {
+      if (typed.trim().length >= 4) onRead(typed.trim());
+      setTyped('');
+      return;
+    }
     if (typed.trim().toUpperCase().replace(/\s/g, '') !== expected) {
       setError('That number doesn’t match the seal on this order. Check the sticker again.');
       return;
@@ -82,7 +97,8 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
 
           <View style={styles.viewfinder}>
             <LinearGradient colors={['#1B1424', '#0D0C1D']} style={StyleSheet.absoluteFill} />
-            <View style={{ opacity: 0.85 }}>
+            {onRead && <QrReader size={VIEW} onRead={onRead} />}
+            <View style={[{ opacity: 0.85 }, onRead && { display: 'none' }]}>
               <View style={styles.sticker}>
                 <QrCode value={expected} size={110} />
                 <Text style={{ fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 1, color: '#0D0C1D' }}>SEAL {expected}</Text>
@@ -91,7 +107,7 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
             {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
               <View key={c} style={[styles.corner, cornerStyle[c]]} />
             ))}
-            {!reading && <Animated.View style={[styles.scanLine, lineStyle]} />}
+            {!reading && !onRead && <Animated.View style={[styles.scanLine, lineStyle]} />}
             {reading && (
               <View style={[StyleSheet.absoluteFill, styles.reading]}>
                 <ActivityIndicator color="#fff" />
@@ -101,25 +117,32 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
               </View>
             )}
           </View>
+          {children}
 
           {typing ? (
             <View style={{ gap: 10 }}>
               <Field
-                label="Seal number"
+                label={typedLabel ?? 'Seal number'}
                 value={typed}
                 onChangeText={(v) => {
                   setTyped(v.toUpperCase());
                   setError(undefined);
                 }}
-                placeholder="ABC-123"
+                placeholder={typedPlaceholder ?? 'ABC-123'}
                 autoFocus
-                maxLength={7}
+                maxLength={onRead ? 24 : 7}
                 error={error}
                 onSubmitEditing={submitTyped}
               />
-              <Button title="Confirm seal number" variant="brand" full disabled={typed.length < 7 || reading} onPress={submitTyped} />
+              <Button
+                title={onRead ? 'Check this code' : 'Confirm seal number'}
+                variant="brand"
+                full
+                disabled={onRead ? typed.trim().length < 4 : typed.length < 7 || reading}
+                onPress={submitTyped}
+              />
             </View>
-          ) : (
+          ) : onRead ? null : (
             <View style={{ gap: 10 }}>
               <Button title="Simulate scanning the seal" icon="scan" variant="brand" size="lg" full loading={reading} onPress={() => setReading(true)} />
               <Text variant="small" color="textFaint" center>
@@ -129,7 +152,7 @@ export function ScanSheet({ title, hint, expected, onScanned, onClose }: Props) 
           )}
           <Tap onPress={() => setTyping((v) => !v)} style={{ alignSelf: 'center' }}>
             <Text variant="smallStrong" color="primary">
-              {typing ? 'Use the camera instead' : 'Camera not working? Type the seal number'}
+              {typing ? 'Use the camera instead' : onRead ? 'Camera not working? Type the ticket code' : 'Camera not working? Type the seal number'}
             </Text>
           </Tap>
         </Animated.View>
