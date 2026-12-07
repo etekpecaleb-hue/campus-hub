@@ -19,11 +19,14 @@ import { Stripes } from '@/components/ui/stripes';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { authors, stories, type Post } from '@/data/feed';
-import { vendorById } from '@/data/vendors';
+import { stories, type Post } from '@/data/feed';
+import { useVendor } from '@/hooks/use-catalogue';
 import { useFeature } from '@/hooks/use-feature';
 import { useLayout } from '@/hooks/use-layout';
-import { compact, naira } from '@/lib/format';
+import { useNow } from '@/hooks/use-now';
+import { isLive } from '@/lib/backend';
+import { isMine, liveFeed, pollTally, useAuthor, useLiveFeed, withMine, type FeedPost } from '@/lib/feed';
+import { compact, naira, timeAgo } from '@/lib/format';
 import { postLink, snippet } from '@/lib/share';
 import { useChats } from '@/store/chats';
 import { useFeed, type HiddenReason } from '@/store/feed';
@@ -36,14 +39,21 @@ const hasStory = new Set(stories.filter((s) => !s.seen).map((s) => s.authorId));
 /** Opening one sheet while another is still closing trips iOS; give the first a moment to go. */
 const later = (open: () => void) => setTimeout(open, 250);
 
-export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) => void }) {
+export function PostCard({ post, onTag }: { post: FeedPost; onTag?: (tag: string) => void }) {
   const t = useTheme();
   const { isDesktop } = useLayout();
-  const author = authors[post.authorId];
-  const [liked, setLiked] = useState(false);
-  const saved = useFeed((s) => !!s.saved[post.id]);
-  const toggleSave = useFeed((s) => s.toggleSave);
+  const author = useAuthor(post.authorId);
+  // Mock keeps your taps here; live posts carry them, and liveFeed settles them with the server.
+  const [likedHere, setLikedHere] = useState(false);
+  const liked = isLive ? !!post.liked : likedHere;
+  const setLiked = (on: boolean) => (isLive ? void liveFeed.likePost(post.id, on) : setLikedHere(on));
+  const savedHere = useFeed((s) => !!s.saved[post.id]);
+  const saved = isLive ? !!post.saved : savedHere;
+  const toggleSaveHere = useFeed((s) => s.toggleSave);
+  const toggleSave = (id: string) => (isLive ? void liveFeed.savePost(id, !saved) : toggleSaveHere(id));
+  const storyRing = useLiveFeed((s) => isLive && !!s.stories?.bubbles.some((b) => b.authorId === post.authorId && !b.seen));
   const hide = useFeed((s) => s.hide);
+  const unhide = useFeed((s) => s.unhide);
   const toggleMuteAuthor = useFeed((s) => s.toggleMuteAuthor);
   const deletePost = useFeed((s) => s.deletePost);
   const send = useChats((s) => s.send);
@@ -52,16 +62,20 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
   const [sharing, setSharing] = useState(false);
   const [peek, setPeek] = useState(false);
   const peekAt = useRef(0);
-  const [reposted, setReposted] = useState(false);
+  const [repostedHere, setRepostedHere] = useState(false);
+  const reposted = isLive ? !!post.reposted : repostedHere;
+  const setReposted = (on: boolean) => (isLive ? void liveFeed.repost(post.id, on) : setRepostedHere(on));
   const [commentsOpen, setCommentsOpen] = useState(false);
   const myComments = useFeed((s) => s.comments[post.id]);
   const commentCount = post.comments + (myComments?.length ?? 0);
   // Your latest comment shows under the post (like Instagram); otherwise the top one.
   const myLatest = myComments?.filter((c) => !c.parentId).at(-1);
   const preview = myLatest ? { authorId: 'me', text: myLatest.text } : post.topComment;
+  const previewAuthor = useAuthor(preview?.authorId);
   const [burst, setBurst] = useState(0);
   const announcement = post.kind === 'announcement';
-  const vendor = post.vendorId ? vendorById(post.vendorId) : undefined;
+  // Live posts name stores by their database id; useVendor knows both.
+  const vendor = useVendor(post.vendorId);
 
   const likeFromMedia = () => {
     setLiked(true);
@@ -93,8 +107,11 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
     ];
     if (post.promoted) {
       list.push({ icon: 'information-circle-outline', label: 'Why am I seeing this?', onPress: () => toast(`${author.name} promoted this to students at RSU`, '📣') });
+    } else if (post.why?.length) {
+      const why = post.why.join(' · ');
+      list.push({ icon: 'information-circle-outline', label: 'Why am I seeing this?', onPress: () => toast(why, '💡') });
     }
-    if (post.authorId === 'me') {
+    if (isMine(post)) {
       list.push({
         icon: 'trash-outline',
         label: 'Delete post',
@@ -102,21 +119,39 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
         danger: true,
         confirm: 'Delete this post?',
         onPress: () => {
-          deletePost(post.id);
-          toast('Post deleted', '🗑️');
+          if (isLive) void liveFeed.deletePost(post.id).then((ok) => ok && toast('Post deleted', '🗑️'));
+          else {
+            deletePost(post.id);
+            toast('Post deleted', '🗑️');
+          }
         },
       });
       return list;
     }
     if (!announcement) {
-      list.push({ icon: 'eye-off-outline', label: 'Not interested', detail: 'You’ll see fewer posts like this', onPress: () => hide(post.id, 'not-interested') });
+      list.push({
+        icon: 'eye-off-outline',
+        label: 'Not interested',
+        detail: 'You’ll see fewer posts like this',
+        onPress: () => {
+          hide(post.id, 'not-interested');
+          if (isLive) void liveFeed.hidePost(post.id, true).then((ok) => ok || unhide(post.id));
+        },
+      });
       list.push({
         icon: 'volume-mute-outline',
         label: `Mute ${author.name}`,
         detail: 'Hide their posts without unfollowing',
         onPress: () => {
           toggleMuteAuthor(post.authorId);
-          toast(`${author.name} muted`, '🔇', { label: 'Undo', onPress: () => toggleMuteAuthor(post.authorId) });
+          if (isLive) void liveFeed.mute(post.authorId, true);
+          toast(`${author.name} muted`, '🔇', {
+            label: 'Undo',
+            onPress: () => {
+              toggleMuteAuthor(post.authorId);
+              if (isLive) void liveFeed.mute(post.authorId, false);
+            },
+          });
         },
       });
     }
@@ -158,7 +193,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
         )}
 
         <View style={styles.header}>
-          <Avatar photo={author.avatar} initials={author.initials} size={44} gradient="flame" ring={hasStory.has(author.id)} />
+          <Avatar photo={author.avatar} initials={author.initials} size={44} gradient="flame" ring={isLive ? storyRing : hasStory.has(author.id)} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.inline}>
               <Text variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -166,7 +201,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
               </Text>
               <AuthorMark author={author} />
               <Text variant="small" color="textFaint">
-                · {post.time}
+                · {post.at != null ? <Ago at={post.at} /> : post.time}
               </Text>
             </View>
             <Text variant="small" color="textMuted" numberOfLines={1}>
@@ -188,10 +223,19 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
           </View>
         )}
 
+        {post.underReview && (
+          <View style={styles.inline}>
+            <Icon name="shield-checkmark-outline" size={13} tint={t.trust} />
+            <Text variant="caption" color="textMuted">
+              Under review · only you can see it while campus safety takes a look
+            </Text>
+          </View>
+        )}
+
         <RichText text={post.text} onTag={onTag} />
 
         {post.media && <Media post={post} onDoubleTap={likeFromMedia} burst={burst} onPeek={onPeek} />}
-        {post.poll && <Poll poll={post.poll} />}
+        {post.poll && <Poll poll={post.poll} postId={post.id} />}
         {post.event && <EventStrip event={post.event} />}
         {post.listing && <ListingStrip listing={post.listing} />}
         {vendor && (
@@ -209,7 +253,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
           <Action
             icon={liked ? 'heart' : 'heart-outline'}
             active={liked}
-            count={post.likes + (liked ? 1 : 0)}
+            count={withMine(post.likes, post.liked, liked)}
             label="Like"
             onPress={() => setLiked(!liked)}
           />
@@ -217,7 +261,7 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
           <Action
             icon="repeat"
             active={reposted}
-            count={post.reposts + (reposted ? 1 : 0)}
+            count={withMine(post.reposts, post.reposted, reposted)}
             label="Repost"
             onPress={() => {
               setReposted(!reposted);
@@ -240,9 +284,9 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
 
         {preview && (
           <Tap scaleTo={0.99} onPress={() => setCommentsOpen(true)} accessibilityRole="button" accessibilityLabel="Open comments" style={styles.comment}>
-            <Avatar photo={authors[preview.authorId].avatar} initials={authors[preview.authorId].initials} size={26} />
+            <Avatar photo={previewAuthor.avatar} initials={previewAuthor.initials} size={26} />
             <Text variant="small" style={{ flex: 1 }} numberOfLines={2}>
-              <Text variant="smallStrong">{preview.authorId === 'me' ? 'You' : authors[preview.authorId].name} </Text>
+              <Text variant="smallStrong">{preview.authorId === 'me' ? 'You' : previewAuthor.name} </Text>
               {preview.text}
             </Text>
           </Tap>
@@ -263,8 +307,9 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
         onClose={() => setReporting(false)}
         who={author.name}
         target={{ kind: 'post', targetId: post.id, excerpt: `“${snippet(post.text)}”` }}
-        onReport={() => {
+        onReport={(reason) => {
           hide(post.id, 'reported');
+          if (isLive) void liveFeed.report('post', post.id, reason);
           toast('Thanks — campus safety reviews reports within 24 hours', '🛡️');
         }}
       />
@@ -285,9 +330,15 @@ export function PostCard({ post, onTag }: { post: Post; onTag?: (tag: string) =>
   );
 }
 
+/** A live post's time ("12m"), kept fresh; sample posts carry their own label. */
+function Ago({ at }: { at: number }) {
+  const now = useNow(60_000);
+  return <>{timeAgo(at, now)}</>;
+}
+
 function PostMenuHeader({ post }: { post: Post }) {
   const t = useTheme();
-  const author = authors[post.authorId];
+  const author = useAuthor(post.authorId);
   return (
     <View style={[styles.menuHead, { borderBottomColor: t.glassBorder }]}>
       <Avatar photo={author.avatar} initials={author.initials} size={40} gradient="flame" />
@@ -307,7 +358,7 @@ function PostMenuHeader({ post }: { post: Post }) {
 /** Press and hold a photo: it fills the screen until you let go (a tap closes it too). */
 function PhotoPeek({ post, onClose }: { post: Post; onClose: () => void }) {
   const { width } = useWindowDimensions();
-  const author = authors[post.authorId];
+  const author = useAuthor(post.authorId);
   const media = post.media!;
   const w = Math.min(width - 24, 620);
   const more = media.photos.length - 1 + (media.more ?? 0);
@@ -480,12 +531,14 @@ function Media({ post, onDoubleTap, burst, onPeek }: { post: Post; onDoubleTap: 
               )}
             </View>
             <View style={styles.videoMeta}>
-              <View style={styles.metaPill}>
-                <Icon name="videocam" size={12} tint="#fff" />
-                <Text variant="caption" style={{ color: '#fff', fontSize: 10 }}>
-                  {media.duration}
-                </Text>
-              </View>
+              {media.duration ? (
+                <View style={styles.metaPill}>
+                  <Icon name="videocam" size={12} tint="#fff" />
+                  <Text variant="caption" style={{ color: '#fff', fontSize: 10 }}>
+                    {media.duration}
+                  </Text>
+                </View>
+              ) : null}
               {post.views ? (
                 <View style={styles.metaPill}>
                   <Icon name="eye" size={12} tint="#fff" />
@@ -521,17 +574,21 @@ function PollBar({ pct, highlight }: { pct: number; highlight: boolean }) {
   );
 }
 
-function Poll({ poll }: { poll: NonNullable<Post['poll']> }) {
+function Poll({ poll, postId }: { poll: NonNullable<FeedPost['poll']>; postId: string }) {
   const t = useTheme();
-  const [vote, setVote] = useState<number | null>(null);
-  const total = poll.options.reduce((n, o) => n + o.votes, 0) + (vote !== null ? 1 : 0);
+  // Mock keeps your vote here; a live poll carries it (votes are final, as on the server).
+  const [voteHere, setVoteHere] = useState<number | null>(null);
+  const vote = isLive ? (poll.mine ?? null) : voteHere;
+  const setVote = (i: number) => (isLive ? void liveFeed.vote(postId, i) : setVoteHere(i));
+  const tally = pollTally(poll.options, poll.mine, vote);
+  const total = tally.total;
 
   return (
     <View style={{ gap: 8 }}>
       {poll.options.map((o, i) => {
-        const votes = o.votes + (vote === i ? 1 : 0);
-        const pct = Math.round((votes / total) * 100);
-        if (vote === null) {
+        const votes = tally.votes[i];
+        const pct = total > 0 ? Math.round((votes / total) * 100) : 0;
+        if (vote === null && !poll.closed) {
           return (
             <Tap key={o.label} haptic scaleTo={0.98} onPress={() => setVote(i)} style={[styles.pollOption, { borderColor: t.primary }]}>
               <Text variant="bodyStrong" color="primary">

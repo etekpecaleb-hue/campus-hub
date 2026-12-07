@@ -10,6 +10,7 @@ import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
+import { isLive } from '@/lib/backend';
 import { media, uploadError, uploadLabel, useUpload } from '@/lib/media';
 import { initialsOf, useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
@@ -23,7 +24,8 @@ const QUICK: { icon: IconName; label: string; hint?: string; href?: Href }[] = [
   { icon: 'pricetag', label: 'Sell', href: '/sell' },
 ];
 
-export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) => void }) {
+/** `onPost` may answer `false` (or a promise of it) when the post didn't go through: the text stays. */
+export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) => void | boolean | Promise<boolean | void> }) {
   const t = useTheme();
   const [text, setText] = useState('');
   const myPhoto = useProfile((s) => s.photo);
@@ -33,10 +35,16 @@ export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) =
   const [photo, setPhoto] = useState<Capture>();
   const saver = useSettings((s) => s.dataSaver);
   const { upload, progress, uploading } = useUpload();
+  const [sending, setSending] = useState(false);
 
   const post = async () => {
     const value = text.trim();
     if (!value && !photo) return;
+    // Live: a video post is a published Trends clip, so videos go up through Trends.
+    if (isLive && photo?.kind === 'video') {
+      toast('Share videos on Trends — they reach the feed from there', '🎬');
+      return;
+    }
     let attached = photo;
     // Live: the photo goes to the campus's private post photos first; the post keeps its media ref.
     if (media.live && photo?.kind === 'photo') {
@@ -47,7 +55,12 @@ export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) =
         return;
       }
     }
-    onPost(value, attached);
+    let ok = onPost(value, attached);
+    if (ok instanceof Promise) {
+      setSending(true);
+      ok = await ok.finally(() => setSending(false));
+    }
+    if (ok === false) return;
     setText('');
     setPhoto(undefined);
   };
@@ -79,7 +92,7 @@ export function Composer({ onPost }: { onPost: (text: string, photo?: Capture) =
           </Tap>
         ))}
         <View style={{ flex: 1 }} />
-        <Button title={uploadLabel(progress, 'Post')} variant="brand" size="sm" disabled={(!text.trim() && !photo) || uploading} onPress={post} />
+        <Button title={uploadLabel(progress, 'Post')} variant="brand" size="sm" disabled={(!text.trim() && !photo) || uploading || sending} onPress={post} />
       </View>
       {photo && (
         <View style={styles.attached}>

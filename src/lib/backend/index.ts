@@ -85,6 +85,12 @@ if (isLive) {
 if (isLive) {
   void import('@/lib/tickets/api').then(({ setTicketsAuth }) =>
     setTicketsAuth(async (portal) => {
+
+/** Live mode: the feed and Trends act as whoever the shared student/staff app is showing (`session.as`). */
+if (isLive) {
+  void import('@/lib/feed/api').then(({ setFeedAuth }) =>
+    setFeedAuth(async () => {
+      const portal: Portal = (await import('@/store/session')).useSession.getState().as;
       const { data } = await (await import('./client')).clientFor(portal).auth.getSession();
       return data.session?.access_token ?? null;
     }),

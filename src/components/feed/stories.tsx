@@ -10,14 +10,21 @@ import { Photo } from '@/components/ui/photo';
 import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
-import { authors, stories } from '@/data/feed';
+import { stories, type Story } from '@/data/feed';
+import { isLive } from '@/lib/backend';
+import { liveFeed, useAuthor, useLiveStories } from '@/lib/feed';
+import { media, uploadError } from '@/lib/media';
 import { useChats } from '@/store/chats';
 import { useFeed } from '@/store/feed';
 import { useProfile } from '@/store/profile';
+import { useSettings } from '@/store/settings';
 import { brandGlow, fonts, radius } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const STORY_MS = 5000;
+
+/** Stands in while live stories load, so the viewer's hooks run the same every time. */
+const EMPTY_STORY: Story = { id: '', authorId: '', label: '', photo: '' };
 
 const TILE = 70;
 
@@ -29,21 +36,39 @@ export function StoriesRow({ onOpen, inset = 16 }: { onOpen: (index: number) => 
   const t = useTheme();
   const seen = useFeed((s) => s.seenStories);
   const myPhoto = useProfile((s) => s.photo);
+  const saver = useSettings((s) => s.dataSaver);
   const [camera, setCamera] = useState(false);
   // Your latest story this session (24 hours in the real app).
   const [mine, setMine] = useState<Capture>();
+  // Live: everyone's stories on campus from the database; yours sits on the Add tile.
+  const live = useLiveStories(isLive);
+  const row = isLive ? (live?.bubbles ?? []) : stories;
+  const myStory = isLive ? live?.mine?.photo : mine?.uri;
+  /** Live: the photo goes up to your post photos, then becomes a story for 24 hours. */
+  const shareStory = async (capture: Capture) => {
+    if (capture.kind === 'video') {
+      toast('Stories are photos for now — share videos on Trends', '🎬');
+      return;
+    }
+    try {
+      const { ref } = await media.upload('post', { uri: capture.uri }, { saver });
+      if (await liveFeed.postStory(ref, capture.caption)) toast('Your story is live for 24 hours', '✨');
+    } catch (e) {
+      toast(uploadError(e), '⚠️');
+    }
+  };
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: inset }}>
-      <Tap scaleTo={0.94} onPress={() => setCamera(true)} style={styles.tile} accessibilityLabel={mine ? 'Add to your story' : 'Add story'}>
+      <Tap scaleTo={0.94} onPress={() => setCamera(true)} style={styles.tile} accessibilityLabel={myStory ? 'Add to your story' : 'Add story'}>
         <View>
-          <Octagon photo={mine?.uri ?? myPhoto} initials="Me" size={TILE} ring={mine ? 'new' : 'none'} />
+          <Octagon photo={myStory ?? myPhoto} initials="Me" size={TILE} ring={myStory ? 'new' : 'none'} />
           <View style={[styles.add, { borderColor: t.background }]}>
             <LinearGradient colors={brandGlow} style={StyleSheet.absoluteFill} />
             <Icon name="add" size={14} tint="#fff" />
           </View>
         </View>
         <Text variant="small" numberOfLines={1} style={styles.name}>
-          {mine ? 'Your story' : 'Add story'}
+          {myStory ? 'Your story' : 'Add story'}
         </Text>
       </Tap>
       <CampusCamera
@@ -52,31 +77,43 @@ export function StoriesRow({ onOpen, inset = 16 }: { onOpen: (index: number) => 
         onClose={() => setCamera(false)}
         onDone={(capture) => {
           setCamera(false);
+          if (isLive) {
+            void shareStory(capture);
+            return;
+          }
           setMine(capture);
           toast('Your story is live for 24 hours', '✨');
         }}
       />
-      {stories.map((s, i) => {
-        const a = authors[s.authorId];
+      {row.map((s, i) => {
         const watched = !!s.seen || !!seen[s.id];
-        return (
-          <Tap key={s.id} scaleTo={0.94} onPress={() => onOpen(i)} style={styles.tile} accessibilityLabel={`${s.label}'s story${watched ? ', seen' : ''}`}>
-            <Octagon photo={a.avatar} initials={a.initials} size={TILE} ring={watched ? 'seen' : 'new'} />
-            <Text variant={watched ? 'small' : 'smallStrong'} numberOfLines={1} style={[styles.name, watched && { color: t.textMuted }]}>
-              {s.label}
-            </Text>
-          </Tap>
-        );
+        // Live: a person's stories start in the viewer at the first one you haven't watched.
+        return <StoryTile key={s.id} story={s} watched={watched} onPress={() => onOpen(isLive ? (live?.start[i] ?? 0) : i)} />;
       })}
     </ScrollView>
+  );
+}
+
+function StoryTile({ story: s, watched, onPress }: { story: Story; watched: boolean; onPress: () => void }) {
+  const t = useTheme();
+  const a = useAuthor(s.authorId);
+  return (
+    <Tap scaleTo={0.94} onPress={onPress} style={styles.tile} accessibilityLabel={`${s.label}'s story${watched ? ', seen' : ''}`}>
+      <Octagon photo={a.avatar} initials={a.initials} size={TILE} ring={watched ? 'seen' : 'new'} />
+      <Text variant={watched ? 'small' : 'smallStrong'} numberOfLines={1} style={[styles.name, watched && { color: t.textMuted }]}>
+        {s.label}
+      </Text>
+    </Tap>
   );
 }
 
 /** Full-screen story player: auto-advances, tap left/right to move, progress bars on top. */
 export function StoryViewer({ index, onIndex, onClose }: { index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
-  const story = stories[index];
-  const author = authors[story.authorId];
+  const live = useLiveStories(false);
+  const list = isLive ? (live?.all ?? []) : stories;
+  const story = list[Math.min(index, list.length - 1)] ?? EMPTY_STORY;
+  const author = useAuthor(story.authorId);
   const progress = useSharedValue(0);
   const cardW = Math.min(width, 420, (height - 40) * (9 / 16));
   const cardH = Math.min(height, cardW * (16 / 9));
@@ -91,7 +128,9 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
 
   // Watching a story greys its orbit in the row.
   useEffect(() => {
+    if (!story.id) return;
     seeStory(story.id);
+    if (isLive) liveFeed.viewStory(story.id);
   }, [story.id, seeStory]);
 
   useEffect(() => {
@@ -105,9 +144,9 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
     }
     const remaining = STORY_MS * (1 - progress.get());
     progress.set(withTiming(1, { duration: remaining, easing: Easing.linear }));
-    const timer = setTimeout(() => (index < stories.length - 1 ? onIndex(index + 1) : onClose()), remaining);
+    const timer = setTimeout(() => (index < list.length - 1 ? onIndex(index + 1) : onClose()), remaining);
     return () => clearTimeout(timer);
-  }, [index, paused, onIndex, onClose, progress]);
+  }, [index, paused, onIndex, onClose, progress, list.length]);
 
   /** Story replies and reactions land in the person's DM. */
   const sendToAuthor = (text: string, note: string) => {
@@ -134,7 +173,7 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
           <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent', 'transparent', 'rgba(0,0,0,0.6)']} style={StyleSheet.absoluteFill} />
 
           <View style={styles.bars}>
-            {stories.map((s, i) => (
+            {list.map((s, i) => (
               <View key={s.id} style={styles.barTrack}>
                 {i < index && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }]} />}
                 {i === index && <Animated.View style={[styles.barFill, bar]} />}
@@ -149,7 +188,7 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
                 {author.name}
               </Text>
               <Text variant="small" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
-                2h · {author.meta}
+                {isLive ? author.meta : `2h · ${author.meta}`}
               </Text>
             </View>
             <Tap onPress={onClose} accessibilityLabel="Close story" hitSlop={10}>
@@ -159,31 +198,34 @@ export function StoryViewer({ index, onIndex, onClose }: { index: number; onInde
 
           <View style={styles.taps}>
             <Pressable style={{ flex: 1 }} onPress={() => (index > 0 ? onIndex(index - 1) : null)} accessibilityLabel="Previous story" />
-            <Pressable style={{ flex: 2 }} onPress={() => (index < stories.length - 1 ? onIndex(index + 1) : onClose())} accessibilityLabel="Next story" />
+            <Pressable style={{ flex: 2 }} onPress={() => (index < list.length - 1 ? onIndex(index + 1) : onClose())} accessibilityLabel="Next story" />
           </View>
 
-          <View style={styles.reply}>
-            <TextInput
-              value={reply}
-              onChangeText={setReply}
-              onFocus={() => setPaused(true)}
-              onBlur={() => setPaused(false)}
-              onSubmitEditing={submitReply}
-              placeholder={`Reply to ${first}…`}
-              placeholderTextColor="rgba(255,255,255,0.8)"
-              returnKeyType="send"
-              style={styles.replyInput}
-            />
-            {reply.trim() ? (
-              <Tap haptic onPress={submitReply} accessibilityRole="button" accessibilityLabel="Send reply">
-                <Icon name="send" size={24} tint="#fff" />
-              </Tap>
-            ) : (
-              <Tap haptic onPress={() => sendToAuthor('🔥 Reacted to your story', `You reacted to ${first}’s story`)} accessibilityRole="button" accessibilityLabel="React">
-                <Text style={{ fontFamily: fonts.bold, fontSize: 26 }}>🔥</Text>
-              </Tap>
-            )}
-          </View>
+          {/* Replies go to the person's DMs, which live mode leaves to the chat engine for now. */}
+          {!isLive && (
+            <View style={styles.reply}>
+              <TextInput
+                value={reply}
+                onChangeText={setReply}
+                onFocus={() => setPaused(true)}
+                onBlur={() => setPaused(false)}
+                onSubmitEditing={submitReply}
+                placeholder={`Reply to ${first}…`}
+                placeholderTextColor="rgba(255,255,255,0.8)"
+                returnKeyType="send"
+                style={styles.replyInput}
+              />
+              {reply.trim() ? (
+                <Tap haptic onPress={submitReply} accessibilityRole="button" accessibilityLabel="Send reply">
+                  <Icon name="send" size={24} tint="#fff" />
+                </Tap>
+              ) : (
+                <Tap haptic onPress={() => sendToAuthor('🔥 Reacted to your story', `You reacted to ${first}’s story`)} accessibilityRole="button" accessibilityLabel="React">
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 26 }}>🔥</Text>
+                </Tap>
+              )}
+            </View>
+          )}
         </Animated.View>
       </KeyboardAvoidingView>
     </Animated.View>

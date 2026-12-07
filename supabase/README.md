@@ -30,6 +30,9 @@ payment functions are built and tested but switched off (see [Payments](#payment
 | `migrations/20261206200001_media_storage.sql` | Storage buckets and who may upload or read each file: profile and product photos (public), feed, market, library and ID-card files (private). See [Media and storage](#media-and-storage) |
 | `migrations/20261206200002_clip_uploads.sql` | Trends uploads through a video provider (Mux or Cloudflare Stream): each upload from address to published clip |
 | `functions/video-upload-url/`, `functions/video-webhook/` | One-time upload addresses for Trends videos, and the provider's events that publish them |
+| `migrations/20261207200001_feed.sql` | The feed and Trends: saves, hides, mutes, clip views, hashtags and their trending score, mentions, the review queue, ranked snapshots, batched social alerts, tunable settings (`feed_settings`), and row-level security that keeps it to your campus and hides blocked people both ways. See [Feed and Trends](#feed-and-trends) |
+| `migrations/20261207200002_feed_actions.sql` | Every feed action (post, like, vote, comment, follow, story, report, Trends taps) as a server function with rate limits, the cards' JSON, social alerts and moderation |
+| `migrations/20261207200003_feed_ranking.sql` | For you (`feed_for`), the simple orders (`feed_list`: latest, following, spaces, hashtag, saved, trending) and Trends (`trends_for`), with cursor pages |
 | `migrations/20261206100001_catalogue.sql` | The Market's departments and shelves, the storefront fields the app shows, which store columns members may change, products kept in their own store's sections, opening hours enforced for ASAP orders, tickets sold per tier. See [Catalogue data](#catalogue-data) |
 | `migrations/20261207300001_events_engine.sql` | Events run by organisers: drafts, review, ticket tiers with sale windows, unpaid holds that expire, signed door passes, check-in that is safe to repeat, transfers and claim links, cancelling with refunds. See [Events and tickets](#events-and-tickets) |
 | `migrations/20261207300002_events_payments.sql` | Paying dues through Paystack (a `dues` payment), and ticket payments that respect holds |
@@ -66,6 +69,12 @@ These match `CLAUDE.md`; the phone can't get around them.
   decision) grants the `student` role. Students never see the records, and a claim's reason never
   repeats another student's details. A student whose record says graduated, withdrawn or suspended
   loses the role at the next import.
+- **The feed** is written only through its functions (`create_post`, `set_post_like`, `vote_poll`, …), never
+  by direct inserts: one vote per poll, one level of replies, rate limits on posting, likes, comments, follows,
+  reports and stories, and only your own photo uploads in a post or story. People see only their own campus;
+  someone who blocked you, or whom you blocked, disappears from both sides (posts, clips, comments, stories,
+  suggestions), and blocking ends follows. Reported content waits hidden for the campus team (see
+  [Feed and Trends](#feed-and-trends)). Stories end after 24 hours.
 - **CaChi HQ** alone switches feature flags, publishes platform settings (a new version each time, never an edit), moves a campus between draft, pilot, live and paused (pausing needs a reason and stops orders), grants console access and suspends accounts. A campus reads only its own flags; guests get on/off without HQ's notes (`campus_flags`). Every change lands in `admin_audit_log`, which nobody can edit or delete, and HQ can't remove the last HQ admin. Pricing still uses its fixed functions until it's switched to read `platform_settings`.
 
 ## Running the tests
@@ -887,3 +896,134 @@ These are placeholders until someone with the authority decides:
 - Cover photos for events (needs an events media bucket); events show their category's emoji and colours for now.
 - Paying organisers their ticket money (the escrow and payouts cover stores only).
 - Finding people to add as co-organisers or door staff, and the campus team's review screen.
+## Feed and Trends
+
+Posts, polls, comments (one level of replies), likes, reposts, saves, follows, hashtags, stories and the
+Trends short-video feed. The app reads and writes them through `src/lib/feed` in live mode; mock mode
+keeps the prototype's sample feed exactly as it was.
+
+### How it works
+
+- **Writes are functions.** Row-level security lets the app read the feed but not insert into it; every
+  action is a `security definer` function that checks the campus, the person (verified students and staff,
+  the campus team, or a store's owner or manager for its own posts), blocks, rate limits (`limit_*` in
+  `feed_settings`) and the HQ feature flag (`feed` or `trends`; reads return `{ "off": true }` when it's off).
+- **Media are refs, never links.** `create_post` and `post_story` accept only photos from your own folder in
+  the `posts` bucket (`posts/<campus>/<you>/<file>`); a video post must point at one of your published
+  Trends clips.
+- **Counters** (likes, comments, reposts, votes, views, completions, shares) are kept by triggers, so the
+  cards never count rows.
+- **Hashtags and @mentions** are picked up from the text by triggers. Each campus's tags keep a running
+  score that halves every `tag_half_life_hours` (6); the same person repeating a tag within 6 hours adds
+  only `tag_repeat_weight` (0.25). A tag trends once `tag_min_authors` (2) different people used it this
+  week (`trending_hashtags`).
+- **Stories** end 24 hours after they're posted (`expires_at`, set by a trigger).
+
+### Ranking
+
+**For you** (`feed_for(cursor, limit)`) scores the newest `feed_candidates` (400) posts of the last
+`feed_window_days` (14). A post's score is the sum of the terms that apply, and each item comes back with
+its `score` and `reasons` (the terms and their points), which the app shows under "Why am I seeing this?".
+Every weight lives in `feed_settings` (CaChi HQ can tune them; the names below are its keys):
+
+| Term | Key | Default | When |
+| --- | --- | --- | --- |
+| Following | `w_following` | 3.0 | You follow the author |
+| Space | `w_space` | 1.5 | Posted in a space (community) you belong to |
+| Department | `w_department` | 0.8 | The author is in your department |
+| Level | `w_level` | 0.3 | The author is in your level |
+| Official | `w_official` | 1.0 | An official announcement, or the ICTC, a union or the campus team |
+| Self | `w_self` | 1.0 | Your own post |
+| Promoted | `w_promoted` | 0.5 | A store promoted it |
+| Recency | `w_recency` | 4.0 | × 2^(−age in hours ÷ `recency_half_life_hours` (12)) |
+| Engagement | `w_engagement` | 1.5 | × ln(1 + e) ÷ ln(1 + `engagement_ref` (500)), where e = likes + 3 × comments + 2 × reposts + votes ÷ 2 |
+
+The best `feed_snapshot_size` (200) are then ordered so that no page of `page_size` (20) has more than
+`author_cap_per_page` (2) posts by one person (if nothing else is left, the rest follow). After the
+snapshot, older posts follow newest first. Posts you hid, people you muted or blocked, and posts under
+review never appear.
+
+**Following** and **Latest** are simple orders, newest first (Following is the people you follow, plus
+you). **Spaces**, a **hashtag** and **Saved** are newest first too. **Trending** is one page of the posts
+of the last `trending_window_hours` (48) with at least `trending_min_engagement` (3), by engagement that
+halves every `trending_half_life_hours` (12); the top `trending_badges` (5) carry the flame pill everywhere.
+
+**Trends** (`trends_for(cursor, limit, topic)`) ranks your campus's clips of the last `t_window_days` (30):
+
+| Term | Key | Default | When |
+| --- | --- | --- | --- |
+| Completion | `t_completion` | 3.0 | × the share of views watched to the end, smoothed as if each clip had `completion_prior_views` (5) more views completed at `completion_prior_rate` (0.4) |
+| Recency | `t_recency` | 2.0 | × 2^(−age in hours ÷ `t_recency_half_life_hours` (24)) |
+| Engagement | `t_engagement` | 1.0 | × ln(1 + e) ÷ ln(1 + `t_engagement_ref` (2000)), where e = likes + 2 × comments + 3 × shares |
+| Following | `t_following` | 0.5 | You follow the author |
+| Self | `t_self` | 6.0 | Your own clip from the last day (so you see it first) |
+| Seen | `t_seen_factor` | 0.25 | A clip you already watched keeps this share of its score |
+
+A view counts as completed at `completion_share` (90%) of the clip; the app sends how long you watched
+(`record_clip_view`) when a clip leaves the screen. Trends is campus-only for now (see the decisions below).
+
+### Pages and cursors
+
+Ranked lists are **snapshots**: the first page ranks once and stores the order (`feed_snapshots`), and
+`next` is `r|<snapshot>|<position>`, so scrolling never repeats or skips a post while new ones arrive. After
+the snapshot's last item the cursor becomes `x|<snapshot>|<time>|<id>` (older posts by time, still skipping
+the snapshot's). A snapshot lasts six hours (`cursor_expired` after that: the app starts again from the top).
+Simple orders use keyset cursors, `k|<time>|<id>`. Times are UTC to the microsecond.
+
+### Alerts
+
+Likes, comments, replies, follows and mentions reach the person through `notify_user(…)` in the new
+`social` category (the **Feed** switch in alert settings; the server saves it with `set_social_alerts`).
+They're batched: while an alert is unread, the next like, comment or follow on the same thing rewrites it
+("Ama and 3 others liked your post") instead of sending another push, for up to `alert_window_hours` (24). Like milestones (10, 50,
+100, 500, 1k…) get their own alert. One person can mention another in at most `limit_mentions_day` (5)
+alerts a day. Social pushes are never urgent, expire within a day and respect quiet hours.
+
+### Reports and the review queue
+
+`report_content` takes a post, clip or comment once per person, hides it for that person at once, and
+counts it in `moderation_queue` (one row per item, with its reasons). The campus team reads the queue and
+decides with `moderation_decide(id, 'remove' | 'clear', note)`: remove takes it down for good and tells
+the author; clear puts it back. There's no review screen yet (data only).
+
+**Auto-hide (a decision for the user).** As built, an item is hidden from everyone but its author and the
+team, until reviewed, once **3 different people** report it, or **2** when they report violence or threats
+or sexual content (`auto_hide_reports`, `auto_hide_reports_severe`). The author is told it's under review.
+Lower numbers protect faster but let two friends hide a post they dislike; higher numbers leave harmful
+posts up longer. Change the two settings to tune it.
+
+### Housekeeping
+
+Schedule `feed_housekeeping()` hourly with Supabase Cron (it clears ranked snapshots older than six hours,
+stories that ended two days ago, and batched-alert records older than 30 days):
+
+```sql
+select cron.schedule('feed-housekeeping', '0 * * * *', $$ select public.feed_housekeeping() $$);
+```
+
+### In the app
+
+`src/lib/feed`: `api.ts` (PostgREST calls; its token comes from `setFeedAuth`, registered in
+`src/lib/backend/index.ts`), `rows.ts` (database rows onto the prototype's `Post`, `Clip`, `Comment` and
+`Story`), `mock.ts` (the prototype's list rules, which mock mode still uses), `live.ts` (live pages and
+optimistic actions that settle on the server's counts and roll back with a toast), `hooks.ts`. Screens
+branch on `isLive`; HQ's flags still hide the Feed and Trends entry points (`useFeature`).
+
+### Tests
+
+`npm run db:test` (`tests/feed-checks.mjs`) covers posting rules and rate limits, one vote per poll, likes
+and the batched alerts, one level of replies, follows and blocks (both ways), the campus wall, story
+expiry, the trending decay, Trends views, reports and auto-hide, the feature flag, and the ranking order
+and paging (no duplicates) on fixtures. `npm test` covers the app side (`src/lib/feed/feed.test.ts`).
+
+### Decisions and not built yet
+
+- **Auto-hide threshold:** above (3 reporters, 2 for violence or sexual content).
+- **Trends beyond the campus:** clips are ranked from your own campus only. Showing other campuses'
+  clips (a network tier) is a product decision, and would need a sharing setting per clip.
+- **Feature flags:** the server checks that the flag is on for the campus; a gradual rollout percentage is
+  applied by the app only.
+- **Not built yet:** a review screen for the campus team; a poll composer (polls can be created through
+  `create_post` but the app's Poll button still says they're coming); story replies in live mode (they go
+  through chat); search over live posts (search still reads the samples); a refresh when you come back to
+  the feed after a while.
