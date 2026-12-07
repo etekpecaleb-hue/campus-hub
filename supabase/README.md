@@ -631,6 +631,103 @@ None of this has been created. Each item needs the user's own account:
   setting and the Android channel exist already).
 - A new portal also needs `is_notify_portal()` updated, in a new migration (a unit test fails until it is).
 
+## Delivery dispatch
+
+How a paid delivery finds a runner and reaches the door, live: offers and assignment, the seal scans,
+the runner's live location and unpaid orders that stop holding stock. Database:
+`migrations/20261207500001_order_expired.sql` and `migrations/20261207500002_dispatch.sql`. App:
+`src/lib/dispatch` (plain HTTP to the functions below, token from `setDispatchAuth`), the runner app
+(`components/runners/runner-live.tsx`) and the order screen. Mock mode doesn't use any of it.
+
+### How it works
+
+- **Offers open when the store accepts the order.** Who can take a job is decided in the database: a
+  verified runner who is online, not paused, under their badge's job limit (`max_jobs`), Trusted or
+  above for food and drinks, and not the buyer. `runner_board()` lists the jobs a runner could take
+  (calling it is also the app's check-in).
+- **"auto" orders** go to the first eligible runner who calls `runner_accept`. The order row is locked,
+  so the first valid accept wins and a second gets `already_taken`. **"choose" orders** collect offers:
+  `order_offers(order)` gives the student the offers and a countdown by the server's clock,
+  `choose_runner` picks one, and `pick_runner_for_me` (or the window closing) picks the best one
+  (favourite runners first, then badge and rating).
+- **Seals.** The store's "Mark ready" stores the bag's seal number: `sealFor(order number)` by default, or
+  the real sticker scanned at the counter with `EXPO_PUBLIC_SEALS=stickers` (`.env.example`). The runner
+  scans it before leaving (`runner_scan_seal`); a mismatch leaves the bag at the store and tells the
+  store, which puts on a new seal (`vendor_reseal`). At the door the student scans it (`door_scan`): a
+  match is `delivered` and pays the store and the runner from escrow; the seal of another bag the same
+  runner carries is `wrong_bag`; anything else is `mismatch`, and the app offers `refuse_delivery` (a full
+  refund through the worker queue, no payout). The runner's code fallback, `runner_handover`, stops
+  working after `handover_attempts` wrong codes.
+- **Timers.** `dispatch_tick()` runs every 30 seconds (pg_cron, below). It expires unpaid orders past the
+  hold, picks for students who didn't choose in time, takes back jobs not collected within
+  `pickup_minutes` (they go to the next runner), re-offers open jobs every `reoffer_minutes` up to
+  `max_reoffers`, tells the store and the campus team after `escalate_minutes` without a runner, and puts
+  runners offline when their app has been silent for `idle_offline_minutes` (never while carrying a bag).
+- **Broken seals pause the runner.** `pause_after_refusals` refused deliveries in 30 days pause them. The
+  campus team reviews and calls `ops_resume_runner(runner, confirmed)`: a confirmed incident drops the
+  badge to New.
+- **No-shows.** After `no_show_wait_minutes` at the drop spot the runner can report a no-show; the student
+  and the campus team are told. No money moves (the prototype paid the runner ₦150): the user's decision.
+- **Live location.** While the bag is on its way, the runner's phone sends its position (whole metres on
+  the campus map, about every 10 seconds or 15 m) on the private Realtime broadcast channel
+  `delivery:<order id>`. Only that runner may send and only the buyer and the runner may listen
+  (policies on `realtime.messages`, from `install_location_policies()`). Broadcasts aren't stored, so no
+  location trail exists anywhere; the order screen turns the last position into "Arriving in ~N min".
+  Location is asked for while the app is open only (`expo-location` in `app.json`); there's no background
+  location.
+- **Unpaid orders hold stock** for `campuses.order_hold_minutes` (30). After that the order can't be paid
+  (`order_expired`) and `dispatch_tick` marks it `expired`; the student places it again. A payment that
+  lands late anyway still goes through, and if the last item sold meanwhile the stock stops at zero and
+  the store declines (a full refund). Ticket holds belong to the events engine.
+
+### Settings (placeholders: the user's decision)
+
+Per campus in `dispatch_settings` (a row is made for every campus), plus the hold on `campuses`:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `choose_seconds` | 60 | "Let me choose": time from the first offer before the best one is picked |
+| `pickup_minutes` | 20 | To collect a sealed bag before the job goes to another runner |
+| `reoffer_minutes` / `max_reoffers` | 3 / 5 | Alerts again for a job nobody took |
+| `escalate_minutes` | 10 | No runner yet: tell the store and the campus team |
+| `handover_attempts` | 5 | Wrong codes before the code fallback stops working |
+| `no_show_wait_minutes` | 10 | At the drop spot before a no-show can be reported |
+| `idle_offline_minutes` | 180 | App silent this long: the runner goes offline |
+| `pause_after_refusals` | 2 | Broken-seal refusals in 30 days before a pause (0 = never) |
+| `max_jobs` | new 1, trusted 1, gold 2, legend 2 | Bags a runner may carry at once |
+| `campuses.order_hold_minutes` | 30 | How long an unpaid order holds its stock |
+
+Change them with SQL for now (`update dispatch_settings set … where campus_id = 'rsu'`); there's no HQ
+screen for them yet.
+
+### Tests
+
+`npm run db:test` runs `supabase/tests/dispatch-checks.mjs`: who may take a job (badge, food and drinks),
+job limits, two runners accepting at once, timeouts and re-offers, seals at the store and the door, a
+broken seal ending in a refund with no payout, unpaid orders expiring, location policies and idle
+runners. `npm test` covers the app side (`src/lib/dispatch/dispatch.test.ts`: the HTTP calls, rows,
+arrival estimates, seal reading).
+
+### Going live
+
+1. Orders must be live (Supabase keys and `EXPO_PUBLIC_PAYMENTS=paystack`): dispatch follows `ordersLive`.
+2. Turn on the pg_cron extension (Dashboard → Database → Extensions) and schedule the sweep:
+   ```sql
+   select cron.schedule('dispatch-tick', '30 seconds', $$select public.dispatch_tick()$$);
+   ```
+3. Realtime: in the project's Realtime settings turn off "Allow public access", so only the policies
+   above decide who joins a delivery channel. If the migration ran before Realtime was set up, run
+   `select public.install_location_policies();` once (it returns `true` when the policies are in place).
+4. Confirm the settings above with the user, and switch on `EXPO_PUBLIC_SEALS=stickers` once the printed
+   seal stickers exist.
+
+### Not built yet
+
+- Background location: the runner keeps the app open while walking.
+- Settling a no-show (money), and campus-team screens for paused runners and escalations (the functions
+  `ops_pause_runner` and `ops_resume_runner` exist; the ops portal still shows samples).
+- An HQ screen for the dispatch settings.
+
 ## Media and storage
 
 Photos, documents and ID cards go to Supabase Storage; Trends videos go to a video provider. Built and
