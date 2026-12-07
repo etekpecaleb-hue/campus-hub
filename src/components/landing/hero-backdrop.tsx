@@ -130,8 +130,16 @@ export function HeroBackdrop() {
     <>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {layers}
-        {/* Dark behind the copy on the left, clear on the right where the photo or screen shows. */}
-        <LinearGradient colors={['rgba(11,20,48,0.9)', 'rgba(25,47,89,0.5)', 'rgba(42,31,94,0.08)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.3 }} style={StyleSheet.absoluteFill} />
+        {/* A light wash over the whole photo, then dark behind the copy on the left (where the headline
+            and paragraph sit, whatever colours the photo has there), clearing towards the right. */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(11,20,48,0.2)' }]} />
+        <LinearGradient
+          colors={['rgba(11,20,48,0.94)', 'rgba(11,20,48,0.86)', 'rgba(25,47,89,0.5)', 'rgba(42,31,94,0.1)']}
+          locations={[0, 0.4, 0.66, 1]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFill}
+        />
       </View>
       {footer}
     </>

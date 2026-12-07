@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { Linking, ScrollView, StyleSheet, Text as RNText, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text as RNText, useWindowDimensions, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import { HeroBackdrop } from '@/components/landing/hero-backdrop';
@@ -70,6 +70,22 @@ function Wrap({ children, style }: { children: ReactNode; style?: StyleProp<View
   return <View style={[{ width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 20 }, style]}>{children}</View>;
 }
 
+/**
+ * The top bar and the hero run edge to edge on desktop: their content sits a short, screen-relative
+ * gap from the window's edge (28-80 px) instead of inside the centred page width, which left a wide
+ * empty band beside the headline on big screens. Phones keep the page's 20 px.
+ */
+function EdgeWrap({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { isDesktop } = useLayout();
+  const { width } = useWindowDimensions();
+  if (!isDesktop) return <Wrap style={style}>{children}</Wrap>;
+  const gutter = Math.round(Math.min(80, Math.max(28, width * 0.045)));
+  return <View style={[{ width: '100%', paddingHorizontal: gutter }, style]}>{children}</View>;
+}
+
+/** A soft shadow under the hero's white text, so it stays readable over any photo. */
+const heroShadow = { textShadowColor: 'rgba(5,10,28,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 14 } as const;
+
 function Logo({ light }: { light?: boolean }) {
   return (
     <View style={styles.inline}>
@@ -89,7 +105,7 @@ function Nav({ onJump }: { onJump: (a: Anchor) => void }) {
   ];
   return (
     <View style={[styles.nav, { backgroundColor: t.background, borderBottomColor: t.border }]}>
-      <Wrap style={styles.navInner}>
+      <EdgeWrap style={styles.navInner}>
         <Logo />
         {isDesktop && (
           <View style={[styles.inline, { gap: 26, marginLeft: 36 }]}>
@@ -107,7 +123,7 @@ function Nav({ onJump }: { onJump: (a: Anchor) => void }) {
           <Button title="Log in" size="sm" variant="ghost" icon="log-in-outline" onPress={() => router.push('/login')} />
           <Button title={isDesktop ? 'Join free' : 'Join'} size="sm" variant="brand" onPress={() => router.push('/onboarding')} />
         </View>
-      </Wrap>
+      </EdgeWrap>
     </View>
   );
 }
@@ -119,7 +135,7 @@ function Hero() {
     <LinearGradient colors={inkGlow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       {/* Campus photos crossfading behind everything, under a dark wash. */}
       <HeroBackdrop />
-      <Wrap style={[styles.heroInner, isDesktop ? { minHeight: 600, justifyContent: 'center' } : { paddingTop: 24 }]}>
+      <EdgeWrap style={[styles.heroInner, isDesktop ? { minHeight: 600, justifyContent: 'center' } : { paddingTop: 24 }]}>
         <Animated.View entering={FadeInUp.duration(500)} style={{ flex: 1, gap: 22, maxWidth: 620 }}>
           <View style={styles.livePill}>
             <View style={[styles.dot, { backgroundColor: palette.volt }]} />
@@ -127,12 +143,12 @@ function Hero() {
               Live at {campus.name} · more campuses soon
             </Text>
           </View>
-          <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 60 : 42, lineHeight: isDesktop ? 64 : 45, color: '#fff', letterSpacing: -1.5 }}>
+          <Text style={{ fontFamily: fonts.display, fontSize: isDesktop ? 60 : 42, lineHeight: isDesktop ? 64 : 45, color: '#fff', letterSpacing: -1.5, ...heroShadow }}>
             Your whole campus.{'\n'}
             {/* Raw Text so it inherits the headline size instead of the body variant. */}
             <RNText style={{ color: palette.volt }}>One app.</RNText>
           </Text>
-          <Text style={{ fontFamily: fonts.medium, fontSize: isDesktop ? 19 : 16, lineHeight: isDesktop ? 29 : 25, color: 'rgba(255,255,255,0.82)' }}>
+          <Text style={{ fontFamily: fonts.medium, fontSize: isDesktop ? 19 : 16, lineHeight: isDesktop ? 29 : 25, color: 'rgba(255,255,255,0.88)', ...heroShadow }}>
             Order food and services, chat with your department, buy event tickets, sell to other students and get every past question — and your money is
             held safely until the order is in your hands.
           </Text>
@@ -162,7 +178,7 @@ function Hero() {
             </Text>
           </View>
         </Animated.View>
-      </Wrap>
+      </EdgeWrap>
     </LinearGradient>
   );
 }
