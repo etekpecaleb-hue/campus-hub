@@ -20,7 +20,7 @@ import { Tap } from '@/components/ui/tap';
 import { toast } from '@/components/ui/toast';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import { abouts, communityById, firstName, groupDetails, groupsInCommon, people, personName, phoneContactFor } from '@/data/chat';
+import { abouts, communityById, firstName, groupDetails, groupsInCommon, people, personName, phoneContactFor, type GroupMember } from '@/data/chat';
 import { docById } from '@/data/library';
 import { inviteLink, profileLink } from '@/lib/share';
 import { useCall } from '@/store/calls';
@@ -231,7 +231,7 @@ function GroupInfo({ chat, onClose }: { chat: Chat; onClose: () => void }) {
   const announcements = chat.kind === 'announcement';
   const details = groupDetails[chat.id];
   const listed = useGroupMembers(chat.id);
-  const members = listed.length ? listed : [...(community?.admins ?? []).map((personId) => ({ personId, admin: true })), { personId: 'me' }];
+  const members: GroupMember[] = listed.length ? listed : [...(community?.admins ?? []).map((personId) => ({ personId, admin: true })), { personId: 'me' }];
   const settings = useGroupSettings(chat.id);
   const amAdmin = members.some((m) => m.personId === 'me' && m.admin);
   const [sheet, setSheet] = useState<'add' | 'rules' | null>(null);

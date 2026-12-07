@@ -11,8 +11,8 @@
  * No React Native imports: the unit tests run this in plain Node.
  */
 
-export type MediaKind = 'avatar' | 'post' | 'listing' | 'product' | 'library' | 'id-card';
-export type Bucket = 'avatars' | 'posts' | 'listings' | 'products' | 'library' | 'id-cards';
+export type MediaKind = 'avatar' | 'post' | 'listing' | 'product' | 'library' | 'id-card' | 'chat-photo' | 'chat-file';
+export type Bucket = 'avatars' | 'posts' | 'listings' | 'products' | 'library' | 'id-cards' | 'chats';
 
 /** How a photo is shrunk on the phone before it's sent: longest side in pixels, JPEG quality 0–1. */
 export type ImageTarget = {
@@ -51,6 +51,25 @@ export const DOCUMENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   ...PHOTOS,
 ] as const;
+/** What a chat can carry as a file (documents, sheets, text, zips) or a voice note: 20261207100005_chat_media.sql. */
+export const CHAT_FILE_TYPES = [
+  ...DOCUMENT_TYPES,
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+  'text/csv',
+  'application/zip',
+  'application/x-zip-compressed',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/webm',
+  'audio/3gpp',
+  'audio/wav',
+] as const;
 
 const MB = 1_048_576;
 const YEAR = 31_536_000;
@@ -83,6 +102,19 @@ export const MEDIA: Record<MediaKind, KindRule> = {
   library: { bucket: 'library', public: false, maxBytes: 25 * MB, types: DOCUMENT_TYPES, owner: 'user', cacheSeconds: 86_400, signedSeconds: 600 },
   // The ICTC must be able to read it, so it's never shrunk further for Data Saver; never cached.
   'id-card': { bucket: 'id-cards', public: false, maxBytes: 5 * MB, types: PHOTOS, image: { maxEdge: 1600, quality: 0.85 }, asUploaded: true, owner: 'user', cacheSeconds: 0, signedSeconds: 300 },
+  // Chats (one private bucket; readable by whoever can read the message): photos shrink like posts,
+  // files and voice notes go as they are. 100 MB is what the chat screen promises.
+  'chat-photo': {
+    bucket: 'chats',
+    public: false,
+    maxBytes: 100 * MB,
+    types: PHOTOS,
+    image: { maxEdge: 1600, quality: 0.72, saver: { maxEdge: 1080, quality: 0.6 } },
+    owner: 'user',
+    cacheSeconds: YEAR,
+    signedSeconds: 3600,
+  },
+  'chat-file': { bucket: 'chats', public: false, maxBytes: 100 * MB, types: CHAT_FILE_TYPES, owner: 'user', cacheSeconds: 86_400, signedSeconds: 600 },
 };
 
 const BUCKETS = new Set<string>(Object.values(MEDIA).map((r) => r.bucket));
@@ -152,11 +184,29 @@ const EXTENSIONS: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.ms-powerpoint': 'ppt',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  // Chat files and voice notes.
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'text/plain': 'txt',
+  'text/csv': 'csv',
+  'application/zip': 'zip',
+  'application/x-zip-compressed': 'zip',
+  'audio/mp4': 'm4a',
+  'audio/m4a': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/aac': 'aac',
+  'audio/mpeg': 'mp3',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'webm',
+  'audio/3gpp': '3gp',
+  'audio/wav': 'wav',
 };
 const TYPES_BY_EXTENSION: Record<string, string> = {
   ...Object.fromEntries(Object.entries(EXTENSIONS).map(([type, ext]) => [ext, type])),
   jpeg: 'image/jpeg',
-  // Trends clips (sent to the video provider, never to Storage).
+  zip: 'application/zip',
+  m4a: 'audio/mp4',
+  // Trends clips (sent to the video provider, never to Storage). Listed last, so webm and 3gp mean video.
   mp4: 'video/mp4',
   m4v: 'video/x-m4v',
   mov: 'video/quicktime',

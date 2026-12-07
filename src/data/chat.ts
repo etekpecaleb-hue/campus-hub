@@ -27,6 +27,11 @@ export const unverifiedPeople = new Set(['campus-rewards']);
 /** People in your phone's address book (by Campus Hub id). */
 export const inContacts = (personId: string) => phoneContacts.some((c) => c.personId === personId);
 
+/** Live mode: people from the database join the sample ones (lib/chat registers them; screens look them up here). */
+export function addPeople(list: Author[]) {
+  for (const p of list) people[p.id] = { ...people[p.id], ...p };
+}
+
 export const personName = (id: string) => (id === 'me' ? 'You' : (people[id]?.name ?? 'Someone'));
 export const firstName = (id: string) => personName(id).split(' ')[0];
 
@@ -202,6 +207,11 @@ export function addCommunity(community: Community) {
   communities.unshift(community);
 }
 
+/** Live mode: the campus's communities from the database take the samples' place. */
+export function setCommunities(list: Community[]) {
+  communities.splice(0, communities.length, ...list);
+}
+
 /** Which community a group chat belongs to (if any). */
 export function communityForChat(chatId: string) {
   return communities.find((c) => c.groups.some((g) => g.chatId === chatId));
@@ -224,7 +234,7 @@ export const abouts: Record<string, { text: string; since: string }> = {
   ada: { text: 'Dance Crew captain 💃🏾', since: '5 Oct' },
 };
 
-export type GroupMember = { personId: string; admin?: boolean };
+export type GroupMember = { personId: string; admin?: boolean; /** Live: moderators post in announcement channels and keep groups tidy. */ role?: 'admin' | 'moderator' };
 
 /** Who is in each group chat ('me' is the signed-in student). */
 export const groupMembers: Record<string, GroupMember[]> = {
@@ -242,6 +252,11 @@ export const groupDetails: Record<string, { description: string; createdBy: stri
   'grp-dinner': { description: 'Planning the NACOSS departmental dinner: venue, tickets, dress code (Black & Gold ✨).', createdBy: 'ada', createdOn: '10 Oct 2026' },
   'grp-csc-dept': { description: 'All Computer Science students. Department news, internships and opportunities.', createdBy: 'femi', createdOn: '1 Sept 2024' },
 };
+
+/** Live mode: a group's description and who made it, from the database. */
+export function setGroupDetails(chatId: string, details: { description: string; createdBy: string; createdOn: string }) {
+  groupDetails[chatId] = details;
+}
 
 /** Groups both you and this person belong to. */
 export function groupsInCommon(personId: string) {
